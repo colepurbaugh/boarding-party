@@ -1,0 +1,48 @@
+# Boarding Party
+
+Design circuit boards on one 3D workbench, in your browser.
+
+**[Try it live](https://colepurbaugh.github.io/boarding-party/)**. Nothing to install.
+
+There are no separate editors to switch between. Parts sit in trays, the board sits on the mat, and the schematic is a sheet of paper next to it that draws itself as you work. Connect two pads on the board and the wire appears on the paper. Connect them on the paper and the link appears on the board.
+
+## How it works
+
+| To do this | Mouse | Touch |
+| --- | --- | --- |
+| Move a part, a tray or the box | Drag it | Drag it |
+| Draw a trace | Drag from pad to pad | Drag from pad to pad |
+| Turn what you're holding | Right-click | Tap with a second finger |
+| Highlight something | Double-click | Double-tap |
+| Move the board or the schematic | Highlight it, then drag | Highlight it, then drag |
+| Settings for anything | Right-click it | Press and hold |
+| Look around | Middle-drag, scroll to zoom | Two fingers |
+
+- **Line things up:** highlight a part or a pad, and whatever you drag next snaps level with it. With a pad highlighted, grab another part by its pad to line up pad to pad.
+- **Ready-made circuits:** one tray holds a 3.3 V buck converter, already laid out. Drag the whole thing onto your board.
+- **Pick a manufacturer:** right-click the cardboard box to choose OSH Park, JLCPCB or PCBWay. Anything they can't make turns red, usually with a fix.
+- **Lock it:** right-click the board to lock it together with its schematic.
+
+## Not there yet
+
+This is an early prototype.
+
+- **Layouts aren't saved.** Reloading the page starts over.
+- It can't export files for manufacturing.
+- There are no inner layers or vias.
+- Manufacturer limits were copied by hand from their websites and can go out of date. Check them before you order.
+- The buck converter uses the component values from the TPS563201 datasheet, but this layout has not been built, simulated or measured.
+
+## Run it yourself
+
+Everything is in `index.html`. Serve the folder with any web server, for example:
+
+```
+npx serve
+```
+
+It uses [Three.js](https://threejs.org), loaded from a CDN, so you need an internet connection.
+
+## License
+
+[MIT](LICENSE)
