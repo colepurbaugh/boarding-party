@@ -4,42 +4,61 @@ Design circuit boards on one 3D workbench, in your browser.
 
 **[Try it live](https://colepurbaugh.github.io/boarding-party/)**. Nothing to install.
 
-There are no separate editors to switch between. Parts sit in trays, the board sits on the mat, and the schematic is a sheet of paper next to it that draws itself as you work. Connect two pads on the board and the wire appears on the paper. Connect them on the paper and the link appears on the board.
+There are no separate editors to switch between. Parts sit in trays inside the bench's drawers, the board sits on the mat, and the schematic is a sheet of paper next to it that draws itself as you work. Connect two pads on the board and the wire appears on the paper. Connect them on the paper and the link appears on the board.
 
 ## How it works
 
 | To do this | Mouse | Touch |
 | --- | --- | --- |
-| Add a part or a mount | Drag it out of its tray | Drag it out of its tray |
+| Open a drawer | Click its front | Tap its front |
+| Add a part or a mount | Double-click it in its tray, then drag | Double-tap it in its tray, then drag |
 | Move anything | Double-click it, then drag | Double-tap it, then drag |
 | Put a part away | Highlight it, then drop it on a tray | Highlight it, then drop it on a tray |
 | Draw a trace | Drag from pad to pad | Drag from pad to pad |
 | Turn what you're holding | Right-click | Tap with a second finger |
 | Resize the board or the project box | Double-click it, then drag a side or corner | Double-tap it, then drag a side or corner |
+| Add another bench | Drag the left or right edge of the bench outwards | Drag the edge outwards |
 | Slide the view | Drag anything that isn't highlighted | Drag anything that isn't highlighted |
 | Turn to another page | Click its tab | Tap its tab |
 | Settings for anything | Right-click it | Press and hold |
 | Look around | Middle-drag, scroll to zoom | Two fingers |
 
-The question mark at the bottom right lists the controls.
+The blue question mark tab on the clipboard lists the controls. Nothing else covers the screen once you've accepted the first page, which it only asks for once in each browser.
 
-- **Trays never run out:** dragging a part out takes a copy.
+- **Trays sorted by type:** the bench is 36 inches wide, with metal drawers of resistors and capacitors, LEDs and chips, connectors and circuits, and controllers. Double-click a drawer to move it up or down. Right-click one to add another, name it or change its color.
+- **More room:** a new bench comes with an empty drawer of its own. Drag parts and trays between benches and drawers. While you hold something, stay at the edge of the screen to slide the view that way, or over a closed drawer to open it.
+- **Keep a tray handy:** a tray of common parts starts out on the left of the bench. Right-click any other tray to move it to the bench or to add a copy there, or highlight it and drag it.
+- **The lamp:** it lights the bench, and the shadows follow it. Double-click it, then drag to move it. Right-click it to open the cover and magnify what's under it 2, 3 or 5 times, or to change the lamp and room light, all the way down to pitch black. If it's too dark to find the lamp, right-click anywhere to turn the room light up. You can drag parts and draw traces through the glass.
+- **Trays never run out:** dragging a highlighted part out takes a copy. Highlight several to take them all.
+- **Surface mount and through-hole:** the trays hold both, including resistors, capacitors, LEDs, diodes, transistors, regulators, DIP chips, buttons, trimmers and crystals.
 - **Both sides of the board:** right-click a part to place it on the bottom, or flip the board and drop parts on the side you see.
 - **Traces find their way:** a trace goes around what's in the way, and gets thinner if it has to squeeze between pins. Right-click it to choose the thickness yourself.
 - **See what you need:** right-click the board to hide parts, silkscreen, solder mask, solder or traces, or to switch between mm and mil.
 - **More pages on the clipboard:** the tabs hold the schematic, a BOM of everything on the board, and any schematics or notes you add with the green tab. Right-click a part on a schematic to move it to another one.
-- **Power, ground and ports:** right-click a pin or an empty spot on a schematic to add one, and name it anything, such as PI-5V, AGND or D0. The same name is one connection on every schematic. Thin lines on the board show what still needs a trace.
-- **Mounting holes:** right-click the board to add or remove them, and right-click a hole for M2, M2.5, M3 or M4. With the board highlighted, dragging a corner hole moves that corner, and it clicks onto the Raspberry Pi's hole below.
+- **Power, ground and ports:** right-click a pin or an empty spot on a schematic to add one, and name it anything, such as PI-5V, AGND or D0. The same name is one connection on every schematic, in the same color. Thin lines on the board show what still needs a trace.
+- **Move the wires:** double-click a wire on a schematic, then drag it. Right-click it to tidy it again.
+- **Light the LEDs:** right-click an LED to switch it on, or to make it blink steadily or at random, like network activity.
+- **Mounting holes:** right-click the board to add or remove them, and right-click a hole for M2, M2.5, M3 or M4. With the board highlighted, dragging a corner hole moves that corner, and it clicks onto the hole of the controller below.
 - **Line things up:** highlight a part or a pad, and whatever you drag next snaps level with it. With a pad highlighted, grab another part by its pad to line up pad to pad.
-- **Ready-made circuits:** one tray holds a 3.3 V buck converter, already laid out. Drag the whole thing onto your board.
+- **Ready-made circuits:** one tray holds eight, already laid out and traced. Double-click one, drag the whole thing onto your board, and it gets a schematic page of its own.
+  - 3.3 V buck converter, 3 A
+  - 3.3 V supply from USB, up to 6 V in and 600 mA out
+  - Battery charger for one lithium cell, 500 mA
+  - Protection from a backwards supply, 5 to 20 V
+  - Switch for a motor or LED strip, up to 12 V and 1 A
+  - Level shifter, two signals between 3.3 V and 5 V
+  - LED blinker, about once a second
+  - Push button that doesn't bounce
 - **Pick a manufacturer:** right-click the cardboard box to choose OSH Park, JLCPCB or PCBWay. Anything they can't make turns red, usually with a fix.
 - **Use more layers:** right-click a trace to insert a via. Add a second one, then right-click the stretch between them to send it to another layer. Boards can have 2 or 4 copper layers, which you set on the cardboard box. Right-click the board to flip it over, or slide See through to look inside it.
 - **Stand the board up:** drag a screw or snap mount onto one of the board's corner holes and the board rises to its height. Right-click a mount to change its length or fill the other holes.
 - **Connectors:** one tray holds USB-C, USB-A, USB-B, DC power, audio, Ethernet, serial, BNC and JST connectors, all through-hole. They snap to the edge of the board and stick out far enough to sit flush with the outside of the project box. Right-click one to change how far. Double-click one to see through it and reach its pins.
-- **Cables:** a connector on the board has its plug and a couple of inches of cable attached. If the plug runs into something it turns red and says what it hits. Right-click the connector to unplug it.
+- **Antenna connectors:** a tray of SMA, RP-SMA for Wi-Fi antennas, BNC and U.FL, with upright versions of SMA and BNC. Right-click an SMA on the board to screw on an antenna.
+- **Cables:** right-click a connector on the board to plug in a cable. If the plug runs into something it turns red and says what it hits.
 - **Header pins:** drop one pin or socket on the board, then right-click it to add or take away pins and rows.
 - **Box it up:** highlight the board and drag it into the project box, mounts and all. Drag the box's sides to resize it, or right-click it to change its height or color, or fit it to the board. Drag the lid on top, and right-click it to put a name on it. Every connector facing a wall gets a hole, and the hole follows when you move the connector or the board.
-- **Raspberry Pi hats:** right-click the Raspberry Pi (5 or 4) and choose Make my board a hat. The board takes the size of a hat, gets the 40-pin socket and sits on the Pi. The Pi comes without mounts, so drag your own onto its holes. Both go in the project box together.
+- **Controllers and hats:** the controllers drawer has a Raspberry Pi 5 or 4, a Raspberry Pi Zero 2 W, a Raspberry Pi Pico and an Adafruit Feather, each next to its socket. Double-click one and drag it out, then right-click it and choose Make my board a hat: the board takes the right size, gets the socket and sits on top. Or build it yourself and drag your board on. Add mounts to its holes, and both go in the project box together.
+- **ESP32-S3:** a surface mount module, so it solders straight to your board. The board is cut away under its antenna, and the opening is in the files for manufacturing.
 - **3D print the box:** right-click the project box or the floppy disk to export the box and lid as STL files, with the holes cut and the mounts printed as posts.
 - **Measure:** the ruler lies on top of whatever you drag it over, millimetres on one edge and inches on the other.
 - **Save and export:** right-click the floppy disk to save in your browser or as a file, open a saved board, or export files for manufacturing (Gerber, drill, parts list and placement).
@@ -53,9 +72,13 @@ This is an early prototype.
 - No board has been made from the exported files yet. Check the manufacturer's preview carefully before you order.
 - There are no copper pours or ground planes.
 - No project box has been printed from the exported files yet. Print one and test the fit before you rely on it.
-- Connector sizes come from KiCad's footprints and the makers' drawings. Plug sizes are typical ones, and your cable may be bigger.
+- One controller can be out on the bench at a time.
+- The Feather's mounting holes and the Pico's and Feather's connectors are approximate. Check them against your own board before you order.
+- Connector and through-hole part sizes come from KiCad's footprints and the makers' drawings. Plug sizes are typical ones, and your cable may be bigger.
 - Manufacturer limits were copied by hand from their websites and can go out of date. Check them before you order.
-- The buck converter uses the component values from the TPS563201 datasheet, but this layout has not been built, simulated or measured.
+- The ready-made circuits use values from the makers' datasheets, but none of these layouts has been built, simulated or measured. Take extra care with the battery charger: it has no temperature sensor, and the cell needs its own protection.
+- Traces to antenna connectors aren't matched to 50 ohms. Work out the width for your board yourself.
+- The heights of the upright antenna connectors are approximate.
 
 ## Run it yourself
 
