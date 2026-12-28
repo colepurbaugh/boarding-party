@@ -24,6 +24,8 @@
   #menu { max-height: calc(100vh - 36px); overflow-y: auto; }
   #menu label { display: flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid #b9c0c4; border-radius: 5px; cursor: pointer; }
   #menu p { margin: 0 0 8px; max-width: 270px; color: #4a5358; }
+  #menu .slide { justify-content: space-between; margin-bottom: 8px; padding: 0; border: 0; cursor: default; }
+  #menu input[type=range] { width: 150px; height: 26px; margin: 0; accent-color: #1d2326; cursor: pointer; }
   #menu .field { justify-content: space-between; margin-bottom: 6px; padding: 0; border: 0; cursor: default; }
   #menu input[type=text] { width: 130px; font: inherit; padding: 5px 8px; border: 1px solid #b9c0c4; border-radius: 5px; }
   #menu input[aria-invalid=true] { border-color: #c81e1e; background: #fdecec; }
@@ -143,7 +145,11 @@ const alu = std({ color: 0xc6c9cb, metalness: 0.6, roughness: 0.45 }), black = s
 { // the mat's grounding snap and lead
   const x = MAT.x + MAT.w / 2 - 18, z = MAT.z - MAT.d / 2 + 18;
   put(scene, new THREE.CylinderGeometry(6, 7, 3, 28), alu, x, 1.5, z); put(scene, new THREE.CylinderGeometry(3, 3.4, 3, 20), black, x, 4, z);
-  put(scene, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[x, 5, z], [x + 25, 5, z - 4], [x + 60, 0.5, z - 22], [x + 150, 0.5, z - 30]].map(p => new THREE.Vector3(...p))), 40, 1.6, 8), black);
+  const px = BENCH.x - 480 + 11 * 92, py = 52, pz = BENCH.back + 38.6, green = std({ color: 0x1f8a4c, roughness: 0.45 }); // the ground pin of the last outlet
+  put(upright, new THREE.CylinderGeometry(2.4, 2.4, 3, 20), alu, px, py, pz + 1).rotation.x = Math.PI / 2;
+  put(upright, new THREE.CylinderGeometry(4.6, 5.4, 17, 24), green, px, py, pz + 10.5).rotation.x = Math.PI / 2;
+  put(upright, new THREE.CylinderGeometry(2, 3.4, 8, 20), green, px, py, pz + 23).rotation.x = Math.PI / 2;
+  put(upright, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[x, 5, z], [x + 12, 5, z + 6], [x + 32, 0.2, z + 14], [x + 58, -0.4, z + 12], [x + 76, 6, z + 4], [px + 1, 34, pz + 41], [px, py - 2, pz + 33], [px, py, pz + 24]].map(p => new THREE.Vector3(...p))), 90, 1.6, 8), black);
 }
 for (const t of TRAYS) { // aluminum parts trays
   const tray = t.group = new THREE.Group(), { w, d } = t, rim = TRAY_RIM; scene.add(tray);
@@ -160,16 +166,38 @@ const MASKS = { // solder mask, and how a trace looks underneath it
 };
 const mask = () => { const m = MASKS[BOARD.color]; if (m) return m; const c = new THREE.Color(BOARD.color); return [c.getHex(), c.clone().lerp(new THREE.Color(0xffffff), 0.3).getHex()]; };
 const silkColor = () => { const c = new THREE.Color(mask()[0]).convertLinearToSRGB(); return c.r * 0.3 + c.g * 0.59 + c.b * 0.11 > 0.5 ? '#1c1e20' : '#f2f2ea'; };
-const holes = [], boardParts = { rings: [] };
+const holes = [], boardParts = { rings: [], under: [] };
+// Everything on or in the board hangs on this deck, in the same coordinates as always. Flipping only turns the deck, so
+// nothing about the design changes. How see-through the board is and which side is up are ways of looking, not saved.
+const deck = new THREE.Group(); scene.add(deck);
+let glass = 0, flipped = false, flipNow = 0;
+const shut = () => BOARD.locked || flipped; // parts go on the top side, so nothing can be put down while that faces the mat
+const seesIn = () => glass > 0.1;
+const face = q => (flipped ? { ...q, x: 2 * BOARD.cx - q.x } : q); // from where it is on the bench to where it is on the board
+const ride = (o, on) => { const to = on ? deck : scene; if (o && o.parent !== to) to.add(o); };
+const standoff = () => 0.2 + parts.reduce((m, p) => (p.onBoard ? Math.max(m, p.spec.h) : m), 0); // turned over, it rests on its parts
+function turnDeck(k) {
+  const to = flipped ? 1 : 0; flipNow += (to - flipNow) * k;
+  if (Math.abs(to - flipNow) < 0.002) flipNow = to; else wake();
+  const a = flipNow * Math.PI, c = Math.cos(a), n = Math.sin(a), x = BOARD.cx, y = BOARD.t / 2;
+  deck.rotation.z = a;
+  deck.position.set(x - (x * c - y * n), y + 0.06 + flipNow * standoff() + n * BOARD.w / 2 - (x * n + y * c), 0);
+  planes.board.constant = -(BOARD.t + (flipped ? 0.06 + standoff() : 0));
+}
+function setGlass(v) {
+  glass = v;
+  for (const m of boardParts.board.material) { m.transparent = v > 0; m.opacity = 0.05 + 0.95 * (1 - v) ** 1.6; m.depthWrite = !v; m.needsUpdate = true; }
+  boardParts.board.castShadow = v < 0.05; wake();
+}
 boardParts.gold = std({ color: 0xd9a93f, metalness: 0.9, roughness: 0.35 });
 boardParts.board = flatten(new THREE.Mesh(new THREE.BufferGeometry(), [std({ color: 0x0c6b43, roughness: 0.42 }), std({ color: 0xb9ad74, roughness: 0.8 })]));
-boardParts.board.castShadow = boardParts.board.receiveShadow = true; scene.add(boardParts.board);
-for (let i = 0; i < 4; i++) boardParts.rings.push(flatten(put(scene, new THREE.RingGeometry(BOARD.hole / 2, 2.5, 48), boardParts.gold)));
+boardParts.board.castShadow = boardParts.board.receiveShadow = true; boardParts.board.renderOrder = -1; deck.add(boardParts.board);
+for (let i = 0; i < 4; i++) for (const side of ['rings', 'under']) { const m = flatten(put(deck, new THREE.RingGeometry(BOARD.hole / 2, 2.5, 48), boardParts.gold)); if (side === 'under') m.rotation.x = Math.PI / 2; boardParts[side].push(m); }
 function shapeBoard() {
   const s = roundedRect(BOARD.x0, BOARD.x1, BOARD.z0, BOARD.z1, 2), i = BOARD.inset;
   holes.length = 0;
   for (const x of [BOARD.x0 + i, BOARD.x1 - i]) for (const z of [BOARD.z0 + i, BOARD.z1 - i]) {
-    boardParts.rings[holes.length].position.set(x, BOARD.t + 0.02, z);
+    boardParts.rings[holes.length].position.set(x, BOARD.t + 0.02, z); boardParts.under[holes.length].position.set(x, -0.02, z);
     holes.push({ x, z });
     s.holes.push(new THREE.Path().absarc(x, -z, BOARD.hole / 2, 0, Math.PI * 2, true));
   }
@@ -312,6 +340,8 @@ const SPECS = [
   ...KIT.parts.map(([spec, ref, value, x, z, turn, lab, sym]) => ({ ...spec, ref, value, tray: 2, at: [KIT.origin[0] + x, KIT.origin[1] + z], turn, lab, kit: sym })),
 ];
 
+SPECS.forEach(q => { q.key = q.ref; }); // what a save file calls this kind of part, whatever you rename it to
+
 const mod4 = n => ((n % 4) + 4) % 4;
 const rot = (turn, x, z) => { for (let i = mod4(turn); i > 0; i--) [x, z] = [z, -x]; return [x, z]; };
 const byId = new Map(); // every part ever made this session, so undo can bring one back
@@ -367,7 +397,7 @@ function goHome(p) {
   p.x = t.x + x; p.z = t.z + z;
 }
 const MAT_IN = { x0: MAT.x - MAT.w / 2 + 4, x1: MAT.x + MAT.w / 2 - 4, z0: MAT.z - MAT.d / 2 + 4, z1: MAT.z + MAT.d / 2 - 4 };
-const obstaclesOnMat = () => THINGS.filter(t => t.kind === 'paper' || t.kind === 'box' || (t.kind === 'board' && BOARD.locked)).map(t => t.rect());
+const obstaclesOnMat = () => THINGS.filter(t => t.kind === 'paper' || t.kind === 'box' || t.kind === 'disk' || (t.kind === 'board' && shut())).map(t => t.rect());
 function pushOut(p, r, rx, rz) { // to the nearest side of something it can't lie on
   const [a, b, c, d] = [p.x - r.x0 + rx, r.x1 + rx - p.x, p.z - r.z0 + rz, r.z1 + rz - p.z], m = Math.min(a, b, c, d);
   if (m <= 0) return;
@@ -395,7 +425,7 @@ function place(p, x, z) {
   const f = foot(p), reach = p.spec.plug ? Math.max(f.w, f.d) / 2 : 0;
   const rx = reach || f.w / 2, rz = reach || f.d / 2;
   p.snapped = false;
-  p.onBoard = !BOARD.locked && overBoard(x, z, rx, rz);
+  p.onBoard = !shut() && overBoard(x, z, rx, rz);
   if (!p.onBoard) {
     p.x = Math.max(MAT_IN.x0 + rx, Math.min(MAT_IN.x1 - rx, x)); p.z = Math.max(MAT_IN.z0 + rz, Math.min(MAT_IN.z1 - rz, z));
     for (const r of obstaclesOnMat()) pushOut(p, r, rx, rz);
@@ -437,7 +467,7 @@ function turn(p) {
 // ---------- connections ----------
 // One list of links is the single source of truth. The board draws a link as a trace (or a thin
 // guide line until it is routed) and the paper draws the same link as a wire, so nothing is ever synced.
-// link: { a, b: pins, routed, vias: points the trace is pulled through, w, round, path, wire }
+// link: { a, b: pins, routed, vias: points the trace is pulled through (some are real vias), on: the layer of each stretch, w, round, path, wire }
 let links = [];
 let roundCorners = false; // what new traces get: the last choice made
 const paper = { size: 'Letter', wide: false, grid: true };
@@ -462,7 +492,7 @@ const sameNet = (a, b) => nets.find(a) === nets.find(b);
 const refreshNets = () => { nets = groups(links.filter(live)); };
 
 function newLink(a, b, routed) {
-  return { a, b, routed, vias: [], w: routed ? Math.min(a.w, a.d, b ? Math.min(b.w, b.d) : 99) : 0, round: roundCorners, color: null, path: null, wire: null };
+  return { a, b, routed, vias: [], on: [0], w: routed ? Math.min(a.w, a.d, b ? Math.min(b.w, b.d) : 99) : 0, round: roundCorners, color: null, path: null, wire: null };
 }
 function connect(a, b, routed) {
   let l = links.find(l => (l.a === a && l.b === b) || (l.a === b && l.b === a));
@@ -524,7 +554,7 @@ function pathPoint(pts, x, z) { // nearest distance, and how far along the path 
 
 // ---------- who makes the board ----------
 // Each company's published limits, in millimetres, read from their own sites on the date below. Where a company's pages
-// disagree the stricter number is used. text 0 = they don't publish one. drill and ring wait for vias.
+// disagree the stricter number is used. text 0 = they don't publish one. drill = smallest hole, ring = copper around it.
 const CHECKED = '27 Dec 2026';
 const FABS = {
   'OSH Park': { 2: { trace: 0.1524, space: 0.1524, drill: 0.254, ring: 0.127 }, 4: { trace: 0.127, space: 0.127, drill: 0.254, ring: 0.1016 }, edge: 0.381, text: 0, masks: ['Purple'], finishes: ['Gold'] },
@@ -545,13 +575,18 @@ let issues = [], flagged = new Set();
 function problems(r) { // everything on the board this company couldn't make: { text, x, z, p | l, label?, fix? }
   const out = [], on = parts.filter(p => p.onBoard), eps = 1e-3;
   for (const l of links) if (l.routed && live(l) && l.path?.length > 1) {
-    const at = l.path[l.path.length >> 1], name = `${l.a.part.spec.ref} to ${l.b.part.spec.ref}`, all = obstacles(l);
+    const at = l.path[l.path.length >> 1], name = `${l.a.part.spec.ref} to ${l.b.part.spec.ref}`, limit = { gap: r.space, edge: r.edge };
     if (l.w < r.trace - eps) out.push({ l, ...at, text: `${name}: too thin`, fix: () => { l.w = r.trace; } });
-    const hits = o => clash(l.path, l.w, o, true) > 0, edge = hits({ rects: [], segs: [], gap: -9, edge: r.edge }), near = hits({ ...all, gap: r.space, edge: -9 });
+    drills(l).forEach((v, i) => {
+      const { d, hole } = viaSize(l, v), what = hole < r.drill - eps ? 'via hole too small' : (d - hole) / 2 < r.ring - eps ? 'via too narrow around its hole' : '';
+      if (what) out.push({ l, x: v.x, z: v.z, text: `${name}: ${what}`, fix: () => { const q = drills(l)[i]; if (q) { delete q.d; delete q.hole; } } });
+    });
+    if (offBoardLayer(l)) { out.push({ l, ...at, text: `${name}: on an inner layer that a 2 layer board doesn't have`, fix: () => { l.on = l.on.map(n => (layerChoices().includes(n) ? n : 3)); } }); continue; }
+    const edge = blocked(l, l.path, { gap: -9, edge: r.edge }, true), near = blocked(l, l.path, { gap: r.space, edge: -9 });
     if (edge || near) out.push({ l, ...at, text: `${name}: too close to ${edge ? 'the edge' : 'other copper'}`, fix: () => {
-      const { vias, path } = l, m = l.w / 2 + edgeGap(), ok = () => { l.path = routeTrace(l); return !clash(l.path, l.w, { ...all, gap: r.space, edge: r.edge }, true); };
-      l.vias = vias.map(q => ({ x: inX(q.x, m), z: inZ(q.z, m) }));
-      if (!ok()) { l.vias = []; if (!ok()) { l.vias = vias; l.path = path; return; } }
+      const { vias, path } = l, m = l.w / 2 + edgeGap(), ok = () => { l.path = routeTrace(l); return !blocked(l, l.path, limit); };
+      l.vias = vias.map(q => { const n = q.via ? viaSize(l, q).d / 2 + edgeGap() : m; return { ...q, x: inX(q.x, n), z: inZ(q.z, n) }; });
+      if (!ok()) { l.vias = l.vias.filter(q => q.via); if (!ok()) { l.vias = vias; l.path = path; return; } }
       l.stay = false; l.sig = traceSig(l);
     } });
   }
@@ -571,12 +606,72 @@ function problems(r) { // everything on the board this company couldn't make: { 
   return out;
 }
 
+// ---------- vias and layers ----------
+// A via is a pull point with a hole in it, so it is always part of its trace: moving one moves the other. The vias cut a
+// trace into stretches, and l.on says which layer each stretch is on. Pads are on top, so the first and last stretch are too.
+const LAYERS = ['Top', 'Inner 1', 'Inner 2', 'Bottom'];
+const layerY = (n, out = 0) => (n === 0 ? BOARD.t + out : n === 3 ? -out : BOARD.t * (1 - n / 3)); // out = how far off the surface
+const layerChoices = () => (BOARD.layers === 4 ? [0, 1, 2, 3] : [0, 3]);
+const drills = l => l.vias.filter(q => q.via);
+function viaRules() { // undecided: big enough for every company in the box
+  const all = Object.keys(FABS).map(f => rulesOf(f)), r = rulesOf(BOARD.fab);
+  return r ?? { drill: Math.max(...all.map(a => a.drill)), ring: Math.max(...all.map(a => a.ring)) };
+}
+function viaSize(l, v) { // as wide as the trace, but never too small to make, unless you set it yourself
+  const r = viaRules(), d = v.d ?? Math.max(l.w, (v.hole ?? r.drill) + 2 * r.ring);
+  return { d, hole: v.hole ?? Math.max(0.1, Math.min(Math.max(r.drill, d / 2), d - 2 * r.ring)) };
+}
+function runs(l, pts = l.path) { // the stretches between vias: { pts, layer }
+  const vs = drills(l), key = vs.length + l.on.join();
+  if (l.runsFor === pts && l.runsKey === key) return l.runs;
+  const out = []; let cur = [pts[0]], from = pts[0], seg = 1;
+  for (const v of vs) {
+    let best = seg, bd = 1e9;
+    for (let i = seg; i < pts.length; i++) { const a = i === seg ? from : pts[i - 1], d = segPoint(a.x, a.z, pts[i].x, pts[i].z, v.x, v.z); if (d < bd - 1e-6) { bd = d; best = i; } if (d < 1e-3) break; }
+    const at = { x: v.x, z: v.z };
+    out.push([...cur, ...pts.slice(seg, best), at]); cur = [at]; from = at; seg = best;
+  }
+  out.push([...cur, ...pts.slice(seg)]);
+  const list = out.map((p, i) => ({ pts: tidy(p), layer: l.on[i] ?? 0 }));
+  if (pts === l.path) Object.assign(l, { runs: list, runsFor: pts, runsKey: key });
+  return list;
+}
+function blocked(l, pts, limit = {}, alone = false) { // does this trace, or one of its vias, break a gap?
+  if (pts.length < 2) return false;
+  const ob = layer => ({ ...(alone ? { rects: [], segs: [] } : obstacles(l, layer)), ...limit });
+  return runs(l, pts).some(r => r.pts.length > 1 && clash(r.pts, l.w, ob(r.layer), true) > 0) || drills(l).some(v => clash([v, v], viaSize(l, v).d, ob(), true) > 0);
+}
+const offBoardLayer = l => l.on.some(n => !layerChoices().includes(n));
+function insertVia(l, at) { // in the trace, as close to the click as it fits
+  const len = l.path.slice(1).reduce((n, q, i) => n + Math.hypot(q.x - l.path[i].x, q.z - l.path[i].z), 0), here = pathPoint(l.path, at.x, at.z).at;
+  const along = s => { for (let i = 1; i < l.path.length; i++) { const a = l.path[i - 1], b = l.path[i], n = Math.hypot(b.x - a.x, b.z - a.z); if (s <= n || i === l.path.length - 1) { const t = n ? Math.min(1, s / n) : 0; return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t }; } s -= n; } };
+  const { d } = viaSize(l, {}), ob = obstacles(l), own = [l.a, l.b].map(padRect), others = drills(l);
+  const spots = [here]; for (let n = 0.1; n < len; n += 0.1) spots.push(...[here - n, here + n].filter(s => s > 0 && s < len));
+  const roomy = q => own.every(r => segRect(q, q, r) > d / 2 + 0.1) && others.every(v => Math.hypot(v.x - q.x, v.z - q.z) > (d + viaSize(l, v).d) / 2 + CLEARANCE);
+  const s = spots.find(s => { const q = along(s); return roomy(q) && !clash([q, q], d, ob, true); }) ?? spots.find(s => roomy(along(s)));
+  if (s === undefined) return false;
+  const v = { ...along(s), via: true }, after = q => pathPoint(l.path, q.x, q.z).at > s, i = l.vias.findIndex(after), k = others.filter(q => !after(q)).length;
+  l.vias.splice(i < 0 ? l.vias.length : i, 0, v);
+  l.on.splice(k, 0, l.on[k]); // both halves stay on the layer they were on
+  l.sig = traceSig(l);
+  return true;
+}
+function removeVia(l, k) { // the trace stays where it is; the two stretches become one
+  const v = drills(l)[k];
+  l.on.splice(k, 2, k === 0 || k === l.on.length - 2 ? 0 : l.on[k]);
+  l.vias = l.vias.map(q => (q === v ? { x: q.x, z: q.z } : q));
+}
+const plainPoints = l => { l.vias = []; l.on = [0]; };
+
 // ---------- 45-degree trace routing ----------
-function obstacles(l) {
+function obstacles(l, layer) { // everything on one layer that isn't connected to this trace; no layer means all of them
   const mine = q => sameNet(q, l.a) || (l.b && sameNet(q, l.b));
   const rects = [], segs = [];
-  for (const p of parts) if (p.onBoard) for (const q of p.pins) if (!mine(q)) rects.push(padRect(q));
-  for (const k of links) if (k !== l && k.routed && k.path && live(k) && !mine(k.a)) for (let i = 1; i < k.path.length; i++) segs.push([k.path[i - 1], k.path[i], k.w / 2]);
+  if (!layer) for (const p of parts) if (p.onBoard) for (const q of p.pins) if (!mine(q)) rects.push(padRect(q)); // pads are on top
+  for (const k of links) if (k !== l && k.routed && k.path && live(k) && !mine(k.a)) {
+    for (const { pts, layer: on } of runs(k)) if (layer === undefined || on === layer) for (let i = 1; i < pts.length; i++) segs.push([pts[i - 1], pts[i], k.w / 2]);
+    for (const v of drills(k)) segs.push([v, v, viaSize(k, v).d / 2]); // a via goes through every layer
+  }
   return { rects, segs };
 }
 function clash(pts, w, ob, stopAtFirst) { // 0 = clear
@@ -624,7 +719,7 @@ function leads(l, k) { // ways to leave a pad: directly, or straight out a littl
   return out;
 }
 function routeTrace(l) {
-  const ob = obstacles(l), A = leads(l, 'a'), B = leads(l, 'b').map(p => [...p].reverse());
+  const ob = obstacles(l, 0), A = leads(l, 'a'), B = leads(l, 'b').map(p => [...p].reverse());
   if (!l.vias.length) {
     const all = [];
     A.forEach((s, i) => B.forEach((e, j) => shapes(s.at(-1), e[0]).forEach((m, n) => {
@@ -641,12 +736,14 @@ function routeTrace(l) {
     return best.pts;
   }
   // Pulled traces: pick the best shape for every stretch, counting how smoothly each flows into the next.
-  const stops = [null, ...l.vias, null], legs = [];
+  const stops = [null, ...l.vias, null], legs = [], seen = { 0: ob }; let k = 0;
   for (let i = 1; i < stops.length; i++) {
+    if (stops[i - 1]?.via) k++;
+    const here = seen[l.on[k]] ??= obstacles(l, l.on[k]);
     const S = stops[i - 1] ? [[stops[i - 1]]] : A, E = stops[i] ? [[stops[i]]] : B, c = [];
     for (const s of S) for (const e of E) for (const m of shapes(s.at(-1), e[0])) {
       const pts = tidy([...s, ...m, ...e]);
-      if (pts.length > 1) c.push({ pts, own: pathCost(pts) + clash(pts, l.w, ob) * 200 });
+      if (pts.length > 1) c.push({ pts, own: pathCost(pts) + clash(pts, l.w, here) * 200 });
     }
     if (c.length) legs.push(c);
   }
@@ -661,11 +758,11 @@ function routeTrace(l) {
   return tidy(out);
 }
 function relax(l) { // forget pull points that no longer change anything
-  for (const via of [...l.vias]) {
+  for (const via of l.vias.filter(q => !q.via)) {
     const kept = l.vias, before = l.path;
     l.vias = kept.filter(q => q !== via);
     const pts = routeTrace(l);
-    if (kept.every(q => pathPoint(pts, q.x, q.z).d < 0.3) && !clash(pts, l.w, obstacles(l), true)) l.path = pts;
+    if (kept.every(q => pathPoint(pts, q.x, q.z).d < 0.3) && !blocked(l, pts)) l.path = pts;
     else { l.vias = kept; l.path = before; }
   }
 }
@@ -900,12 +997,12 @@ function routeWire(l) { // shortest tidy path on the 2.5 mm grid, around symbols
 }
 
 // ---------- keep everything drawn, from the one list of links ----------
-function forget(l) { for (const k of ['copper', 'halo', 'band', 'inkBand', 'inkLine']) if (l[k]) { l[k].parent?.remove(l[k]); l[k].geometry.dispose(); l[k].material.dispose(); l[k] = null; } }
+function forget(l) { for (const k of ['copper', 'rings', 'halo', 'band', 'inkBand', 'inkLine']) if (l[k]) { l[k].parent?.remove(l[k]); l[k].geometry.dispose(); [l[k].material].flat().forEach(m => m.dispose()); l[k] = null; } }
 const xz = o => `${o.x.toFixed(3)},${o.z.toFixed(3)}`;
 const traceSig = l => `${xz(boardEnd(l, 'a'))};${xz(boardEnd(l, 'b'))};${l.vias.map(xz)};${l.w};${l.a.part.turn};${l.b?.part.turn}`;
 // Both parts are off the board but still sitting exactly as their trace was drawn.
 const whole = l => l.routed && !!l.path && !l.a.part.onBoard && !l.b.part.onBoard && l.sig === traceSig(l);
-function kitPath(l) { const t = TRAYS[2], [dx, dz] = kitOffset(l.a.part), ox = KIT.origin[0] + dx, oz = KIT.origin[1] + dz; l.path = KIT.traces[l.kit][5].map(([x, z]) => ({ x: t.x + ox + x, z: t.z + oz + z })); l.vias = l.path.slice(1, -1).map(q => ({ ...q })); l.sig = traceSig(l); }
+function kitPath(l) { const t = TRAYS[2], [dx, dz] = kitOffset(l.a.part), ox = KIT.origin[0] + dx, oz = KIT.origin[1] + dz; l.path = KIT.traces[l.kit][5].map(([x, z]) => ({ x: t.x + ox + x, z: t.z + oz + z })); l.vias = l.path.slice(1, -1).map(q => ({ ...q })); l.on = [0]; l.sig = traceSig(l); }
 function buildKit() {
   const kit = parts.filter(p => p.spec.kit), pin = (ref, n) => kit.find(p => p.spec.ref === ref).pins.find(q => q.n === String(n));
   kit.forEach(p => { p.team = 1; });
@@ -913,11 +1010,41 @@ function buildKit() {
 }
 let paperSig = '';
 const wireSig = l => `${paperSig};${xz(symPin(l.a))};${l.b ? xz(symPin(l.b)) : xz(l.end)};${l.a.part.sym.turn};${l.b?.part.sym.turn}`;
+const drawKey = l => `${l.round}${l.w};${l.on};${drills(l).map(v => Object.values(viaSize(l, v)))};${!!l.boxed}`;
+function joinGeometry(list) { // several pieces in one mesh, each with its own material slot
+  const g = new THREE.BufferGeometry(); let n = 0;
+  for (const k of ['position', 'normal']) g.setAttribute(k, new THREE.Float32BufferAttribute(list.flatMap(([q]) => Array.from(q.attributes[k].array)), 3));
+  for (const [q, slot] of list) { const c = q.attributes.position.count; g.addGroup(n, c, slot); n += c; q.dispose(); }
+  return g;
+}
+function layBottom(g) { // the same shape, on the underside
+  const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, BOARD.t - p.getY(i));
+  for (let i = 0; i < p.count; i += 3) { const a = [p.getX(i), p.getY(i), p.getZ(i)]; p.setXYZ(i, p.getX(i + 1), p.getY(i + 1), p.getZ(i + 1)); p.setXYZ(i + 1, ...a); }
+  g.computeVertexNormals(); return g;
+}
+function drawVias(l) { // on both sides: copper under the mask, a bright rim and the hole, with a barrel joining them
+  const list = drills(l).flatMap(v => {
+    const { d, hole } = viaSize(l, v), rim = hole / 2 + 0.05, disc = [[rim, d / 2, 0], [hole / 2, rim, 1], [0, hole / 2, 2]];
+    const side = under => disc.map(([a, b, slot]) => { const g = new THREE.RingGeometry(a, b, 32).toNonIndexed().rotateX(-Math.PI / 2).translate(v.x, layerY(0, 0.036), v.z); return [under ? layBottom(g) : g, slot]; });
+    return l.boxed ? side(false) : [...side(false), ...side(true), [new THREE.CylinderGeometry(rim, rim, BOARD.t, 24, 1, true).toNonIndexed().translate(v.x, BOARD.t / 2, v.z), 1]];
+  });
+  if (!l.rings) l.rings = new THREE.Mesh(new THREE.BufferGeometry(), [new THREE.MeshStandardMaterial(), new THREE.MeshStandardMaterial({ metalness: 0.9, roughness: 0.3 }), flatMat(0x0c0d0e)]);
+  l.rings.geometry.dispose(); l.rings.geometry = joinGeometry(list);
+}
 function drawTrace(l) {
-  if (!l.copper) { l.copper = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: 0xcf8a4a, metalness: 0.75, roughness: 0.38, side: THREE.DoubleSide })); l.copper.receiveShadow = true; scene.add(l.copper); }
+  if (!l.copper) { l.copper = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: 0xcf8a4a, metalness: 0.75, roughness: 0.38, side: THREE.DoubleSide })); l.copper.receiveShadow = true; }
   l.copper.geometry.dispose();
-  l.copper.geometry = l.path.length > 1 ? copperGeometry(l.round ? soften(l.path) : l.path, l.w) : new THREE.BufferGeometry();
-  l.drawn = l.path; l.drawnRound = l.round; l.drawnW = l.w;
+  l.copper.geometry = joinGeometry((l.path.length > 1 ? runs(l) : []).filter(q => q.pts.length > 1).map(q => {
+    const g = copperGeometry(l.round ? soften(q.pts) : q.pts, l.w);
+    return [!q.layer || l.boxed ? g : q.layer === 3 ? layBottom(g) : g.translate(0, layerY(q.layer) - BOARD.t, 0), 0];
+  }));
+  l.copper.geometry.clearGroups();
+  if (l.rings || drills(l).length) drawVias(l);
+  l.drawn = l.path; l.drawnKey = drawKey(l);
+}
+function glowGeometry(l, w, out) { // a flat band along a trace, on whichever layer each stretch is
+  const pos = runs(l).flatMap(q => { const g = inkGeometry(q.pts.slice(1).map((b, i) => [q.pts[i].x, q.pts[i].z, b.x, b.z]), w).translate(0, layerY(q.layer, out), 0), a = Array.from(g.attributes.position.array); g.dispose(); return a; });
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
 }
 function drawWire(l) {
   if (!l.inkLine) { l.inkLine = new THREE.Mesh(new THREE.BufferGeometry(), flatMat(WIRE)); l.inkLine.position.y = 0.16; sheet.add(l.inkLine); }
@@ -926,7 +1053,7 @@ function drawWire(l) {
   l.drawnWire = l.wire;
 }
 const guide = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xfff3b8, depthTest: false }));
-guide.frustumCulled = false; guide.renderOrder = 4; scene.add(guide);
+guide.frustumCulled = false; guide.renderOrder = 4; deck.add(guide);
 let worldSig = '', fabSig = '', checkSig = '';
 function update() {
   for (const p of parts) {
@@ -943,14 +1070,14 @@ function update() {
     if (on && l.routed) {
       const sig = traceSig(l);
       if (sig !== l.sig) { l.path = routeTrace(l); l.sig = sig; }
-      if (l.drawn !== l.path || l.drawnRound !== l.round || l.drawnW !== l.w || !l.copper) drawTrace(l);
+      l.boxed = false; if (l.drawn !== l.path || l.drawnKey !== drawKey(l) || !l.copper) drawTrace(l);
     } else if (on && l !== draft && copper.find(l.a) !== copper.find(l.b)) {
       const a = padRect(l.a), b = padRect(l.b); lines.push(a.x, BOARD.t + 0.3, a.z, b.x, BOARD.t + 0.3, b.z);
     }
     if (!on && l.kit != null && !whole(l) && inFormation(l.a.part, l.b.part)) kitPath(l); // back on its tray: good as new
     l.boxed = !on && whole(l);
-    if (l.boxed) { l.bad = false; if (l.drawn !== l.path || l.drawnRound !== l.round || l.drawnW !== l.w || !l.copper) drawTrace(l); }
-    if (l.copper) { l.copper.visible = l.routed && (on || l.boxed); l.copper.position.y = l.boxed ? l.a.part.group.position.y - BOARD.t : 0; }
+    if (l.boxed) { l.bad = false; if (l.drawn !== l.path || l.drawnKey !== drawKey(l) || !l.copper) drawTrace(l); }
+    if (l.copper) { l.copper.visible = l.routed && (on || l.boxed); l.copper.position.y = l.boxed ? l.a.part.group.position.y - BOARD.t : 0; ride(l.copper, !l.boxed); if (l.rings) { l.rings.visible = l.copper.visible; l.rings.position.y = l.copper.position.y; ride(l.rings, !l.boxed); } }
     if (wireOn) {
       const sig = wireSig(l);
       if (sig !== l.wsig) { l.wire = routeWire(l); l.wsig = sig; }
@@ -960,19 +1087,18 @@ function update() {
   }
   guide.geometry.dispose();
   guide.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(lines, 3));
-  guide.visible = lines.length > 0;
+  guide.visible = lines.length > 0 && !(flipped && !seesIn());
   const all = (draft ? [...links, draft] : links).filter(l => l.routed && live(l) && l.path);
-  const ws = parts.map(p => p.onBoard + xz(p) + p.turn).join() + all.map(l => l.sig).join() + links.length + [BOARD.x0, BOARD.x1, BOARD.z0, BOARD.z1];
+  const ws = parts.map(p => p.onBoard + xz(p) + p.turn).join() + all.map(l => l.sig + l.on + drills(l).map(v => [v.d, v.hole])).join() + links.length + [BOARD.x0, BOARD.x1, BOARD.z0, BOARD.z1];
   const fs = `${BOARD.fab}${BOARD.layers}`, moved = ws !== worldSig, rule = rulesOf(BOARD.fab);
   if (moved || fs !== fabSig) {
     worldSig = ws; fabSig = fs;
     for (const l of all) {
-      const ob = obstacles(l), tight = (pts, o) => pts.length > 1 && clash(pts, l.w, o, true) > 0;
-      l.bad = tight(l.path, rule ? { ...ob, gap: rule.space, edge: rule.edge } : ob);
+      l.bad = offBoardLayer(l) || blocked(l, l.path, rule ? { gap: rule.space, edge: rule.edge } : {});
       if (!l.bad) l.stay = false; else if (!moved) l.stay = true; // choosing a company points things out, it never moves them
       if (!l.bad || l.stay || act?.l === l) continue;
       const pts = routeTrace(l); // something is in the way: see if there's now a clear route
-      if (!tight(pts, ob)) { l.path = pts; l.bad = false; drawTrace(l); }
+      if (!offBoardLayer(l) && !blocked(l, pts)) { l.path = pts; l.bad = false; drawTrace(l); }
     }
   }
   const cs = ws + fs + parts.map(p => p.lab.size + p.lab.show + p.spec.ref).join();
@@ -988,11 +1114,11 @@ function update() {
 const history = []; let hist = -1;
 const save = () => JSON.stringify({
   parts: parts.map(p => [p.id, p.lab, p.sym.lab, p.x, p.z, p.turn, p.onBoard, p.snapped, p.sym.x, p.sym.z, p.sym.turn, p.sym.placed, p.spec.ref, p.value, p.tint, p.team]),
-  links: links.map(l => ({ a: [l.a.part.id, l.a.part.pins.indexOf(l.a)], b: [l.b.part.id, l.b.part.pins.indexOf(l.b)], routed: l.routed, vias: l.vias, w: l.w, round: l.round, color: l.color, path: l.path, wire: l.wire, key: l.key, sig: l.sig, wsig: l.wsig, stay: l.stay, kit: l.kit })),
-  things: { trays: TRAYS.map(t => [t.x, t.z]), box: [CARTON.x, CARTON.z], paper: [SHEET.shift, SHEET.shiftZ] },
+  links: links.map(l => ({ a: [l.a.part.id, l.a.part.pins.indexOf(l.a)], b: [l.b.part.id, l.b.part.pins.indexOf(l.b)], routed: l.routed, vias: l.vias, on: l.on, w: l.w, round: l.round, color: l.color, path: l.path, wire: l.wire, key: l.key, sig: l.sig, wsig: l.wsig, stay: l.stay, kit: l.kit })),
+  things: { trays: TRAYS.map(t => [t.x, t.z]), box: [CARTON.x, CARTON.z], paper: [SHEET.shift, SHEET.shiftZ], disk: [DISK.x, DISK.z] },
   paper, board: { x0: BOARD.x0, x1: BOARD.x1, z0: BOARD.z0, z1: BOARD.z1, color: BOARD.color, showColors: BOARD.showColors, fab: BOARD.fab, layers: BOARD.layers, finish: BOARD.finish, locked: BOARD.locked, ox: BOARD.ox, oz: BOARD.oz },
 });
-function commit() { update(); freeSpots(); const s = save(); if (s === history[hist]) return; history.splice(++hist, Infinity, s); }
+function commit() { update(); freeSpots(); const s = save(); if (s !== history[hist]) history.splice(++hist, Infinity, s); paintDisk(); }
 function restore(s) {
   const d = JSON.parse(s);
   links.forEach(forget); worldSig = checkSig = ''; // recheck every trace
@@ -1002,17 +1128,17 @@ function restore(s) {
   for (const p of picked.parts) if (!back.includes(p)) picked.parts.delete(p);
   for (const q of picked.pins) if (!back.includes(q.part)) picked.pins.delete(q);
   Object.assign(BOARD, d.board); shapeBoard();
-  TRAYS.forEach((t, i) => { [t.x, t.z] = d.things.trays[i]; }); [CARTON.x, CARTON.z] = d.things.box; [SHEET.shift, SHEET.shiftZ] = d.things.paper;
+  TRAYS.forEach((t, i) => { [t.x, t.z] = d.things.trays[i]; }); [CARTON.x, CARTON.z] = d.things.box; [SHEET.shift, SHEET.shiftZ] = d.things.paper; [DISK.x, DISK.z] = d.things.disk;
   parts.forEach((p, i) => {
     let turnTo;
     [, p.lab, p.sym.lab, p.x, p.z, turnTo, p.onBoard, p.snapped, p.sym.x, p.sym.z, p.sym.turn, p.sym.placed, p.spec.ref, p.value, p.tint, p.team] = d.parts[i];
     p.turn = turnTo;
     drawNames(p);
   });
-  links = d.links.map(l => ({ ...l, a: byId.get(l.a[0]).pins[l.a[1]], b: byId.get(l.b[0]).pins[l.b[1]] }));
+  links = d.links.map(l => ({ on: [0], ...l, a: byId.get(l.a[0]).pins[l.a[1]], b: byId.get(l.b[0]).pins[l.b[1]] }));
   Object.assign(paper, d.paper); layPaper(); arrange(); applyLook(); update();
 }
-const step = n => { if (act) return; closeMenu(); if (history[hist + n]) { hist += n; restore(history[hist]); } };
+const step = n => { if (act) return; closeMenu(); if (history[hist + n]) { hist += n; restore(history[hist]); paintDisk(); } };
 
 // ---------- mouse ----------
 const el = id => document.getElementById(id);
@@ -1029,6 +1155,10 @@ const aim = () => { mouse.set(pointer.x / innerWidth * 2 - 1, 1 - pointer.y / in
 const toScreen = (x, y, z) => { v.set(x, y, z).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; };
 const planes = { board: new THREE.Plane(new THREE.Vector3(0, 1, 0), -BOARD.t), sheet: new THREE.Plane(new THREE.Vector3(0, 1, 0), -SHEET.y) };
 const under = name => { aim(); const p = ray.ray.intersectPlane(planes[name], new THREE.Vector3()); return p && { x: p.x - (name === 'sheet' ? SHEET.shift : 0), z: p.z - (name === 'sheet' ? SHEET.shiftZ : 0), dist: ray.ray.origin.distanceTo(p) }; };
+const inside = n => { // what the mouse is over on one layer, which sits below the surface you're looking at
+  aim(); const o = ray.ray.origin, k = (-planes.board.constant - (flipped ? layerY(n) : BOARD.t - layerY(n)) - o.y) / ray.ray.direction.y;
+  return face({ x: o.x + ray.ray.direction.x * k, z: o.z + ray.ray.direction.z * k });
+};
 const pxPerMm = dist => innerHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * dist);
 
 function nearestPad(at, slackPx, only) {
@@ -1049,30 +1179,41 @@ function nearestPin(at, slackPx) {
 const blunt = () => (pointer.touch ? 2 : 1);
 function pick() {
   if (pointer.x < 0) return null;
-  const at = under('board');
-  const hit = ray.intersectObjects(parts.map(p => p.group), true)[0], hp = hit?.object.userData.part, bx = ray.intersectObject(carton, true)[0];
+  const at = under('board'), onBoard = !!at && overBoard(at.x, at.z), on = at && face(at);
+  const hit = ray.intersectObjects(parts.filter(p => !flipped || !p.onBoard).map(p => p.group), true)[0], hp = hit?.object.userData.part, bx = ray.intersectObject(carton, true)[0];
   if (bx && !(hit && hit.distance < bx.distance) && !(at && overBoard(at.x, at.z) && at.dist < bx.distance)) return { kind: 'box' };
+  if (!onBoard && ray.intersectObject(disk, true)[0]) return { kind: 'disk' };
   if (hit && hp.onBoard && hit.object.userData.leg) {
     const q = nearestPad({ x: hit.point.x, z: hit.point.z, dist: hit.distance }, 1e4, hp);
     if (q && Math.min(q.w, q.d) * pxPerMm(hit.distance) > (hp.pins.length > 2 ? 2.5 : 7) * (pointer.touch ? 2.5 : 1)) return { kind: 'pad', pin: q };
   }
   if (hit) return { kind: 'part', p: hp };
-  if (at && overBoard(at.x, at.z)) {
+  const viaNear = slack => { // the closest via within reach
+    let best = null, bd = slack / pxPerMm(at.dist);
+    for (const l of links) if (l.routed && live(l) && l.path) drills(l).forEach((v, i) => { const d = Math.hypot(v.x - on.x, v.z - on.z) - viaSize(l, v).d / 2; if (d < bd) { bd = d; best = { kind: 'via', l, i, at: on }; } });
+    return best;
+  };
+  const via = at && overBoard(at.x, at.z) && viaNear(1); if (via) return via;
+  if (!flipped && at && overBoard(at.x, at.z)) {
     const q = nearestPad(at, 3 * blunt());
     if (q && Math.min(q.w, q.d) * pxPerMm(at.dist) > 2.5 * (pointer.touch ? 2.5 : 1)) return { kind: 'pad', pin: q };
   }
-  if (at) { const t = pickLabel(at, false); if (t) return t; }
-  const edge = !BOARD.locked && pickEdge();
+  if (at && !flipped) { const t = pickLabel(at, false); if (t) return t; }
+  const edge = !shut() && pickEdge();
   if (edge) return edge;
   let best = null, bd = PICK_PX * blunt();
-  for (const p of parts) { const s = toScreen(p.x, p.group.position.y + p.spec.h / 2, p.z), d = Math.hypot(s.x - pointer.x, s.y - pointer.y); if (d < bd) { best = p; bd = d; } }
+  for (const p of parts) if (!flipped || !p.onBoard) { const s = toScreen(p.x, p.group.position.y + p.spec.h / 2, p.z), d = Math.hypot(s.x - pointer.x, s.y - pointer.y); if (d < bd) { best = p; bd = d; } }
   if (best) return { kind: 'part', p: best };
   const dish = !(at && overBoard(at.x, at.z)) && ray.intersectObjects(TRAYS.map(t => t.group), true)[0]?.object;
   if (dish) return { kind: 'tray', tray: TRAYS.find(t => t.group === dish.parent) };
   if (at && overBoard(at.x, at.z)) {
+    const v = viaNear(6 * blunt()); if (v) return v;
     let tr = null, td = 5 * blunt() / pxPerMm(at.dist);
-    for (const l of links) if (l.routed && live(l) && l.path) { const d = pathPoint(l.path, at.x, at.z).d - l.w / 2; if (d < td) { td = d; tr = l; } }
-    return tr ? { kind: 'trace', l: tr, at } : { kind: 'board' };
+    for (const l of links) if (l.routed && live(l) && l.path) runs(l).forEach((q, run) => {
+      const deep = flipped ? 3 - q.layer : q.layer; if (deep && !seesIn()) return; // only what you can see
+      const s = inside(q.layer), d = Math.max(0, pathPoint(q.pts, s.x, s.z).d - l.w / 2) + deep * 1e-4; if (d < td) { td = d; tr = { kind: 'trace', l, at: s, run }; } // where they cross, the nearest one wins
+    });
+    return tr ?? { kind: 'board' };
   }
   const s = under('sheet');
   if (!s || !onSheet(s.x, s.z)) return null;
@@ -1090,14 +1231,14 @@ const onMat = () => { const s = under('board'); return !!s && Math.abs(s.x - MAT
 const fixedNow = h => BOARD.locked && !!h && (!!h.pin || !!h.l || !!h.p?.onBoard || ['label', 'edge', 'board', 'paper', 'sym'].includes(h.kind)); // a locked board, or its schematic
 function begin(h) {
   if (fixedNow(h)) return null;
-  if (h.kind === 'tray' || h.kind === 'box' || isPicked(h) && picked.big.has(h.kind)) { const at = under('board'), t = thing(h); if (at) t.cargo = cargoOf(t); return at && { type: 'move', what: t, at, from: t.rect() }; }
+  if (h.kind === 'tray' || h.kind === 'box' || h.kind === 'disk' || isPicked(h) && picked.big.has(h.kind)) { const at = under('board'), t = thing(h); if (at) t.cargo = cargoOf(t); return at && { type: 'move', what: t, at, from: t.rect() }; }
   if (h.kind === 'label') { const { p, sheetSide, corner, at } = h, lab = (sheetSide ? p.sym : p).lab; return { type: 'label', p, sheetSide, corner, at, from: labelBox(p, sheetSide), size: lab.size, off: { x: lab.x, z: lab.z } }; }
   if (h.kind === 'part') { const at = under('board'); return at && { type: 'part', p: h.p, at, group: groupOf(h.p, false), ox: h.p.x - at.x, oz: h.p.z - at.z }; }
   if (h.kind === 'sym') return { type: 'sym', p: h.p, at: h.at, group: groupOf(h.p, true), ox: h.p.sym.x - h.at.x, oz: h.p.sym.z - h.at.z };
   if ((h.kind === 'pad' || h.kind === 'pin') && gripMoves(h.pin)) { const p = h.pin.part, a = begin(h.kind === 'pad' ? { kind: 'part', p } : { kind: 'sym', p, at: under('sheet') }); return a && Object.assign(a, { grip: h.pin }); }
   if (h.kind === 'pad' || h.kind === 'pin') return { type: 'draw', from: h.pin, board: h.kind === 'pad', to: null };
   if (h.kind === 'edge') { const at = under('board'); return at && { type: 'edge', sx: h.sx, sz: h.sz, at, start: { x0: BOARD.x0, x1: BOARD.x1, z0: BOARD.z0, z1: BOARD.z1 }, limit: edgeLimits(), homes: THINGS.map(t => { t.cargo = cargoOf(t); const r = t.rect(); return [r.x0, r.z0]; }) }; }
-  if (h.kind === 'trace') return { type: 'trace', l: h.l, x: pointer.x, y: pointer.y, at: h.at, via: null };
+  if (h.kind === 'trace' || h.kind === 'via') return { type: 'trace', l: h.l, i: h.i, layer: h.l.on[h.run ?? 0], at: h.at, via: null };
   return null;
 }
 function drag() {
@@ -1115,11 +1256,11 @@ function drag() {
     const l = act.l;
     if (!act.via) {
       const here = pathPoint(l.path, act.at.x, act.at.z).at;
-      act.via = l.vias.find(q => Math.hypot(q.x - act.at.x, q.z - act.at.z) < 1);
+      act.via = drills(l)[act.i] ?? l.vias.find(q => !q.via && Math.hypot(q.x - act.at.x, q.z - act.at.z) < 1);
       if (!act.via) { act.via = { x: act.at.x, z: act.at.z }; const i = l.vias.findIndex(q => pathPoint(l.path, q.x, q.z).at > here); l.vias.splice(i < 0 ? l.vias.length : i, 0, act.via); }
     }
-    const m = l.w / 2 + edgeGap(), snap = q => Math.round(q / 0.125) * 0.125;
-    act.via.x = inX(snap(at.x), m); act.via.z = inZ(snap(at.z), m);
+    const m = (act.via.via ? viaSize(l, act.via).d : l.w) / 2 + edgeGap(), snap = q => Math.round(q / 0.125) * 0.125;
+    const on = act.via.via ? face(at) : inside(act.layer); act.via.x = inX(snap(on.x), m); act.via.z = inZ(snap(on.z), m);
   }
   if (act.type === 'draw') {
     let to = act.board ? nearestPad(at, 9) : nearestPin(at, 14);
@@ -1138,7 +1279,7 @@ function drop() {
   if (a.type === 'draw') {
     if (draft) { const d = draft; draft = null; forget(d); if (a.to) { const l = connect(a.from, a.to, a.board); if (l && a.board && !l.path) l.key = d.key; } }
   }
-  if (a.type === 'edge') for (const l of links) for (const q of l.vias) { q.x = inX(q.x, l.w / 2 + edgeGap()); q.z = inZ(q.z, l.w / 2 + edgeGap()); }
+  if (a.type === 'edge') for (const l of links) for (const q of l.vias) { const m = (q.via ? viaSize(l, q).d : l.w) / 2 + edgeGap(); q.x = inX(q.x, m); q.z = inZ(q.z, m); }
   if (a.moved && a.type === 'move') settle(a.what, 1);
   if (a.type === 'move' || a.type === 'edge') { THINGS.forEach(t => { t.cargo = null; }); arrange(); }
   if (a.moved) tidyLoose();
@@ -1165,7 +1306,7 @@ function togglePick(h) {
   else if (p) mates(p).forEach(q => (on ? picked.parts.add(q) : picked.parts.delete(q)));
   else if (on) picked.links.add(linkKey(h.l)); else picked.links.delete(linkKey(h.l));
 }
-const movesWith = p => [...new Set((picked.parts.has(p) ? [...picked.parts] : [p]).flatMap(mates))].filter(q => !BOARD.locked || !q.onBoard);
+const movesWith = (p, sheetSide) => [...new Set((picked.parts.has(p) ? [...picked.parts] : [p]).flatMap(mates))].filter(q => sheetSide || !shut() || !q.onBoard);
 
 // ---------- lining up with whatever is highlighted ----------
 // Drag something near the center line of a highlighted part or pad and it clicks into line with it.
@@ -1204,7 +1345,7 @@ function showGuides() {
 
 // Moving several things: everything is worked out from where it started, so the arrangement never drifts.
 function groupOf(p, sheetSide) {
-  const all = movesWith(p).filter(q => !sheetSide || q.onBoard);
+  const all = movesWith(p, sheetSide).filter(q => !sheetSide || q.onBoard);
   if (all.length < 2) return null;
   const items = all.map(q => (sheetSide ? { p: q, x: q.sym.x, z: q.sym.z, turn: q.sym.turn } : { p: q, x: q.x, z: q.z, turn: q.turn }));
   const inner = sheetSide ? [] : links.filter(l => l.routed && l.path && (live(l) || whole(l)) && all.includes(l.a.part) && all.includes(l.b.part)).map(l => ({ l, vias: l.vias, path: l.path }));
@@ -1221,7 +1362,7 @@ function dragGroup(a, at) {
     for (const i of items) { i.p.sym.x = i.x + snapS(dx); i.p.sym.z = i.z + snapS(dz); keepOnSheet(i.p); } return; }
   const size = i => (i.turn % 2 ? [i.p.spec.d / 2, i.p.spec.w / 2] : [i.p.spec.w / 2, i.p.spec.d / 2]), [lw, ld] = size(lead);
   for (const i of items) i.p.turn = i.turn;
-  if (!BOARD.locked && overBoard(lead.x + dx, lead.z + dz, lw, ld)) {
+  if (!shut() && overBoard(lead.x + dx, lead.z + dz, lw, ld)) {
     let x0 = -1e9, x1 = 1e9, z0 = -1e9, z1 = 1e9;
     for (const i of items) {
       const [w, d] = size(i), o = i.p.spec.plug ? OVERHANG : 0;
@@ -1237,7 +1378,7 @@ function dragGroup(a, at) {
         const p = i.p; p.x = i.x + mx; p.z = i.z + mz; p.onBoard = true; p.snapped = false;
         if (p.spec.plug) { const { x, z } = p; hugEdge(p); p.snapped = Math.hypot(p.x - x, p.z - z) < 0.01; p.x = x; p.z = z; }
       }
-      const key = `${mx},${mz},${lead.turn}`, move = q => ({ x: q.x + mx, z: q.z + mz });
+      const key = `${mx},${mz},${lead.turn}`, move = q => ({ ...q, x: q.x + mx, z: q.z + mz });
       if (key !== a.key) for (const i of inner) { i.l.vias = i.vias.map(move); i.l.path = i.path.map(move); i.l.sig = traceSig(i.l); }
       a.key = key;
       return;
@@ -1249,14 +1390,14 @@ function dragGroup(a, at) {
   dx = grid(Math.max(MAT_IN.x0 + 5 - Math.min(...items.map(i => i.x)), Math.min(MAT_IN.x1 - 5 - Math.max(...items.map(i => i.x)), dx)));
   dz = grid(Math.max(MAT_IN.z0 + 5 - Math.min(...items.map(i => i.z)), Math.min(MAT_IN.z1 - 5 - Math.max(...items.map(i => i.z)), dz)));
   for (const i of items) Object.assign(i.p, { x: i.x + dx, z: i.z + dz, onBoard: false, snapped: false });
-  const key = `off,${dx},${dz},${lead.turn}`, move = q => ({ x: q.x + dx, z: q.z + dz });
+  const key = `off,${dx},${dz},${lead.turn}`, move = q => ({ ...q, x: q.x + dx, z: q.z + dz });
   if (key !== a.key) for (const i of inner) { i.l.vias = i.vias.map(move); i.l.path = i.path.map(move); i.l.sig = traceSig(i.l); }
   a.key = key;
 }
 function turnGroup(a) { // a quarter turn around the middle of the group
   const { items, inner } = a.group, snap = a.type === 'sym' ? snapS : grid, xs = items.map(i => i.x), zs = items.map(i => i.z);
   const cx = snap((Math.min(...xs) + Math.max(...xs)) / 2), cz = snap((Math.min(...zs) + Math.max(...zs)) / 2);
-  const spin = q => ({ x: cx + (q.z - cz), z: cz - (q.x - cx) });
+  const spin = q => ({ ...q, x: cx + (q.z - cz), z: cz - (q.x - cx) });
   for (const i of items) { Object.assign(i, spin(i)); i.turn += 1; if (a.type === 'sym') { i.p.sym.turn = mod4(i.turn); drawSymbol(i.p); } }
   for (const i of inner) { i.vias = i.vias.map(spin); i.path = i.path.map(spin); }
 }
@@ -1276,7 +1417,7 @@ function boardGap(src, inner) { // the closest place on the board where a copy f
   const room = 0.6 + Math.max(...src.map(p => p.lab.size)); // leave space for the labels
   const boxOf = p => { const f = foot(p); return { x: p.x, z: p.z, hw: f.w / 2, hd: f.d / 2 }; };
   const taken = parts.filter(p => p.onBoard).map(boxOf), mine = src.map(p => ({ ...boxOf(p), p }));
-  const ob = { rects: parts.filter(p => p.onBoard).flatMap(p => p.pins.map(padRect)), segs: links.filter(l => l.routed && l.path && live(l)).flatMap(l => l.path.slice(1).map((q, i) => [l.path[i], q, l.w / 2])) };
+  const ob = { rects: parts.filter(p => p.onBoard).flatMap(p => p.pins.map(padRect)), segs: links.filter(l => l.routed && l.path && live(l)).flatMap(l => l.path.slice(1).map((q, i) => [l.path[i], q, Math.max(l.w, ...drills(l).map(v => viaSize(l, v).d)) / 2])) };
   let second = null;
   for (const [dx, dz] of byDistance(1, BOARD.w, BOARD.d)) {
     const fits = mine.every(({ p, ...b }) => {
@@ -1288,7 +1429,7 @@ function boardGap(src, inner) { // the closest place on the board where a copy f
     if (!fits) continue;
     second ??= [dx, dz];
     const clear = mine.every(b => ob.segs.every(([a, c, hw]) => segRect(a, c, { ...b, x: b.x + dx, z: b.z + dz }) > hw + CLEARANCE))
-      && inner.every(l => !clash(l.path.map(q => ({ x: q.x + dx, z: q.z + dz })), l.w, ob, true));
+      && inner.every(l => !clash(l.path.map(q => ({ x: q.x + dx, z: q.z + dz })), Math.max(l.w, ...drills(l).map(v => viaSize(l, v).d)), ob, true));
     if (clear) return [dx, dz];
   }
   return second;
@@ -1324,7 +1465,7 @@ function copyParts(src) { // values, labels, groups and the traces between them 
   for (const l of inner) {
     const n = newLink(twin.get(l.a.part).pins[l.a.part.pins.indexOf(l.a)], twin.get(l.b.part).pins[l.b.part.pins.indexOf(l.b)], l.routed);
     Object.assign(n, { w: l.w, round: l.round, color: l.color, key: l.key, kit: l.kit });
-    if (shift && l.routed && l.path && (live(l) || whole(l))) { const move = q => ({ x: q.x + shift[0], z: q.z + shift[1] }); n.vias = l.vias.map(move); n.path = l.path.map(move); n.sig = traceSig(n); }
+    if (shift && l.routed && l.path && (live(l) || whole(l))) { const move = q => ({ ...q, x: q.x + shift[0], z: q.z + shift[1] }); n.vias = l.vias.map(move); n.on = [...l.on]; n.path = l.path.map(move); n.sig = traceSig(n); }
     links.push(n);
   }
   clearPicked(); for (const p of twin.values()) picked.parts.add(p); // ready to drag where you want them
@@ -1411,11 +1552,11 @@ function addRing(p) {
   p.ring.renderOrder = 6; scene.add(p.ring);
 }
 parts.forEach(addRing);
-function glowLine(l, key, on, pts, w, y, parent) { // a soft band under a highlighted trace or wire
-  if (on && l[key + 'For'] !== pts) {
+function glowLine(l, key, on, from, y, parent, shape) { // a soft band under a highlighted trace or wire
+  if (on && l[key + 'For'] !== from) {
     l[key] ??= new THREE.Mesh(new THREE.BufferGeometry(), flatMat(PICK, { transparent: true, opacity: 0.6, depthWrite: false }));
-    l[key].geometry.dispose(); l[key].geometry = inkGeometry(pts.slice(1).map((q, i) => [pts[i].x, pts[i].z, q.x, q.z]), w);
-    l[key].position.y = y; parent.add(l[key]); l[key + 'For'] = pts;
+    l[key].geometry.dispose(); l[key].geometry = shape();
+    l[key].position.y = y; parent.add(l[key]); l[key + 'For'] = from;
   }
   if (l[key]) l[key].visible = on;
 }
@@ -1437,6 +1578,7 @@ function zoomTo(h) {
   const [w, d] = sheetSize();
   if (h?.kind === 'paper') glide = view(SHEET.left + SHEET.shift + w / 2, SHEET.z + SHEET.shiftZ, w / 2 + 6, d / 2 + 6, [0, 0.95, 0.3]);
   else if (h?.kind === 'box') glide = view(CARTON.x, CARTON.z, CARTON.w / 2 + 8, CARTON.d / 2 + 10);
+  else if (h?.kind === 'disk') glide = view(DISK.x, DISK.z, DISK.w / 2 + 8, DISK.d / 2 + 8);
   else if (h?.kind === 'tray') glide = view(h.tray.x, h.tray.z, h.tray.w / 2 + 3, h.tray.d / 2 + 3);
   else if (h) glide = view(BOARD.cx, BOARD.cz, BOARD.w / 2 + 5, BOARD.d / 2 + 4);
   else glide = onMat() ? startView() : view(BENCH.x, 0, BENCH.w / 2 + 30, 330, [0, 0.55, 0.84]);
@@ -1510,7 +1652,7 @@ addEventListener('keydown', e => {
 function closeMenu() { if (el('menu').hidden) return; el('menu').hidden = true; if (!act) commit(); } // typing and color picking are saved here
 function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
   const m = el('menu'); m.replaceChildren();
-  if (BOARD.locked && h.kind !== 'locked' && (['label', 'wire', 'trace', 'board', 'paper'].includes(h.kind) || (h.kind === 'component' && h.p.onBoard) || (h.kind === 'many' && [...picked.parts].some(p => p.onBoard)))) h = { kind: 'locked', on: h.sheetSide || h.kind === 'wire' || h.kind === 'paper' ? 'paper' : 'board' };
+  if (BOARD.locked && h.kind !== 'locked' && (['label', 'wire', 'trace', 'via', 'board', 'paper'].includes(h.kind) || (h.kind === 'component' && h.p.onBoard) || (h.kind === 'many' && [...picked.parts].some(p => p.onBoard)))) h = { kind: 'locked', on: h.sheetSide || h.kind === 'wire' || h.kind === 'paper' ? 'paper' : 'board' };
   const again = fn => () => { fn(); commit(); openMenu(h, at); }, once = fn => () => { closeMenu(); fn(); commit(); };
   const row = (title, items) => {
     if (title) m.append(Object.assign(document.createElement('h2'), { textContent: title }));
@@ -1524,9 +1666,9 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
     c.oninput = () => { fn(c.value); d.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', false)); };
     own.append(c, 'Your color');
   };
-  const field = (label, value, hint, fn) => {
+  const field = (label, value, hint, fn, max = 14) => {
     const l = m.appendChild(document.createElement('label')), i = document.createElement('input');
-    l.className = 'field'; i.type = 'text'; i.value = value; i.placeholder = hint; i.maxLength = 14; i.spellcheck = false;
+    l.className = 'field'; i.type = 'text'; i.value = value; i.placeholder = hint; i.maxLength = max; i.spellcheck = false;
     i.oninput = () => i.setAttribute('aria-invalid', fn(i.value.trim()) === false);
     l.append(label, i);
   };
@@ -1547,6 +1689,13 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
     const only = rulesOf(BOARD.fab)?.masks, d = row(only ? `Board colors from ${BOARD.fab}` : 'Board color', Object.entries(MASKS).filter(([t]) => !only || only.includes(t)).map(([t, [c]]) => [t, BOARD.color === t, again(() => { BOARD.color = t; paintBoard(); }), c]));
     if (!only) custom(d, mask()[0], c => { BOARD.color = c; paintBoard(); });
   };
+  const lookInside = () => { // ways of looking at the board, so they work on a locked one too
+    row('', [[flipped ? 'Flip back to the top' : 'Flip board', null, () => { closeMenu(); flipped = !flipped; wake(); }]]);
+    const l = m.appendChild(document.createElement('label')), i = document.createElement('input');
+    l.className = 'slide'; i.type = 'range'; i.min = 0; i.max = 100; i.value = glass * 100; i.oninput = () => setGlass(i.value / 100);
+    l.append('See through', i);
+  };
+  const layerRow = () => row('Copper layers', [2, 4].map(n => [String(n), BOARD.layers === n, again(() => { BOARD.layers = n; })]));
   const corners = (list, title) => row(title, [['45°', list.every(l => !l.round), false], ['Rounded', list.length > 0 && list.every(l => l.round), true]].map(([t, on, r]) => [t, on, again(() => { roundCorners = r; list.forEach(l => { l.round = r; }); })]));
   const labelRow = (list, side, extra = []) => {
     const lab = p => (side ? p.sym : p).lab, by = n => again(() => list.forEach(p => sizeLabel(p, side, lab(p).size + n * (side || lab(p).size < 2 ? 0.1 : 0.25))));
@@ -1559,6 +1708,7 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
     ['Lock board and schematic', null, once(() => { BOARD.locked = true; picked.big.clear(); })]]);
   if (h.kind === 'locked') {
     row('The board and schematic are locked', [['Unlock', null, once(() => { BOARD.locked = false; })], ['Zoom in', null, () => { closeMenu(); zoomTo({ kind: h.on }); wake(); }]]);
+    if (h.on === 'board') lookInside();
     if (anyPicked()) row('', [['Clear highlight', null, once(clearPicked)]]);
   } else if (h.kind === 'tray') {
     row(h.tray.name, [['Zoom in', null, () => { closeMenu(); zoomTo(h); wake(); }]]);
@@ -1567,11 +1717,11 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
     row('Who makes this board?', [['Undecided', !BOARD.fab, again(() => chooseFab(null))], ...Object.keys(FABS).map(f => [f, BOARD.fab === f, again(() => chooseFab(f))])]);
     const r = rulesOf(BOARD.fab), mm = n => +n.toFixed(2);
     if (r) {
-      row('Layers', [2, 4].map(n => [String(n), BOARD.layers === n, again(() => { BOARD.layers = n; })]));
+      layerRow();
       colors();
       row('Metal finish', r.finishes.map(f => [FINISHES[f][0], BOARD.finish === f, again(() => { BOARD.finish = f; paintBoard(); }), FINISHES[f][1]]));
       if (issues.length) {
-        row(`${issues.length} to fix`, issues.slice(0, 6).map(i => [i.text, null, () => { closeMenu(); glide = view(i.x, i.z, 9, 7); cameraTouched = true; wake(); }]));
+        row(`${issues.length} to fix`, issues.slice(0, 6).map(i => [i.text, null, () => { closeMenu(); glide = view(face(i).x, i.z, 9, 7); cameraTouched = true; wake(); }]));
         if (issues.length > 6) note(`and ${issues.length - 6} more`);
         if (h.tried) note('The rest need moving by hand.');
         else if (!BOARD.locked && issues.some(i => i.fix)) row('', [['Fix what it can', null, () => { issues.forEach(i => i.fix?.()); commit(); openMenu({ ...h, tried: true }, at); }]]);
@@ -1579,6 +1729,21 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
       note(`Limits: traces ${mm(r.trace)} mm, gaps ${mm(r.space)} mm, ${mm(r.edge)} mm from the edge, ${r.text ? `text ${r.text} mm tall` : 'no published text size'}. From their site, ${CHECKED}.`);
     }
     if (BOARD.locked) { m.querySelectorAll('button[aria-pressed]').forEach(b => { b.disabled = true; }); note('The board is locked. Right-click it to unlock.'); }
+    everywhere();
+  } else if (h.kind === 'disk') {
+    const all = savedHere(), names = Object.keys(all).sort((a, b) => all[b].saved - all[a].saved), say = t => openMenu({ kind: 'disk', say: t }, at), taken = () => Object.hasOwn(savedHere(), DISK.name) && DISK.from !== DISK.name;
+    field('Board name', DISK.name, '', t => { if (!t) return false; DISK.name = t; paintDisk(); }, 24);
+    if (h.say) note(h.say);
+    row('Save', [[h.sure === 'save' ? `Replace the saved “${DISK.name}”?` : 'Save in this browser', null, () => {
+      if (taken() && h.sure !== 'save') { openMenu({ kind: 'disk', sure: 'save', say: `You already have a different board saved as “${DISK.name}”.` }, at); return; }
+      commit(); const now = savedHere(), ok = keepSaves(Object.fromEntries([...Object.entries(now), [DISK.name, { saved: Date.now(), data: packSave() }]]));
+      if (ok) markSaved(DISK.name); say(ok ? `Saved in this browser at ${clockTime(DISK.when)}.` : 'This browser would not store it. Use Save as a file instead.');
+    }], ['Save as a file', null, () => { commit(); download(`${fileName()}.boarding-party.json`, packSave(), 'application/json'); markSaved(); say('Look for it in your downloads.'); }]]);
+    const open = (str, from) => { const ok = openSave(str); if (ok) DISK.from = from; say(ok ? `Opened “${DISK.name}”. Undo brings back what was here.` : 'That is not a Boarding Party save, so nothing changed.'); };
+    row('Open', [...names.slice(0, 8).map(n => [n, null, () => open(all[n].data, n)]), ['From a file', null, () => chooseFile(str => open(str, null))]]);
+    row('Export', [['Files for manufacturing', null, () => { commit(); download(`${fileName()}-manufacturing.zip`, zip(boardFiles()), 'application/zip'); const w = notReady(); say(`Exported. Check the board maker's preview before you order.${w.length ? ` Worth a look first: ${w.join(', ')}.` : ''}`); }],
+      ['Picture of this view', null, () => { picture(); say('Look for it in your downloads.'); }]]);
+    if (DISK.from && Object.hasOwn(all, DISK.from)) row('', [[h.sure === 'delete' ? `Really delete “${DISK.from}”?` : `Delete the saved “${DISK.from}”`, null, () => { if (h.sure !== 'delete') { openMenu({ kind: 'disk', sure: 'delete' }, at); return; } const now = savedHere(); delete now[DISK.from]; keepSaves(now); DISK.from = DISK.state = null; paintDisk(); say('Deleted. The board on your bench is still here.'); }]]);
     everywhere();
   } else if (h.kind === 'label') {
     fixes(issues.filter(i => i.label && i.p === h.p));
@@ -1629,12 +1794,28 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
     whereItIs('paper');
     everywhere();
   } else if (h.kind === 'wire') { traceColor(h.l); row('', [mark(h), ['Disconnect', null, once(() => disconnect(h.l))]]); }
-  else if (h.kind === 'trace') {
+  else if (h.kind === 'via') {
+    const v = drills(h.l)[h.i], { d, hole } = viaSize(h.l, v), round = n => Math.round(n * 100) / 100;
     fixes(issues.filter(i => i.l === h.l));
+    row(`Via, ${d.toFixed(2)} mm wide`, [['Smaller', null, again(() => { v.d = round(d - 0.05); }), undefined, d - 0.05 < hole + 0.1], ['Bigger', null, again(() => { v.d = round(d + 0.05); }), undefined, d > 4]]);
+    row(`Hole, ${hole.toFixed(2)} mm`, [['Smaller', null, again(() => { v.hole = round(hole - 0.05); v.d ??= d; }), undefined, hole < 0.149], ['Bigger', null, again(() => { v.hole = round(hole + 0.05); }), undefined, v.d !== undefined && hole + 0.05 > d - 0.1]]);
+    row('', [['Automatic size', v.d === undefined && v.hole === undefined, again(() => { delete v.d; delete v.hole; })]]);
+    note(`Automatic matches the trace, but never goes below ${BOARD.fab ? `what ${BOARD.fab} can make` : 'what every company in the box can make'}.`);
+    row('', [['Remove via', null, once(() => removeVia(h.l, h.i))]]);
+  } else if (h.kind === 'trace') {
+    fixes(issues.filter(i => i.l === h.l));
+    const count = drills(h.l).length, middle = h.run > 0 && h.run < count;
+    if (middle) row('Layer for this stretch', layerChoices().map(n => [LAYERS[n], h.l.on[h.run] === n, again(() => { h.l.on[h.run] = n; })]));
+    if (middle && offBoardLayer(h.l)) note('It was on an inner layer, but the board now has 2 layers.');
+    if (h.full) note('There is no room for another via here.');
+    row('', [['Insert via', null, () => { if (insertVia(h.l, h.at)) once(() => {})(); else openMenu({ ...h, full: true }, at); }]]);
+    if (count === 1) note('Add a second via, and the stretch between them can go to another layer.');
     traceColor(h.l);
     corners([h.l], 'Corners');
-    row('', [mark(h), ['Remove trace, keep connection', null, once(() => { h.l.routed = false; h.l.vias = []; h.l.path = null; h.l.sig = ''; })], ['Disconnect', null, once(() => disconnect(h.l))]]);
+    row('', [mark(h), ['Remove trace, keep connection', null, once(() => { h.l.routed = false; plainPoints(h.l); h.l.path = null; h.l.sig = ''; })], ['Disconnect', null, once(() => disconnect(h.l))]]);
   } else if (h.kind === 'board') {
+    lookInside();
+    layerRow();
     colors();
     const list = links.filter(l => l.routed);
     if (list.length) corners(list, 'Corners on every trace');
@@ -1684,16 +1865,20 @@ function labels() {
   const n = el('name'), h = act ?? hover, padAt = q => { const r = padRect(q); return toScreen(r.x, BOARD.t, r.z); }, pinAt = q => { const r = symPin(q); return toScreen(r.x + SHEET.shift, SHEET.y, r.z + SHEET.shiftZ); };
   n.hidden = true;
   if (!looking && el('menu').hidden && h) {
-    if (h.type === 'draw') tag(n, h.to ? `${pinName(h.from)} to ${pinName(h.to)}` + (h.board ? `, ${draft.w.toFixed(2)} mm` : '') : pinName(h.from), pointer, -30);
+    const over = flipped && h.type === 'part' && h.moved && under('board');
+    if (over && overBoard(over.x, over.z)) tag(n, 'Flip the board back to put parts on it', pointer, -40);
+    else if (h.type === 'draw') tag(n, h.to ? `${pinName(h.from)} to ${pinName(h.to)}` + (h.board ? `, ${draft.w.toFixed(2)} mm` : '') : pinName(h.from), pointer, -30);
     else if (h.kind === 'pad') tag(n, pinName(h.pin) + (gripMoves(h.pin) ? ', drag to line up' : ''), padAt(h.pin), -26);
     else if (h.kind === 'pin') tag(n, pinName(h.pin) + (gripMoves(h.pin) ? ', drag to line up' : ''), pinAt(h.pin), -24);
     else if (h.group) tag(n, `${h.group.items.length} parts`, pointer, -40);
     else if (h.kind === 'part' || h.type === 'part') tag(n, `${h.p.spec.ref}  ${h.p.value ? h.p.value + '  ' : ''}${h.p.spec.label}  ${h.p.spec.size}`, toScreen(h.p.group.position.x, h.p.group.position.y + h.p.spec.h, h.p.group.position.z), -34);
     else if (h.kind === 'label' || h.type === 'label') tag(n, h.type && h.corner ? (h.sheetSide ? `${Math.round(h.p.sym.lab.size * 100)}%` : `${h.p.lab.size.toFixed(2)} mm tall`) : `${h.p.spec.ref} label`, pointer, -30);
     else if (h.kind === 'tray') tag(n, h.tray.name, pointer, -30);
+    else if (h.kind === 'disk') tag(n, `${DISK.name}: ${diskStatus().toLowerCase()}`, pointer, -30);
     else if (h.kind === 'box') tag(n, BOARD.fab ? `${BOARD.fab}, ${BOARD.layers} layers, ${fabStatus()}` : 'Choose who makes this board', pointer, -30);
     else if (h.kind === 'edge') tag(n, `Drag to resize, ${BOARD.w} × ${BOARD.d} mm`, pointer, -30);
-    else if (h.kind === 'trace' || h.type === 'trace') tag(n, `${h.l.w.toFixed(2)} mm trace` + (h.l.bad ? ', too close to other copper or an edge' : ''), pointer, -30);
+    else if (h.kind === 'via' || (h.type === 'trace' && h.i !== undefined)) { const v = drills(h.l)[h.i]; if (v) { const { d, hole } = viaSize(h.l, v); tag(n, `Via, ${d.toFixed(2)} mm with a ${hole.toFixed(2)} mm hole` + (h.l.bad ? ', trace needs fixing' : ''), pointer, -30); } }
+    else if (h.kind === 'trace' || h.type === 'trace') tag(n, `${h.l.w.toFixed(2)} mm trace` + (h.run !== undefined && h.l.on[h.run] ? `, ${LAYERS[h.l.on[h.run]].toLowerCase()} layer` : '') + (h.l.bad && offBoardLayer(h.l) ? ', not on a 2 layer board' : h.l.bad ? ', too close to other copper or an edge' : ''), pointer, -30);
   }
   const held = act?.type === 'part' && act.moved ? act.p : null, show = !!held && held.onBoard;
   dimLines.visible = show;
@@ -1802,11 +1987,15 @@ function addExtras(p) {
   if (kind === 'qfn') for (const a of [-1, 1]) for (const b of [-1, 1]) L.push([a * 3, b * 3, a * 3, b * 2.3], [a * 3, b * 3, a * 2.3, b * 3]);
   if (kind === 'soic') for (const a of [-1, 1]) L.push([a * 2.75, -1.95, a * 2.75, 1.95]);
   if (kind === 'usb') for (const a of [-1, 1]) L.push([a * (x + 0.25), -z, a * (x + 0.25), z - 1]);
+  p.silk = L;
   p.outline = new THREE.Mesh(inkGeometry(L, 0.15), flatMat(SILK, { toneMapped: true })); p.outline.position.y = 0.045; p.pads.add(p.outline);
   p.shade = contact(w, d, 0);
 }
 parts.forEach(addExtras);
 function dressPart(p) { // things that sit on the board next to a part, or under it
+  if (p.group.parent !== (p.onBoard ? deck : scene)) { deck.updateMatrixWorld(); deck[p.onBoard ? 'worldToLocal' : 'localToWorld'](p.group.position); }
+  for (const o of [p.group, p.ring, p.shade]) ride(o, p.onBoard);
+  ride(p.pads, true); ride(p.label, true);
   const g = p.group.position, f = foot(p), ground = restingOn(p), lift = Math.max(0, g.y - ground);
   p.shade.visible = real() && !eased; p.label.visible = p.onBoard && p.lab.show;
   p.shade.position.set(g.x, ground + (p.onBoard ? 0.048 : 0.03), g.z); p.shade.rotation.y = p.angle; p.shade.material.opacity = 0.6 / (1 + lift * 1.6);
@@ -1859,7 +2048,7 @@ function moveLid(k) {
 function moveParts(list, dx, dz) {
   const inner = links.filter(l => list.includes(l.a.part) && list.includes(l.b.part) && (live(l) || whole(l)));
   for (const p of list) { p.x += dx; p.z += dz; p.group.position.x += dx; p.group.position.z += dz; }
-  const move = q => ({ x: q.x + dx, z: q.z + dz });
+  const move = q => ({ ...q, x: q.x + dx, z: q.z + dz });
   for (const l of inner) { l.vias = l.vias.map(move); if (l.path) { l.path = l.path.map(move); l.sig = traceSig(l); } }
 }
 const around = (x, z, w, d) => ({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2 });
@@ -1870,6 +2059,159 @@ THINGS.push(
   { kind: 'box', rect: () => around(CARTON.x, CARTON.z, CARTON.w + 1, CARTON.d + 1), move(dx, dz) { CARTON.x += dx; CARTON.z += dz; } },
   ...TRAYS.map(tray => ({ kind: 'tray', tray, rect: () => around(tray.x, tray.z, tray.w, tray.d), move(dx, dz) { const load = this.cargo ?? cargoOf(this); tray.x += dx; tray.z += dz; moveParts(load, dx, dz); } })),
 );
+// ---------- the floppy disk: saving and exporting ----------
+const DISK = { w: 90, d: 94, h: 3.3, x: 366, z: 36, name: 'My board', from: null, state: null, when: null }; // from: the name it was last saved or opened as
+const disk = new THREE.Group(), diskShade = contact(DISK.w, DISK.d, 0.03, 0.5), diskCanvas = Object.assign(document.createElement('canvas'), { width: 700, height: 500 }); scene.add(disk);
+const diskMap = new THREE.CanvasTexture(diskCanvas); diskMap.colorSpace = THREE.SRGBColorSpace; diskMap.anisotropy = 8;
+{
+  const { w, d, h } = DISK, x = w / 2, z = d / 2, shell = std({ color: 0x23304f, roughness: 0.5 }), dark = std({ color: 0x131a2c, roughness: 0.6 });
+  const s = new THREE.Shape([[-x, z], [x - 5, z], [x, z - 5], [x, -z], [-x, -z]].map(p => new THREE.Vector2(...p))); // one corner is cut off
+  flatten(put(disk, new THREE.ExtrudeGeometry(s, { depth: h - 0.6, bevelEnabled: true, bevelSize: 0.3, bevelThickness: 0.3, bevelSegments: 2 }), shell, 0, 0.3)).castShadow = true;
+  put(disk, new THREE.BoxGeometry(62, 0.1, 31), dark, 2, h + 0.02, -z + 16);
+  put(disk, new THREE.BoxGeometry(46, 0.5, 30), alu, -4, h + 0.2, -z + 15.6); // the sliding shutter
+  put(disk, new THREE.BoxGeometry(11, 0.1, 23), dark, 9, h + 0.44, -z + 15.6);
+  for (const a of [-1, 1]) put(disk, new THREE.BoxGeometry(4, 0.1, 4), dark, a * (x - 5), h + 0.02, z - 6);
+  flatten(put(disk, new THREE.PlaneGeometry(70, 50), new THREE.MeshStandardMaterial({ map: diskMap, roughness: 0.8 }), 0, h + 0.06, z - 28));
+}
+THINGS.push({ kind: 'disk', rect: () => around(DISK.x, DISK.z, DISK.w + 1, DISK.d + 1), move(dx, dz) { DISK.x += dx; DISK.z += dz; } });
+const clockTime = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const diskStatus = () => (!DISK.state ? 'Not saved yet' : DISK.state === history[hist] ? `Saved, ${clockTime(DISK.when)}` : 'Changed since the last save');
+let diskSig = '';
+function paintDisk() {
+  const sig = DISK.name + diskStatus(); if (sig === diskSig) return; diskSig = sig;
+  const g = diskCanvas.getContext('2d'), font = (n, b) => `${b} ${n}px "Segoe UI", system-ui, sans-serif`;
+  g.fillStyle = '#f7f5ee'; g.fillRect(0, 0, 700, 500); g.fillStyle = '#c8452f'; g.fillRect(0, 0, 700, 70);
+  g.strokeStyle = '#b9c4d6'; g.lineWidth = 3; g.beginPath(); for (const y of [215, 320, 425]) { g.moveTo(45, y); g.lineTo(655, y); } g.stroke();
+  g.textAlign = 'center'; g.fillStyle = '#ffffff'; g.font = font(38, 600); g.fillText('Boarding Party', 350, 48, 620);
+  g.fillStyle = '#1d2326'; g.font = font(76, 600); g.fillText(DISK.name, 350, 190, 610);
+  g.fillStyle = '#4a5358'; g.font = font(46, 400); g.fillText(diskStatus(), 350, 300, 610);
+  g.fillText(matchMedia('(pointer: coarse)').matches ? 'Press and hold for files' : 'Right-click for files', 350, 405, 610);
+  diskMap.needsUpdate = true; wake();
+}
+// A save is the same snapshot undo uses, plus which kind of part each one is.
+const packSave = () => JSON.stringify({ app: 'boarding-party', version: 1, name: DISK.name, saved: Date.now(), kinds: Object.fromEntries(parts.map(p => [p.id, p.spec.key])), state: JSON.parse(save()) });
+function openSave(str) { // puts a saved bench back; returns false, with nothing changed, if it isn't one
+  const before = history[hist], made = [];
+  try {
+    const f = JSON.parse(str), s = f.state;
+    if (f.app !== 'boarding-party' || f.version !== 1) return false;
+    const num = (...n) => { if (!n.flat(Infinity).every(Number.isFinite)) throw Error('not a number'); }, own = (o, k) => { if (!Object.hasOwn(o, k)) throw Error(`unknown ${k}`); };
+    num(s.board.x0, s.board.x1, s.board.z0, s.board.z1, s.board.ox, s.board.oz, s.things.trays, s.things.box, s.things.paper, s.things.disk);
+    if (s.board.x1 - s.board.x0 > MAX_BOARD || s.board.z1 - s.board.z0 > MAX_BOARD || s.board.x1 <= s.board.x0 || s.board.z1 <= s.board.z0 || ![2, 4].includes(s.board.layers) || s.things.trays.length !== TRAYS.length || s.parts.length > 2000) throw Error('odd board');
+    own(FINISHES, s.board.finish); own(SIZES, s.paper.size); if (s.board.fab !== null) own(FABS, s.board.fab);
+    const ids = new Map();
+    for (const a of s.parts) {
+      num(a[3], a[4], a[5], a[8], a[9], a[10], a[15], a[1].size, a[2].size); own(LED_TINTS, a[14]);
+      let p = byId.get(a[0]);
+      if (p?.spec.key !== f.kinds[a[0]] || [...ids.values()].includes(p.id)) {
+        const spec = SPECS.find(q => q.key === f.kinds[a[0]]); if (!spec) throw Error('unknown part');
+        p = newPart({ ...spec }); addSymbol(p); addExtras(p); addRing(p); made.push(p);
+      }
+      ids.set(a[0], p.id); a[0] = p.id; a[12] = String(a[12]).slice(0, 14); a[13] = String(a[13]).slice(0, 14);
+    }
+    for (const l of s.links) {
+      for (const k of ['a', 'b']) { l[k][0] = ids.get(l[k][0]); if (!byId.get(l[k][0])?.pins[l[k][1]]) throw Error('unknown pin'); }
+      num(l.w, l.vias.flatMap(q => [q.x, q.z, q.d ?? 1, q.hole ?? 1]), (l.path ?? []).flatMap(q => [q.x, q.z]), l.on);
+      if (l.on.length !== l.vias.filter(q => q.via).length + 1 || l.on.some(n => !LAYERS[n]) || l.on[0] || l.on.at(-1)) throw Error('odd layers');
+    }
+    clearPicked(); restore(JSON.stringify(s)); for (const p of parts) drawSymbol(p); commit();
+    DISK.name = String(f.name).slice(0, 24) || 'My board'; DISK.from = null; DISK.state = history[hist]; DISK.when = Number.isFinite(f.saved) ? f.saved : Date.now(); paintDisk();
+    return true;
+  } catch (e) { console.warn('Could not open that save:', e.message); made.forEach(park); restore(before); return false; }
+}
+const SAVES = 'boarding-party-saves';
+const savedHere = () => { try { return JSON.parse(localStorage.getItem(SAVES)) ?? {}; } catch { return {}; } };
+function keepSaves(all) { try { localStorage.setItem(SAVES, JSON.stringify(all)); return true; } catch { return false; } }
+function markSaved(from) { DISK.state = history[hist]; DISK.when = Date.now(); if (from) DISK.from = from; paintDisk(); }
+function download(name, data, type) {
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([data], { type })), download: name });
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+const fileName = () => DISK.name.trim().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'board';
+function chooseFile(done) {
+  const i = Object.assign(document.createElement('input'), { type: 'file', accept: '.json,application/json' });
+  i.onchange = async () => { if (i.files[0]) done(await i.files[0].text()); }; i.click();
+}
+
+// ---------- files for a board maker ----------
+// Gerber X2 for every copper layer, mask, silkscreen, paste and the outline, and an Excellon drill file. Names follow OSH
+// Park's list. Seen from the top, millimetres, measured from the board's bottom left corner.
+function gerber(what, polarity, draw) {
+  const X = x => Math.round((x - BOARD.x0) * 1e6), Y = z => Math.round((BOARD.z1 - z) * 1e6), at = q => `X${X(q.x)}Y${Y(q.z)}`, tools = new Map(), body = []; let now = '';
+  const use = shape => { if (!tools.has(shape)) tools.set(shape, 10 + tools.size); if (now !== shape) { now = shape; body.push(`D${tools.get(shape)}*`); } };
+  const n = v => v.toFixed(4);
+  draw({
+    dot: (q, d) => { use(`C,${n(d)}`); body.push(`${at(q)}D03*`); },
+    rect: (q, w, d) => { use(`R,${n(w)}X${n(d)}`); body.push(`${at(q)}D03*`); },
+    line: (pts, w) => { use(`C,${n(w)}`); pts.forEach((q, i) => body.push(`${at(q)}D0${i ? 1 : 2}*`)); },
+    area: pts => { body.push('G36*'); [...pts, pts[0]].forEach((q, i) => body.push(`${at(q)}D0${i ? 1 : 2}*`)); body.push('G37*'); },
+  });
+  return ['%TF.GenerationSoftware,BoardingParty,BoardingParty,1*%', `%TF.FileFunction,${what}*%`, ...(polarity ? [`%TF.FilePolarity,${polarity}*%`] : []), '%FSLAX46Y46*%', '%MOMM*%', '%LPD*%', ...[...tools].map(([s, k]) => `%ADD${k}${s}*%`), 'G01*', ...body, 'M02*', ''].join('\n');
+}
+function printLabel(p, out) { // the name exactly as it looks on the board, in 0.04 mm slices
+  const h = p.lab.size / 0.7, k = h * 1.33 / 96, step = Math.max(1, Math.round(0.04 / k)), c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), font = '500 72px "Segoe UI", system-ui, sans-serif';
+  g.font = font; c.width = Math.ceil(g.measureText(p.spec.ref).width) + 12; c.height = 96;
+  g.font = font; g.textBaseline = 'middle'; g.fillText(p.spec.ref, 6, 50);
+  const px = g.getImageData(0, 0, c.width, 96).data, turned = p.lab.turn % 2, o = p.label.position;
+  const spot = (x, y) => { const a = (x - c.width / 2) * k, b = (y - 48) * k; return turned ? { x: o.x + b, z: o.z - a } : { x: o.x + a, z: o.z + b }; };
+  for (let y = 0; y < 96; y += step) for (let x = 0, from = -1; x <= c.width; x++) {
+    const ink = x < c.width && px[(Math.min(95, y + (step >> 1)) * c.width + x) * 4 + 3] > 127;
+    if (ink && from < 0) from = x;
+    if (!ink && from >= 0) { out.area([spot(from, y), spot(x, y), spot(x, y + step), spot(from, y + step)]); from = -1; }
+  }
+}
+function boardFiles() {
+  const on = parts.filter(p => p.onBoard), pads = on.flatMap(p => p.pins.map(padRect)), traces = links.filter(l => l.routed && live(l) && l.path?.length > 1), n = BOARD.layers, name = fileName();
+  const mounts = holes.map(h => ({ x: h.x, z: h.z })), vias = traces.flatMap(l => drills(l).map(v => ({ ...v, ...viaSize(l, v) })));
+  const copper = (layer, what) => gerber(`Copper,${what}`, 'Positive', o => {
+    for (const l of traces) for (const q of runs(l)) if (q.layer === layer && q.pts.length > 1) o.line(l.round ? soften(q.pts) : q.pts, l.w);
+    if (!layer) for (const q of pads) o.rect(q, q.hw * 2, q.hd * 2);
+    if (layer === 0 || layer === 3) for (const q of mounts) o.dot(q, 5);
+    for (const v of vias) o.dot(v, v.d);
+  });
+  const opening = 0.05, mask = top => gerber(`Soldermask,${top ? 'Top' : 'Bot'}`, 'Negative', o => { if (top) for (const q of pads) o.rect(q, q.hw * 2 + 2 * opening, q.hd * 2 + 2 * opening); for (const q of mounts) o.dot(q, 5 + 2 * opening); });
+  const outline = roundedRect(BOARD.x0, BOARD.x1, BOARD.z0, BOARD.z1, 2).getPoints(16).map(q => ({ x: q.x, z: -q.y }));
+  const sizes = new Map(); for (const [q, d] of [...vias.map(v => [v, v.hole]), ...mounts.map(m => [m, BOARD.hole])]) { const k = d.toFixed(3); sizes.set(k, [...(sizes.get(k) ?? []), q]); }
+  const drill = ['M48', '; #@! TF.FileFunction,Plated,1,' + n + ',PTH', 'FMAT,2', 'METRIC', ...[...sizes.keys()].map((d, i) => `T${i + 1}C${d}`), '%', 'G90', 'G05', ...[...sizes.values()].flatMap((list, i) => [`T${i + 1}`, ...list.map(q => `X${(q.x - BOARD.x0).toFixed(3)}Y${(BOARD.z1 - q.z).toFixed(3)}`)]), 'M30', ''].join('\n');
+  const cell = t => `"${String(t).replace(/"/g, '""')}"`, csv = rows => rows.map(q => q.map(cell).join(',')).join('\r\n') + '\r\n', kinds = new Map();
+  for (const p of on) { const k = [p.value, p.spec.label, p.spec.size].join('|'); kinds.set(k, [...(kinds.get(k) ?? []), p]); }
+  return {
+    [`${name}.GTL`]: copper(0, 'L1,Top'), ...(n === 4 ? { [`${name}.G2L`]: copper(1, 'L2,Inr'), [`${name}.G3L`]: copper(2, 'L3,Inr') } : {}), [`${name}.GBL`]: copper(3, `L${n},Bot`),
+    [`${name}.GTS`]: mask(true), [`${name}.GBS`]: mask(false),
+    [`${name}.GTO`]: gerber('Legend,Top', 'Positive', o => {
+      for (const p of on) {
+        for (const [x1, z1, x2, z2] of p.silk) o.line([[x1, z1], [x2, z2]].map(q => { const [x, z] = rot(p.turn, ...q); return { x: p.x + x, z: p.z + z }; }), 0.15);
+        if (p.lab.show) printLabel(p, o);
+      }
+    }),
+    [`${name}.GBO`]: gerber('Legend,Bot', 'Positive', () => {}),
+    [`${name}.GTP`]: gerber('Paste,Top', 'Positive', o => { for (const q of pads) o.rect(q, q.hw * 2, q.hd * 2); }),
+    [`${name}.GKO`]: gerber('Profile,NP', '', o => o.line([...outline, outline[0]], 0.1)),
+    [`${name}.XLN`]: drill,
+    [`${name}-parts.csv`]: csv([['Quantity', 'Names', 'Value', 'Part', 'Size'], ...[...kinds.values()].map(l => [l.length, l.map(p => p.spec.ref).join(' '), l[0].value, l[0].spec.label, l[0].spec.size])]),
+    [`${name}-placement.csv`]: csv([['Designator', 'Mid X', 'Mid Y', 'Layer', 'Rotation'], ...on.map(p => [p.spec.ref, `${(p.x - BOARD.x0).toFixed(3)}mm`, `${(BOARD.z1 - p.z).toFixed(3)}mm`, 'Top', mod4(p.turn) * 90])]),
+  };
+}
+function zip(files) { // plain storage, no compression
+  const crc = b => { let c = ~0; for (const v of b) { c ^= v; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (c & 1 ? 0xedb88320 : 0); } return ~c >>> 0; };
+  const enc = new TextEncoder(), head = [], tail = [], t = new Date(), time = t.getHours() << 11 | t.getMinutes() << 5 | t.getSeconds() >> 1, day = t.getFullYear() - 1980 << 9 | t.getMonth() + 1 << 5 | t.getDate(); let at = 0, dir = 0;
+  const pack = (...f) => { const v = new DataView(new ArrayBuffer(f.reduce((s, [n]) => s + n, 0))); let i = 0; for (const [n, x] of f) { if (n === 2) v.setUint16(i, x, true); else v.setUint32(i, x, true); i += n; } return new Uint8Array(v.buffer); };
+  for (const [name, str] of Object.entries(files)) {
+    const n = enc.encode(name), b = enc.encode(str), same = [[2, 20], [2, 0x800], [2, 0], [2, time], [2, day], [4, crc(b)], [4, b.length], [4, b.length], [2, n.length], [2, 0]];
+    head.push(pack([4, 0x04034b50], ...same), n, b);
+    tail.push(pack([4, 0x02014b50], [2, 20], ...same, [2, 0], [2, 0], [2, 0], [4, 0], [4, at]), n);
+    at += 30 + n.length + b.length; dir += 46 + n.length;
+  }
+  const count = Object.keys(files).length;
+  return new Blob([...head, ...tail, pack([4, 0x06054b50], [2, 0], [2, 0], [2, count], [2, count], [4, dir], [4, at], [2, 0])]);
+}
+function notReady() { // what to know before sending files off
+  const copper = groups(links.filter(l => live(l) && l.routed)), loose = links.filter(l => live(l) && copper.find(l.a) !== copper.find(l.b)).length, bad = links.filter(l => l.routed && live(l) && l.bad).length, hit = parts.filter(p => p.onBoard && clashes(p)).length;
+  const say = (n, one, many) => (n ? [`${n} ${n === 1 ? one : many}`] : []);
+  return [...(parts.some(p => p.onBoard) ? [] : ['the board is empty']), ...say(loose, 'connection has no trace yet', 'connections have no trace yet'), ...say(bad, 'trace needs fixing', 'traces need fixing'), ...say(hit, 'part overlaps something', 'parts overlap something'), ...(BOARD.fab ? say(issues.filter(i => !i.l).length, `other problem for ${BOARD.fab}`, `other problems for ${BOARD.fab}`) : ['no manufacturer is chosen'])];
+}
+function picture() { renderer.render(scene, camera); canvas.toBlob(b => b && download(`${fileName()}.png`, b, 'image/png')); }
+
 const thing = h => THINGS.find(t => t.kind === h.kind && t.tray === h.tray);
 const touching = (a, b, gap) => a.x0 < b.x1 + gap && a.x1 > b.x0 - gap && a.z0 < b.z1 + gap && a.z1 > b.z0 - gap;
 const moveTo = (t, x0, z0) => { const r = t.rect(); if (Math.abs(r.x0 - x0) + Math.abs(r.z0 - z0) > 1e-6) t.move(x0 - r.x0, z0 - r.z0); };
@@ -1908,7 +2250,8 @@ function showBig() { // a highlighted board or schematic gets a blue outline
   }
 }
 
-const boardShade = contact(1, 1, 0.03), wallShade = contact(BENCH.w, 40, BENCH.top + 0.05, 0.45);
+const boardShade = contact(1, 1, 0.03); boardShade.renderOrder = -2;
+const wallShade = contact(BENCH.w, 40, BENCH.top + 0.05, 0.45);
 for (const t of TRAYS) {
   t.shade = contact(t.w, t.d, 0.02, 0.5);
   const name = text(t.name, 2.1, 0, t.d / 2 - 7, 0, '#3b4348'); name.position.y = TRAY_FLOOR + 0.04; t.group.add(name);
@@ -1918,6 +2261,7 @@ const deskArea = () => { const l = THINGS.filter(t => t.kind === 'tray' || t.kin
 function arrange() { // put everything that's drawn where it now belongs
   for (const t of TRAYS) { t.group.position.set(t.x, 0, t.z); t.shade.position.set(t.x, 0.02, t.z); }
   carton.position.set(CARTON.x, 0, CARTON.z); cartonShade.position.set(CARTON.x, 0.025, CARTON.z);
+  disk.position.set(DISK.x, 0, DISK.z); diskShade.position.set(DISK.x, 0.025, DISK.z);
   sheet.position.x = SHEET.shift; sheet.position.z = SHEET.shiftZ;
   for (const p of parts) if (p.snapped) hugEdge(p);
   boardShade.position.set(BOARD.cx, 0.03, BOARD.cz); boardShade.scale.set(BOARD.w * 0.97 * 128 / 72, BOARD.d * 0.97 * 128 / 72, 1);
@@ -1980,7 +2324,7 @@ function showEdge(e) {
 // ---------- names, values and colors ----------
 const LED_TINTS = { White: 0xffe28a, Red: 0xd92a1c, Amber: 0xf09a1a, Green: 0x3fbf4a, Blue: 0x3d7dff };
 const TRACE_COLORS = { Red: 0xd8332a, Orange: 0xf08a24, Yellow: 0xf2cf3a, Green: 0x35b558, Blue: 0x3b82e6, Purple: 0x9a5ae0, Pink: 0xee6fae, White: 0xeeeeee };
-const swap = (parent, old, fresh) => { if (old) { parent.remove(old); old.geometry.dispose(); } parent.add(fresh); return fresh; };
+const swap = (parent, old, fresh) => { if (old) { old.parent?.remove(old); old.geometry.dispose(); } parent.add(fresh); return fresh; };
 // Label sizes are the height of a capital letter, which is how board makers measure them (0.7 of the font size).
 function drawLabel(p) { p.label = swap(scene, p.label, text(p.spec.ref, p.lab.size / 0.7, 0, 0, 0, p.labelBad ? '#ff4a38' : silkColor())); }
 function drawNames(p) { // everywhere a part's name or value is written
@@ -2022,7 +2366,7 @@ function applyLook() {
   const back = new THREE.Color(b.color).lerp(new THREE.Color(0xb9bab6), 0.8); scene.background = back; scene.fog.color.copy(back);
   Object.assign(alu, on ? { metalness: 1, roughness: 0.85, roughnessMap: surface.metal } : { metalness: 0.6, roughness: 0.45, roughnessMap: null }); alu.needsUpdate = true;
   scene.environmentIntensity = on ? 0.6 : 0.35; sun.intensity = on ? 1.9 : 1.7;
-  boardShade.visible = cartonShade.visible = wallShade.visible = on; for (const t of TRAYS) t.shade.visible = on;
+  boardShade.visible = diskShade.visible = cartonShade.visible = wallShade.visible = on; for (const t of TRAYS) t.shade.visible = on;
   for (const p of parts) {
     for (const [name, mat] of Object.entries(p.matsByName)) set(mat, { metalness: 0, ...COLORS[name], ...(on ? REAL[name] : {}) });
     if (p.spec.kind === 'led') p.matsByName.lens.color.set(LED_TINTS[p.tint]);
@@ -2036,7 +2380,7 @@ function applyLook() {
 }
 
 // ---------- only work when something is happening ----------
-let awakeUntil = 0, eased = 0, slow = 0;
+let awakeUntil = 0, drawnFor = 0, eased = 0, slow = 0;
 function wake(ms = 600) { awakeUntil = Math.max(awakeUntil, performance.now() + ms); }
 for (const t of ['pointermove', 'pointerdown', 'pointerup', 'wheel', 'keydown', 'click', 'dblclick', 'input', 'resize', 'focus']) addEventListener(t, () => wake(), { capture: true, passive: true });
 document.addEventListener('visibilitychange', () => wake());
@@ -2067,8 +2411,9 @@ let resting = true;
 const clock = new THREE.Clock(), RED = new THREE.Color(0xe02010), GLOW = new THREE.Color(0x3a3a30), CHOSEN = new THREE.Color(0x0a3c50), NET = new THREE.Color(0xb86a10), NONE = new THREE.Color(0);
 renderer.setAnimationLoop(() => {
   const gap = clock.getDelta(), dt = Math.min(gap, 0.05);
-  if (glide) wake(); // a slow moment must not strand the camera halfway
-  if (performance.now() > awakeUntil) { resting = true; return; }
+  if (glide) wake();
+  if (performance.now() > awakeUntil && drawnFor === awakeUntil) { resting = true; return; } // every wake gets a frame, so a slow moment can't strand anything halfway
+  drawnFor = awakeUntil;
   if (!resting) watchSpeed(gap);
   resting = false;
   if (glide) {
@@ -2086,7 +2431,7 @@ renderer.setAnimationLoop(() => {
   upright.visible = camera.position.z > BENCH.back; // never block the view from behind
   const near = Math.max(0.5, Math.min(30, camera.position.distanceTo(controls.target) * 0.08));
   if (Math.abs(near / camera.near - 1) > 0.15) { camera.near = near; camera.updateProjectionMatrix(); }
-  canvas.style.cursor = name?.corner ? (name.sheetSide ? 'nwse-resize' : 'nesw-resize') : (act?.type === 'edge' || hover?.kind === 'edge') ? edgeCursor(act ?? hover) : act ? (act.type === 'draw' ? 'crosshair' : 'grabbing') : fixedNow(hover) ? 'default' : hover?.pin ? (gripMoves(hover.pin) ? 'grab' : 'crosshair') : hover?.kind === 'tray' || hover?.kind === 'box' || (hover?.kind && picked.big.has(hover.kind)) ? 'grab' : hover?.p || hover?.kind === 'trace' ? 'grab' : hover?.kind === 'wire' || hover?.kind === 'box' ? 'pointer' : 'default';
+  canvas.style.cursor = name?.corner ? (name.sheetSide ? 'nwse-resize' : 'nesw-resize') : (act?.type === 'edge' || hover?.kind === 'edge') ? edgeCursor(act ?? hover) : act ? (act.type === 'draw' ? 'crosshair' : 'grabbing') : fixedNow(hover) ? 'default' : hover?.pin ? (gripMoves(hover.pin) ? 'grab' : 'crosshair') : hover?.kind === 'tray' || hover?.kind === 'box' || hover?.kind === 'disk' || (hover?.kind && picked.big.has(hover.kind)) ? 'grab' : hover?.p || hover?.kind === 'trace' || hover?.kind === 'via' ? 'grab' : hover?.kind === 'wire' || hover?.kind === 'box' ? 'pointer' : 'default';
 
   // Whatever is under the mouse lights up on the board and on the paper together.
   const hotPart = act?.p ?? hover?.p, hotPin = act?.from ?? hover?.pin ?? (act?.l ?? hover?.l)?.a;
@@ -2094,7 +2439,7 @@ renderer.setAnimationLoop(() => {
   const hotSet = act?.group ? act.group.items.map(i => i.p) : hotPart ? mates(hotPart) : [];
   const hotNet = hotPin && nets.find(hotPin), hot = q => !!hotPin && (nets.find(q) === hotNet || q === act?.to);
 
-  moveLid(1 - Math.exp(-dt * 6));
+  moveLid(1 - Math.exp(-dt * 6)); turnDeck(1 - Math.exp(-dt * 7));
   const fast = 1 - Math.exp(-dt * 28), soft = 1 - Math.exp(-dt * 18);
   for (const p of parts) {
     const isHeld = held?.type === 'part' && (held.p === p || !!held.group?.items.some(i => i.p === p)), chosen = picked.parts.has(p), base = restingOn(p), g = p.group;
@@ -2110,13 +2455,14 @@ renderer.setAnimationLoop(() => {
     p.pads.position.set(g.position.x, BOARD.t, g.position.z);
     p.pads.rotation.y = p.angle;
     const lit = hotSet.includes(p), glow = clashes(p) || flagged.has(p) ? RED : lit ? GLOW : chosen ? CHOSEN : NONE;
-    p.ring.visible = chosen; p.ring.position.set(g.position.x, g.position.y + 0.06, g.position.z); p.ring.rotation.y = p.angle;
+    const buried = p.onBoard && flipped && !seesIn();
+    p.ring.visible = chosen && !buried; p.ring.position.set(g.position.x, g.position.y + 0.06, g.position.z); p.ring.rotation.y = p.angle;
     for (const m of p.mats) m.emissive.copy(glow);
     p.sym.hot.visible = lit || chosen; p.sym.hot.material = chosen ? pickMat : hotMat;
     p.pins.forEach((q, i) => { const on = hot(q); q.mesh.material.emissive.copy(on ? NET : NONE); q.solder?.emissive.copy(on ? NET : NONE); const chosen = picked.pins.has(q);
       p.sym.dots[i].visible = on || chosen; p.sym.dots[i].material.color.set(chosen ? PICK : HOT);
       if (chosen && !q.ring) { const w = q.w / 2 + 0.12, d = q.d / 2 + 0.12; q.ring = new THREE.Mesh(inkGeometry([[-w, -d, w, -d], [w, -d, w, d], [w, d, -w, d], [-w, d, -w, -d]], 0.14), flatMat(PICK, { depthTest: false, transparent: true })); q.ring.renderOrder = 6; q.ring.position.set(q.x, 0.06, q.z); p.pads.add(q.ring); }
-      if (q.ring) q.ring.visible = chosen; });
+      if (q.ring) q.ring.visible = chosen && !buried; });
   }
   for (const l of draft ? [...links, draft] : links) {
     const on = l === draft || hot(l.a);
@@ -2124,19 +2470,20 @@ renderer.setAnimationLoop(() => {
     if (l.copper) {
       const m = l.copper.material;
       m.color.set(own || (l.bad ? 0xc01010 : l.boxed ? 0xc98a4c : traceLook.color)); m.metalness = own ? 0.1 : l.boxed ? 0.6 : traceLook.metalness; m.roughness = own ? 0.4 : traceLook.roughness;
+      if (l.rings) { const [face, rim] = l.rings.material; Object.assign(face, { metalness: m.metalness, roughness: m.roughness }).color.copy(m.color); face.emissive.copy(l.bad ? RED : on ? NET : NONE); rim.color.set(FINISHES[BOARD.finish][1]); }
       if (own) m.emissive.set(own).multiplyScalar(on ? 0.6 : 0.12); else m.emissive.copy(l.bad ? RED : on ? NET : NONE);
       const warn = !!l.bad && l.copper.visible && l.path.length > 1; // a red glow around the trace, whatever color it is
-      if (warn && l.haloFor !== l.path) {
+      if (warn && l.haloFor !== l.copper.geometry) {
         l.halo ??= new THREE.Mesh(new THREE.BufferGeometry(), flatMat(0xff2a1a, { transparent: true, opacity: 0.55, depthWrite: false }));
-        l.halo.geometry.dispose(); l.halo.geometry = inkGeometry(l.path.slice(1).map((q, i) => [l.path[i].x, l.path[i].z, q.x, q.z]), l.w + 0.7);
-        l.halo.position.y = BOARD.t + 0.016; scene.add(l.halo); l.haloFor = l.path;
+        l.halo.geometry.dispose(); l.halo.geometry = glowGeometry(l, l.w + 0.7, 0.016);
+        deck.add(l.halo); l.haloFor = l.copper.geometry;
       }
       if (l.halo) l.halo.visible = warn;
     }
     if (l !== draft) {
       const chosen = picked.links.has(linkKey(l));
-      glowLine(l, 'band', chosen && !!l.copper?.visible && l.path.length > 1, l.path, l.w + 1, BOARD.t + 0.012, scene);
-      glowLine(l, 'inkBand', chosen && !!l.inkLine?.visible, l.wire, 2.2, 0.1, sheet);
+      glowLine(l, 'band', chosen && !!l.copper?.visible && l.path.length > 1, l.copper?.geometry, 0, deck, () => glowGeometry(l, l.w + 1, 0.012));
+      glowLine(l, 'inkBand', chosen && !!l.inkLine?.visible, l.wire, 0.1, sheet, () => inkGeometry(l.wire.slice(1).map((q, i) => [l.wire[i].x, l.wire[i].z, q.x, q.z]), 2.2));
     }
     if (l.inkLine) l.inkLine.material.color.set(on ? HOT : l.color ?? WIRE);
   }
@@ -2147,7 +2494,7 @@ renderer.setAnimationLoop(() => {
   renderer.render(scene, camera);
 });
 
-window.bench = { parts, toScreen, camera, padRect, symPin, SHEET, get links() { return links; }, paper, look, renderer, get resting() { return resting; }, get eased() { return eased; }, BOARD, TRAYS, THINGS, clashes, problems, rulesOf, FABS, history, picked, CARTON, lid, get issues() { return issues; }, labelBox, get act() { return act; } }; // for poking at from the browser console
+window.bench = { parts, toScreen, camera, padRect, symPin, SHEET, get links() { return links; }, paper, look, renderer, get resting() { return resting; }, get eased() { return eased; }, BOARD, TRAYS, THINGS, clashes, problems, runs, drills, viaSize, deck, get flipped() { return flipped; }, get glass() { return glass; }, DISK, boardFiles, zip, packSave, openSave, notReady, rulesOf, FABS, history, picked, CARTON, lid, get issues() { return issues; }, labelBox, get act() { return act; } }; // for poking at from the browser console
 </script>
 </body>
 </html>

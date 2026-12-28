@@ -10,7 +10,7 @@ There are no separate editors to switch between. Parts sit in trays, the board s
 
 | To do this | Mouse | Touch |
 | --- | --- | --- |
-| Move a part, a tray or the box | Drag it | Drag it |
+| Move a part, a tray, the box or the floppy disk | Drag it | Drag it |
 | Draw a trace | Drag from pad to pad | Drag from pad to pad |
 | Turn what you're holding | Right-click | Tap with a second finger |
 | Highlight something | Double-click | Double-tap |
@@ -21,15 +21,17 @@ There are no separate editors to switch between. Parts sit in trays, the board s
 - **Line things up:** highlight a part or a pad, and whatever you drag next snaps level with it. With a pad highlighted, grab another part by its pad to line up pad to pad.
 - **Ready-made circuits:** one tray holds a 3.3 V buck converter, already laid out. Drag the whole thing onto your board.
 - **Pick a manufacturer:** right-click the cardboard box to choose OSH Park, JLCPCB or PCBWay. Anything they can't make turns red, usually with a fix.
+- **Use more layers:** right-click a trace to insert a via. Add a second one, then right-click the stretch between them to send it to another layer. Boards can have 2 or 4 copper layers. Right-click the board to flip it over, or slide See through to look inside it.
+- **Save and export:** right-click the floppy disk to save in your browser or as a file, open a saved board, or export files for manufacturing (Gerber, drill, parts list and placement).
 - **Lock it:** right-click the board to lock it together with its schematic.
 
 ## Not there yet
 
 This is an early prototype.
 
-- **Layouts aren't saved.** Reloading the page starts over.
-- It can't export files for manufacturing.
-- There are no inner layers or vias.
+- **Nothing saves by itself.** Use the floppy disk before you close or reload the page.
+- No board has been made from the exported files yet. Check the manufacturer's preview carefully before you order.
+- Parts only go on the top side, and there are no copper pours or ground planes.
 - Manufacturer limits were copied by hand from their websites and can go out of date. Check them before you order.
 - The buck converter uses the component values from the TPS563201 datasheet, but this layout has not been built, simulated or measured.
 
