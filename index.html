@@ -97,9 +97,11 @@ const MAT = { x: 175, z: 25, w: 950, d: 500 };
 const TRAY_RIM = 1.2, TRAY_FLOOR = 1;
 const TRAYS = [
   { name: 'Basics', x: -64, z: -36, w: 48, d: 30 },
-  { name: 'Chips and connectors', x: -64, z: 0, w: 48, d: 30 },
+  { name: 'Chips', x: -64, z: 0, w: 48, d: 30 },
   { name: 'Buck converter, 4.5–17 V in, 3.3 V out', x: -64, z: 36, w: 48, d: 30 },
   { name: 'Mounts for the board', x: 0, z: 46, w: 48, d: 30 },
+  { name: 'Connectors', x: -152, z: -79, w: 104, d: 50 },
+  { name: 'Pins, sockets and wires', x: -132, z: -34, w: 64, d: 30 },
 ];
 const THINGS = []; // everything that can be slid around the bench, filled in further down
 function slab(w, h, d) { // a box whose texture is laid out in real size, so wood grain matches everywhere
@@ -178,11 +180,11 @@ const shut = () => BOARD.locked || flipped || covered(); // parts go on the top 
 const seesIn = () => glass > 0.1;
 const face = q => (flipped ? { ...q, x: 2 * BOARD.cx - q.x } : q); // from where it is on the bench to where it is on the board
 const ride = (o, on) => { const to = on ? deck : scene; if (o && o.parent !== to) to.add(o); };
-const standoff = () => 0.2 + parts.reduce((m, p) => (p.onBoard ? Math.max(m, p.spec.h) : m), onHoles().length ? 3.2 : 0); // turned over, it rests on its parts
+const standoff = () => 0.2 + parts.reduce((m, p) => (p.onBoard ? Math.max(m, p.spec.h) : m), onHoles().length && !hatOn() ? 3.2 : 0); // turned over, it rests on its parts
 function turnDeck(k) {
   const to = flipped ? 1 : 0; flipNow += (to - flipNow) * k;
   if (Math.abs(to - flipNow) < 0.002) flipNow = to; else wake();
-  const up = riseTo(); riseNow += (up - riseNow) * k; if (Math.abs(up - riseNow) < 0.005) riseNow = up; else wake();
+  placePi(k); const up = riseTo(); riseNow += (up - riseNow) * k; if (Math.abs(up - riseNow) < 0.005) riseNow = up; else wake();
   const a = flipNow * Math.PI, c = Math.cos(a), n = Math.sin(a), x = BOARD.cx, y = BOARD.t / 2;
   deck.rotation.z = a;
   deck.position.set(x - (x * c - y * n), y + 0.06 + riseNow + flipNow * standoff() + n * (BOARD.w / 2 + mountLength()) - (x * n + y * c), 0);
@@ -224,6 +226,7 @@ const COLORS = {
   mark: { color: 0xd8dcde, roughness: 0.8 },
   green: { color: 0x2f8f4e, roughness: 0.7 },
   dark: { color: 0x0c0d0e, roughness: 0.9 },
+  white: { color: 0xe8e5da, roughness: 0.55 },
 };
 const box = (c, w, h, d, x = 0, y = 0, z = 0) => ({ c, w, h, d, x, y, z }); // y = underside
 
@@ -330,6 +333,95 @@ const KIT = {
     ['L2', 2, 'R3', 1, 0.3, [[0, 6.7], [4.9, 6.7], [5.5, 6.1], [5.5, -1.6], [4, -3.1]]],
   ],
 };
+// ---------- connectors ----------
+// All through-hole. Pads come from KiCad's footprints and heights from its 3D models or the makers' drawings, for the part
+// named in each size. An opening faces +z. `port` says what a wall or a cable meets there: x and y are the middle of the
+// opening (y above the board), `stages` its outline further and further behind the front face, `poke` how far the front is
+// meant to stand out of a panel. `reach` is how far it can hang over the edge before its pads would run out of board.
+const rod = (c, dia, l, x, y, z, axis = 'z') => ({ c, dia, l, x, y, z, axis }); // y = middle
+const shape = (w, h, y = 0, r = 0.4, x = 0) => ({ w, h, r, x, y }), round = (d, y = 0, x = 0) => shape(d, d, y, d / 2, x); // outlines, seen from the front
+const CORDS = { // what plugs in: rigid pieces from the front face outwards, then a couple of inches of cable. from: where the first piece starts
+  usbc: { name: 'USB-C cable', bodies: [[12.35, 6.5, 20, 3], [6.5, 5, 7, 2]], wire: 4 },
+  usba: { name: 'USB-A cable', bodies: [[16, 8, 26, 2], [7.5, 6, 8, 2]], wire: 4.5 },
+  usba2: { name: 'USB-A cables', bodies: [[16, 8, 26, 2], [7.5, 6, 8, 2]], wire: 4.5, stack: [-4.05, 4.05] },
+  usbb: { name: 'USB-B cable', bodies: [[11.5, 10.5, 24, 2], [7.5, 7.5, 9, 2.5]], wire: 5 },
+  barrel: { name: 'Power cable', bodies: [[11, 11, 22, 5.5], [6.5, 6.5, 9, 3.2]], wire: 4 },
+  audio: { name: 'Audio cable', bodies: [[10, 10, 20, 5], [5.5, 5.5, 8, 2.7]], wire: 3 },
+  rj45: { name: 'Ethernet cable', bodies: [[13.5, 13, 17, 2], [8, 8, 7, 3]], wire: 6, color: 0x2f5f9e },
+  bnc: { name: 'Coax cable', from: -11, bodies: [[14.5, 14.5, 27, 7.2], [8, 8, 12, 4]], wire: 5, metal: true },
+  serial: { name: 'Serial cable', from: -4, bodies: [[31, 15, 36, 2], [11, 10, 9, 3]], wire: 7, color: 0x8f8d84 },
+  hdmi: { name: 'Micro HDMI cable', bodies: [[11, 7, 20, 1.5], [6, 5.5, 7, 2]], wire: 4.5 },
+  ph: { name: 'JST PH lead', bodies: [[5.8, 4.4, 1.5, 0.4]], wire: 1.6, pair: 2, color: 0xe9e6dc },
+  xh: { name: 'JST XH lead', bodies: [[7.3, 5.6, 2, 0.4]], wire: 1.8, pair: 2.5, color: 0xe9e6dc },
+  wires: { name: 'Two wires', bodies: [], wire: 2.4, pair: 5.08 },
+};
+const LEAD = 1.5; // how far soldered legs reach out of the bottom of the board
+function socket(o) { // turns a footprint so it opens towards +z, with the middle of its body at 0
+  const at = { '+y': (x, y) => [x, y], '-y': (x, y) => [-x, -y], '+x': (x, y) => [-y, x] }[o.opens], [a, b, c, d] = o.body, p = at(a, c), q = at(b, d);
+  const cx = (p[0] + q[0]) / 2, cz = (p[1] + q[1]) / 2, w = Math.abs(p[0] - q[0]), deep = Math.abs(p[1] - q[1]), side = o.opens === '+x', to = (x, y) => { const [u, v] = at(x, y); return [u - cx, v - cz]; };
+  const pads = o.pads.map(([n, name, x, y, pw, ph, hole, long]) => { const s = long ? [hole, long] : [hole, hole]; return { ...pad(n, side ? ph : pw, side ? pw : ph, ...to(x, y), name), hole: side ? s.reverse() : s, square: String(n) === '1' }; });
+  const pegs = (o.pegs ?? []).map(([x, y, dia]) => { const [u, v] = to(x, y); return { x: u, z: v, d: dia }; }), { kind = 'conn', port, looks, over = 3, ...rest } = o;
+  const f = deep / 2, first = Math.max(...pads.map(q => q.z + q.d / 2 + 0.3), ...pegs.map(q => q.z + q.d / 2 + 0.5)), legs = pads.map(q => box('tin', q.hole[0] * 0.75, BOARD.t + LEAD + 0.5, q.hole[1] * 0.75, q.x, -BOARD.t - LEAD, q.z));
+  return { ...rest, kind, plug: true, w, d: deep, over, reach: Math.floor((f - first) * 10) / 10, pegs, port: port && { x: 0, ...port }, make: () => ({ boxes: [...looks(w, f), ...legs], pads }) };
+}
+const shellPads = (list, n) => list.map(([x, y, w, h, hole, long], i) => [`S${i + 1}`, n ?? 'SHELL', x, y, w, h, hole, long]);
+const row9 = i => (i < 5 ? [-2.77 * i, 0] : [-1.385 - 2.77 * (i - 5), 2.84]);
+const CONNECTORS = [
+  socket({ key: 'usb-c', ref: 'J1', label: 'USB-C socket', size: 'GCT USB4085', h: 3.45, opens: '+y', body: [-1.5, 7.45, -0.56, 8.61], tray: 4, at: [-43,6],
+    pads: [...[['A1', 'GND'], ['A4', 'VBUS'], ['A5', 'CC1'], ['A6', 'D+'], ['A7', 'D-'], ['A8', 'SBU1'], ['A9', 'VBUS'], ['A12', 'GND']].map(([n, m], i) => [n, m, i * 0.85, 0, 0.7, 0.7, 0.4]),
+      ...[['B12', 'GND'], ['B9', 'VBUS'], ['B8', 'SBU2'], ['B7', 'D-'], ['B6', 'D+'], ['B5', 'CC2'], ['B4', 'VBUS'], ['B1', 'GND']].map(([n, m], i) => [n, m, i * 0.85, 1.35, 0.7, 0.7, 0.4]),
+      ...shellPads([[-1.35, 0.98, 0.9, 2.4, 0.6, 2.1], [-1.35, 4.36, 0.9, 1.7, 0.6, 1.4], [7.3, 0.98, 0.9, 2.4, 0.6, 2.1], [7.3, 4.36, 0.9, 1.7, 0.6, 1.4]])],
+    port: { y: 1.87, cable: 'usbc', stages: [{ to: 99, shapes: [shape(8.95, 3.2, 0, 1.55)] }] },
+    looks: (w, f) => [box('tin', w, 0.3, 2 * f, 0, 0.29), box('tin', w, 0.3, 2 * f, 0, 3.15), box('tin', 0.3, 3.1, 2 * f, 0.15 - w / 2, 0.3), box('tin', 0.3, 3.1, 2 * f, w / 2 - 0.15, 0.3), box('dark', w - 0.6, 2.6, 2 * f - 6, 0, 0.55, -3), box('black', 6.6, 0.7, 5.4, 0, 1.52, f - 3.6)] }),
+  socket({ key: 'usb-a', ref: 'J2', label: 'USB-A socket', size: 'Molex 67643', h: 7.73, opens: '+y', body: [-3.7, 10.7, -2.27, 12.99], tray: 4, at: [-29,6],
+    pads: [[1, 'VBUS', 0, 0, 1.6, 1.5, 0.95], [2, 'D-', 2.5, 0, 1.6, 1.6, 0.95], [3, 'D+', 4.5, 0, 1.6, 1.6, 0.95], [4, 'GND', 7, 0, 1.6, 1.6, 0.95], ...shellPads([[-3.07, 2.71, 3, 3, 2.3], [10.07, 2.71, 3, 3, 2.3]])],
+    port: { y: 4.15, cable: 'usba', stages: [{ to: 1.5, shapes: [shape(14.4, 7.2)] }, { to: 99, shapes: [shape(13.1, 7, -0.6)] }] },
+    looks: (w, f) => [box('tin', 13.1, 6.9, 13.2, 0, 0, -1), box('tin', w, 7.16, 0.4, 0, 0.57, f - 0.2), box('dark', 12.3, 5.1, 0.1, 0, 1.6, f), box('mark', 11, 1.9, 0.12, 0, 4.3, f + 0.01)] }),
+  socket({ key: 'usb-b', ref: 'J3', label: 'USB-B socket', size: 'On Shore USB-B1HS', h: 10.9, opens: '+x', body: [-1.49, 15.01, -4.8, 7.3], tray: 4, at: [-13,6],
+    pads: [[1, 'VBUS', 0, 0, 1.7, 1.7, 0.92], [2, 'D-', 0, 2.5, 1.7, 1.7, 0.92], [3, 'D+', 2, 2.5, 1.7, 1.7, 0.92], [4, 'GND', 2, 0, 1.7, 1.7, 0.92], ...shellPads([[4.71, -4.77, 3.5, 3.5, 2.33], [4.71, 7.27, 3.5, 3.5, 2.33]])],
+    port: { y: 5.6, cable: 'usbb', stages: [{ to: 99, shapes: [shape(12.1, 10.6)] }] },
+    looks: (w, f) => [box('tin', w, 10.6, 2 * f, 0, 0.3), box('dark', 8.45, 7.78, 0.1, 0, 1.7, f), box('white', 5.6, 3.2, 0.12, 0, 4, f + 0.01)] }),
+  socket({ key: 'barrel', ref: 'J4', label: 'DC power jack', size: '5.5 × 2.1 mm, PJ-102AH', h: 11, opens: '+y', body: [-4.5, 4.5, -0.7, 13.7], tray: 4, at: [1,6],
+    pads: [[1, 'V+', 0, 0, 2.6, 2.6, 1.6], [2, 'GND', 0, 6, 2.6, 2.6, 1.6], [3, 'SWITCH', 4.7, 3, 2.6, 2.6, 1.6]],
+    port: { y: 6.5, cable: 'barrel', stages: [{ to: 99, shapes: [shape(9, 11, -1)] }] },
+    looks: (w, f) => [box('black', w, 11, 3.5, 0, 0, f - 1.75), box('black', w, 6.5, 10.9, 0, 0, -1.75), rod('black', 9, 10.9, 0, 6.5, -1.75), rod('dark', 6.4, 0.1, 0, 6.5, f), rod('tin', 2, 0.2, 0, 6.5, f + 0.02)] }),
+  socket({ key: 'audio', ref: 'J5', label: '3.5 mm audio jack', size: 'Same Sky SJ1-3533NG', h: 12.5, opens: '-y', body: [-4, 4.2, -5.2, 12.8], tray: 4, at: [12,6],
+    pads: [[1, 'SLEEVE', 0, 0, 2.8, 1.8, 2, 1], [2, 'TIP', 2, 2.4, 2.8, 1.8, 2, 1], [3, 'RING', 2, 7.9, 2.8, 1.8, 2, 1]],
+    port: { x: -0.8, y: 7, cable: 'audio', stages: [{ to: 4, shapes: [round(6)] }, { to: 99, shapes: [shape(8.2, 12.5, -0.75, 0.4, 0.8)] }] },
+    looks: (w, f) => [box('black', w, 12.5, 14, 0, 0, -2), rod('black', 6, 4, -0.8, 7, f - 2), rod('tin', 4.6, 0.1, -0.8, 7, f), rod('dark', 3.6, 0.12, -0.8, 7, f + 0.01)] }),
+  socket({ key: 'rj45', ref: 'J6', label: 'Ethernet jack', size: 'RJ45, Amphenol RJHSE5380', h: 13.5, opens: '-y', body: [-4.695, 11.815, -8, 7.75], tray: 4, at: [33,-12.5],
+    pads: [...Array.from({ length: 8 }, (_, i) => [i + 1, `${i + 1}`, i * 1.016, i % 2 ? 1.78 : 0, 1.5, 1.5, 0.89]), ...shellPads([[-4.57, 0.89, 2.3, 2.3, 1.57], [11.69, 0.89, 2.3, 2.3, 1.57]])], pegs: [[-2.79, -2.54, 3.25], [9.91, -2.54, 3.25]],
+    port: { y: 6.75, cable: 'rj45', stages: [{ to: 99, shapes: [shape(16.5, 13.5)] }] },
+    looks: (w, f) => [box('tin', w, 13.4, 2 * f, 0, 0), box('dark', 11.8, 8.2, 0.1, 0, 3.6, f), box('dark', 6, 2.6, 0.1, 0, 1.2, f), ...Array.from({ length: 8 }, (_, i) => box('gold', 0.4, 1.4, 0.12, -3.56 + i * 1.016, 10.2, f + 0.01))] }),
+  socket({ key: 'serial', ref: 'J7', label: 'Serial port', size: 'DE-9 socket', h: 12.5, over: 7, opens: '+y', body: [-20.965, 9.885, -1.8, 17.11], tray: 4, at: [-33,-12.5],
+    pads: [...Array.from({ length: 9 }, (_, i) => [i + 1, `${i + 1}`, ...row9(i), 1.6, 1.6, 1]), ...shellPads([[-18.04, 1.42, 4, 4, 3.2], [6.96, 1.42, 4, 4, 3.2]])],
+    port: { y: 6.25, cable: 'serial', poke: 4, stages: [{ to: 6, shapes: [shape(17, 8, 0, 2.2), round(5.6, 0, -12.5), round(5.6, 0, 12.5)] }, { to: 99, shapes: [shape(30.85, 12.5)] }] },
+    looks: (w, f) => [box('tin', w, 12.5, 1.2, 0, 0, f - 6.6), box('black', 19, 11, 11.6, 0, 0, f - 13), box('tin', 16.9, 7.9, 6, 0, 2.3, f - 3), box('black', 15.6, 6.6, 0.1, 0, 2.95, f), ...Array.from({ length: 9 }, (_, i) => rod('dark', 1, 0.12, i < 5 ? 5.54 - i * 2.77 : 4.155 - (i - 5) * 2.77, i < 5 ? 7.6 : 4.8, f + 0.02)), rod('tin', 5, 5, -12.5, 6.25, f - 4), rod('tin', 5, 5, 12.5, 6.25, f - 4)] }),
+  socket({ key: 'bnc', ref: 'J8', label: 'BNC socket', size: 'Amphenol B6252HB', h: 13.1, over: 18.5, opens: '-y', body: [-7.35, 7.35, -33.3, 2.2], tray: 4, at: [3,-12.5], turn: 1,
+    pads: [[1, 'SIGNAL', 0, 0, 1.6, 2.5, 0.89], [2, 'SHIELD', -5.08, -5.08, 3.5, 7, 2.01], [3, 'SHIELD', -2.54, 0, 1.6, 2.5, 0.89], [4, 'SHIELD', 5.08, -5.08, 3.5, 7, 2.01]],
+    port: { y: 6.5, cable: 'bnc', poke: 15.5, stages: [{ to: 17.6, shapes: [round(11.4)] }, { to: 99, shapes: [shape(14.7, 13.1)] }] },
+    looks: (w, f) => [box('white', w, 13, 17.9, 0, 0, -f + 8.95), rod('tin', 11.2, 9, 0, 6.5, f - 13.1), rod('tin', 9.6, 8.7, 0, 6.5, f - 4.35), rod('tin', 11.4, 2, 0, 6.5, f - 4.5, 'x'), rod('dark', 8.1, 0.1, 0, 6.5, f), rod('gold', 1.4, 0.3, 0, 6.5, f + 0.05)] }),
+  socket({ key: 'jst-ph', ref: 'J9', label: 'JST PH, 2 pins', size: '2 mm pitch', h: 4.8, opens: '+y', body: [-1.95, 3.95, -1.35, 6.25], tray: 4, at: [23,6],
+    pads: [[1, '1', 0, 0, 1.2, 1.75, 0.75], [2, '2', 2, 0, 1.2, 1.75, 0.75]],
+    port: { y: 2.4, cable: 'ph', stages: [{ to: 99, shapes: [shape(5.9, 4.8)] }] },
+    looks: (w, f) => [box('white', w, 4.8, 2 * f), box('dark', 4.9, 3.6, 0.1, 0, 0.7, f), ...[-1, 1].map(x => box('tin', 0.5, 0.5, 0.2, x, 2.1, f))] }),
+  socket({ key: 'jst-xh', ref: 'J10', label: 'JST XH, 2 pins', size: '2.5 mm pitch', h: 6.1, opens: '+y', body: [-2.45, 4.95, -2.3, 9.2], tray: 4, at: [33,6],
+    pads: [[1, '1', 0, 0, 1.7, 2, 1], [2, '2', 2.5, 0, 1.7, 2, 1]],
+    port: { y: 3.05, cable: 'xh', stages: [{ to: 99, shapes: [shape(7.4, 6.1)] }] },
+    looks: (w, f) => [box('white', w, 6.1, 2 * f), box('dark', 6, 4.4, 0.1, 0, 1, f), ...[-1.25, 1.25].map(x => box('tin', 0.64, 0.64, 0.2, x, 2.8, f))] }),
+  socket({ key: 'terminal', ref: 'J11', label: 'Screw terminal, 2 wires', size: '5.08 mm pitch', h: 13.8, opens: '+y', body: [-2.54, 7.62, -5.2, 4.6], tray: 5, at: [-22, -6.5],
+    pads: [[1, '1', 0, 0, 2.6, 2.6, 1.3], [2, '2', 5.08, 0, 2.6, 2.6, 1.3]],
+    port: { y: 3.9, cable: 'wires', stages: [{ to: 2.2, shapes: [shape(10.2, 7.4, -0.2)] }, { to: 99, shapes: [shape(10.2, 13.8, 3)] }] },
+    looks: (w, f) => [box('green', w, 7.4, 2 * f), box('green', w, 13.8, 6.4, 0, 0, -0.6), ...[-2.54, 2.54].flatMap(x => [box('dark', 3.4, 3.8, 0.1, x, 2, f), rod('tin', 3.8, 0.3, x, 13.75, -0.6, 'y'), box('dark', 3.4, 0.05, 0.6, x, 13.9, -0.6)])] }),
+];
+const PITCH = 2.54, onePin = () => [{ ...pad(1, 1.7, 1.7, 0, 0), hole: [1, 1] }];
+const PINS = [ // singles: copy them into whatever strip you need
+  { key: 'header', ref: 'P1', kind: 'pin', label: 'Header pin', size: '2.54 mm pitch', w: PITCH, d: PITCH, h: 8.5, tray: 5, at: [-8, -6.5], make: () => ({ boxes: [box('black', 2.5, 2.5, 2.5), box('tin', 0.64, 8.5 + BOARD.t + LEAD, 0.64, 0, -BOARD.t - LEAD)], pads: onePin() }) },
+  { key: 'socket', ref: 'P2', kind: 'pin', label: 'Header socket', size: '2.54 mm pitch', w: PITCH, d: PITCH, h: 8.5, tray: 5, at: [2, -6.5], make: () => ({ boxes: [box('black', 2.5, 8.5, 2.5), box('tin', 1.2, 0.02, 1.2, 0, 8.5), box('dark', 0.7, 0.03, 0.7, 0, 8.5), box('tin', 0.6, BOARD.t + LEAD, 0.6, 0, -BOARD.t - LEAD)], pads: onePin() }) },
+];
+const GPIO = '3V3 5V GPIO2 5V GPIO3 GND GPIO4 GPIO14 GND GPIO15 GPIO17 GPIO18 GPIO27 GND GPIO22 GPIO23 3V3 GPIO24 GPIO10 GND GPIO9 GPIO25 GPIO11 GPIO8 GND GPIO7 ID_SD ID_SC GPIO5 GND GPIO6 GPIO12 GPIO13 GND GPIO19 GPIO16 GPIO26 GPIO20 GND GPIO21'.split(' ');
+const PI_SOCKET = { key: 'pi-socket', ref: 'J12', kind: 'pi40', label: 'Raspberry Pi socket', size: '40 pins, under the board', w: 20 * PITCH, d: 2 * PITCH, h: 1.2, below: 8.5, tray: 5, at: [0, 3.5],
+  make: () => { const at = i => [(-9.5 + (i >> 1)) * PITCH, (i % 2 ? -0.5 : 0.5) * PITCH]; return { boxes: [box('black', 20 * PITCH, 8.5, 2 * PITCH, 0, -BOARD.t - 8.5), ...GPIO.map((_, i) => { const [x, z] = at(i); return box('tin', 0.6, BOARD.t + 1.2, 0.6, x, -BOARD.t, z); })], pads: GPIO.map((n, i) => ({ ...pad(i + 1, 1.7, 1.7, ...at(i), n), hole: [1, 1], square: !i })) }; } };
 const SPECS = [
   { ...r0603, ref: 'R1', tray: 0, at: [-17, -8] }, { ...r0603, ref: 'R2', tray: 0, at: [-11, -8] },
   { ...c0603, ref: 'C1', tray: 0, at: [-3, -8] }, { ...c0603, ref: 'C2', tray: 0, at: [3, -8] },
@@ -338,13 +430,14 @@ const SPECS = [
   { ref: 'Q1', tray: 0, kind: 'npn', label: 'SOT-23 transistor', size: '2.9 × 2.4 mm', w: 3, d: 2.7, h: 1.05, make: sot23, at: [-16, 1] },
   { ref: 'D2', tray: 0, kind: 'd', label: 'SOD-123 diode', size: '2.7 × 1.6 mm', w: 4.2, d: 1.7, h: 1.1, make: sod123, at: [-6, 1] },
   { ...l4040, ref: 'L1', tray: 0, at: [5, 1] },
-  { ref: 'J1', tray: 1, kind: 'usb', label: 'USB-C socket', size: '8.9 × 7.3 mm', w: 8.94, d: 7.3, h: 3.2, plug: true, make: usbc, at: [-14, -3] },
-  { ref: 'U1', tray: 1, kind: 'qfn', label: 'QFN-32 chip', size: '5 × 5 mm', w: 5.6, d: 5.6, h: 0.9, make: qfn32, at: [1, -3] },
-  { ref: 'U2', tray: 1, kind: 'soic', label: 'SOIC-8 chip', size: '4.9 × 6 mm', w: 5, d: 6.5, h: 1.6, make: soic8, at: [14, -3] },
+  { ref: 'U1', tray: 1, kind: 'qfn', label: 'QFN-32 chip', size: '5 × 5 mm', w: 5.6, d: 5.6, h: 0.9, make: qfn32, at: [-9, -3] },
+  { ref: 'U2', tray: 1, kind: 'soic', label: 'SOIC-8 chip', size: '4.9 × 6 mm', w: 5, d: 6.5, h: 1.6, make: soic8, at: [9, -3] },
   ...KIT.parts.map(([spec, ref, value, x, z, turn, lab, sym]) => ({ ...spec, ref, value, tray: 2, at: [KIT.origin[0] + x, KIT.origin[1] + z], turn, lab, kit: sym })),
+  ...CONNECTORS, ...PINS, PI_SOCKET,
 ];
+const RETIRED = [{ key: 'J1', ref: 'J1', tray: 1, kind: 'usb', label: 'USB-C socket, surface mount', size: '8.9 × 7.3 mm', w: 8.94, d: 7.3, h: 3.2, plug: true, over: OVERHANG, reach: 2.5, port: { x: 0, y: 1.6, cable: 'usbc', stages: [{ to: 99, shapes: [shape(8.94, 3.2, 0, 1.55)] }] }, make: usbc, at: [-19, -3] }]; // only in boards saved with it
 
-SPECS.forEach(q => { q.key = q.ref; }); // what a save file calls this kind of part, whatever you rename it to
+SPECS.forEach(q => { q.key ??= q.ref; }); // what a save file calls this kind of part, whatever you rename it to
 
 const mod4 = n => ((n % 4) + 4) % 4;
 const rot = (turn, x, z) => { for (let i = mod4(turn); i > 0; i--) [x, z] = [z, -x]; return [x, z]; };
@@ -354,8 +447,8 @@ function newPart(spec) {
   const { boxes, pads: pinList } = spec.make();
   const add = (b, parent) => {
     const m = mats[b.c] ??= new THREE.MeshStandardMaterial(COLORS[b.c]);
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.d), m);
-    mesh.position.set(b.x, b.y + b.h / 2, b.z);
+    const mesh = new THREE.Mesh(b.dia ? new THREE.CylinderGeometry(b.dia / 2, b.dia / 2, b.l, 28) : new THREE.BoxGeometry(b.w, b.h, b.d), m);
+    mesh.position.set(b.x, b.dia ? b.y : b.y + b.h / 2, b.z); if (b.axis === 'z') mesh.rotation.x = Math.PI / 2; if (b.axis === 'x') mesh.rotation.z = Math.PI / 2;
     mesh.castShadow = parent === group;
     mesh.receiveShadow = true;
     mesh.userData.leg = b.c === 'tin' && !spec.plug; // metal legs count as their pad
@@ -364,14 +457,16 @@ function newPart(spec) {
   boxes.forEach(b => add(b, group));
   scene.add(group, pads);
   const home = TRAYS[spec.tray], [lx, lz] = spec.lab ? rot(4 - (spec.turn ?? 0), ...spec.lab) : [null, null];
-  const p = { id: byId.size, lab: { x: lx, z: lz, size: 1, turn: 0, show: true }, spec, group, pads, mats: Object.values(mats), matsByName: mats, x: home.x + spec.at[0], z: home.z + spec.at[1], value: spec.value ?? '', tint: 'White', team: 0, turn: spec.turn ?? 0, onBoard: false, snapped: false, wobble: 0, angle: (spec.turn ?? 0) * Math.PI / 2 };
+  const p = { id: byId.size, lab: { x: lx, z: lz, size: 1, turn: 0, show: true }, spec, group, pads, mats: Object.values(mats), matsByName: mats, x: home.x + spec.at[0], z: home.z + spec.at[1], value: spec.value ?? '', tint: 'White', team: 0, turn: spec.turn ?? 0, onBoard: false, snapped: false, wobble: 0, angle: (spec.turn ?? 0) * Math.PI / 2, over: spec.over ?? OVERHANG, cable: true, cut: true };
   p.pins = pinList.map(d => {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(d.w, 0.04, d.d), new THREE.MeshStandardMaterial(COLORS.gold));
+    const r = Math.min(d.w, d.d) / 2 - 0.001, mesh = new THREE.Mesh(d.hole ? new THREE.ExtrudeGeometry(roundedRect(-d.w / 2, d.w / 2, -d.d / 2, d.d / 2, d.square ? 0.05 : r), { depth: 0.04, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -0.02).rotateX(-Math.PI / 2) : new THREE.BoxGeometry(d.w, 0.04, d.d), new THREE.MeshStandardMaterial(COLORS.gold));
     mesh.position.set(d.x, 0.02, d.z);
     mesh.receiveShadow = true;
     pads.add(mesh);
+    if (d.hole) { const low = new THREE.Mesh(mesh.geometry, mesh.material); low.position.set(d.x, -BOARD.t - 0.02, d.z); pads.add(low); } // it goes right through, so there's copper on both sides
     return { ...d, part: p, mesh };
   });
+  p.twins = p.pins.map(q => (/^S\d/.test(q.n) || q.name === 'SHIELD' ? p.pins.find(o => o.name === q.name) : q)); // pads on the same piece of metal count as one pin
   group.position.set(p.x, TRAY_FLOOR, p.z);
   group.traverse(o => { o.userData.part = p; });
   byId.set(p.id, p);
@@ -401,7 +496,7 @@ function goHome(p) {
   p.x = t.x + x; p.z = t.z + z;
 }
 const MAT_IN = { x0: MAT.x - MAT.w / 2 + 4, x1: MAT.x + MAT.w / 2 - 4, z0: MAT.z - MAT.d / 2 + 4, z1: MAT.z + MAT.d / 2 - 4 };
-const obstaclesOnMat = () => THINGS.filter(t => t.kind === 'paper' || t.kind === 'box' || t.kind === 'disk' || t.kind === 'case' || t.kind === 'lid' || (t.kind === 'board' && shut())).map(t => t.rect());
+const obstaclesOnMat = () => THINGS.filter(t => t.kind === 'paper' || t.kind === 'box' || t.kind === 'disk' || t.kind === 'case' || t.kind === 'lid' || t.kind === 'pi' || (t.kind === 'board' && shut())).map(t => t.rect());
 function pushOut(p, r, rx, rz) { // to the nearest side of something it can't lie on
   const [a, b, c, d] = [p.x - r.x0 + rx, r.x1 + rx - p.x, p.z - r.z0 + rz, r.z1 + rz - p.z], m = Math.min(a, b, c, d);
   if (m <= 0) return;
@@ -422,7 +517,7 @@ function putBack(set) {
   rest.forEach(goHome);
 }
 function hugEdge(p) { // a snapped plug follows the edge it faces
-  const n = p.spec.d / 2 - OVERHANG, t = mod4(p.turn);
+  const n = p.spec.d / 2 - p.over, t = mod4(p.turn);
   if (t === 1) p.x = BOARD.x1 - n; if (t === 3) p.x = BOARD.x0 + n; if (t === 0) p.z = BOARD.z1 - n; if (t === 2) p.z = BOARD.z0 + n;
 }
 function place(p, x, z) {
@@ -439,7 +534,7 @@ function place(p, x, z) {
   }
   if (p.spec.plug) {
     const dx = Math.min(x - BOARD.x0, BOARD.x1 - x), dz = Math.min(z - BOARD.z0, BOARD.z1 - z);
-    if (Math.min(dx, dz) < EDGE_PULL) {
+    if (Math.min(dx, dz) < Math.max(EDGE_PULL, p.spec.d / 2) + (p.spec.kind === 'conn' ? 5 : 0)) {
       const half = p.spec.w / 2;
       p.snapped = true;
       if (dx < dz) { faceTo(p, x > BOARD.cx ? 1 : 3); p.z = inZ(grid(z), half); }
@@ -450,6 +545,10 @@ function place(p, x, z) {
   }
   p.x = inX(grid(x), f.w / 2);
   p.z = inZ(grid(z), f.d / 2);
+  if (p.spec.kind === 'pin') { // pins click together into strips
+    let best = null, bd = 1.3; for (const q of parts) if (q !== p && q.onBoard && q.spec.kind === 'pin') for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const at = { x: q.x + a * PITCH, z: q.z + b * PITCH }, d = Math.hypot(at.x - x, at.z - z); if (d < bd && !parts.some(o => o !== p && o.onBoard && Math.hypot(o.x - at.x, o.z - at.z) < 1)) { bd = d; best = at; } }
+    if (best) Object.assign(p, best);
+  }
 }
 
 function clashes(p) {
@@ -488,6 +587,7 @@ function groups(list) { // union-find: which pins are joined by these links
   const up = new Map();
   const find = q => { let r = q; while (up.has(r)) r = up.get(r); return r; };
   const join = l => { const a = find(l.a), b = find(l.b); if (a === b) return false; up.set(a, b); return true; };
+  for (const p of parts) p.twins?.forEach((o, i) => { if (o !== p.pins[i]) join({ a: p.pins[i], b: o }); });
   list.forEach(join);
   return { find, join };
 }
@@ -495,8 +595,13 @@ let nets = groups([]);
 const sameNet = (a, b) => nets.find(a) === nets.find(b);
 const refreshNets = () => { nets = groups(links.filter(live)); };
 
+const easyWidth = q => { // as wide as the pad, but for a through-hole pad no more than 1 mm, and slim enough to pass the pads beside it
+  if (!q.hole) return Math.min(q.w, q.d);
+  const room = q.part.pins.reduce((n, o) => (o === q ? n : Math.min(n, Math.hypot(Math.max(Math.abs(o.x - q.x) - o.w / 2, 0), Math.max(Math.abs(o.z - q.z) - o.d / 2, 0)))), 9);
+  return Math.max(0.2, Math.min(1, q.w, q.d, Math.floor((room - CLEARANCE - 0.005) * 40) / 20));
+};
 function newLink(a, b, routed) {
-  return { a, b, routed, vias: [], on: [0], w: routed ? Math.min(a.w, a.d, b ? Math.min(b.w, b.d) : 99) : 0, round: roundCorners, color: null, path: null, wire: null };
+  return { a, b, routed, vias: [], on: [0], w: routed ? Math.min(easyWidth(a), b ? easyWidth(b) : 99) : 0, round: roundCorners, color: null, path: null, wire: null };
 }
 function connect(a, b, routed) {
   let l = links.find(l => (l.a === a && l.b === b) || (l.a === b && l.b === a));
@@ -662,16 +767,17 @@ function insertVia(l, at) { // in the trace, as close to the click as it fits
 }
 function removeVia(l, k) { // the trace stays where it is; the two stretches become one
   const v = drills(l)[k];
-  l.on.splice(k, 2, k === 0 || k === l.on.length - 2 ? 0 : l.on[k]);
+  const keep = l.on[k]; l.on.splice(k, 2, keep); if (!freeLayer(l, k)) l.on[k] = 0;
   l.vias = l.vias.map(q => (q === v ? { x: q.x, z: q.z } : q));
 }
+const freeLayer = (l, run) => (run > 0 || !!l.a.hole) && (run < l.on.length - 1 || !!l.b?.hole); // a stretch that ends on a surface pad has to be on top
 const plainPoints = l => { l.vias = []; l.on = [0]; };
 
 // ---------- 45-degree trace routing ----------
 function obstacles(l, layer) { // everything on one layer that isn't connected to this trace; no layer means all of them
   const mine = q => sameNet(q, l.a) || (l.b && sameNet(q, l.b));
   const rects = [], segs = [];
-  if (!layer) for (const p of parts) if (p.onBoard) for (const q of p.pins) if (!mine(q)) rects.push(padRect(q)); // pads are on top
+  for (const p of parts) if (p.onBoard) { for (const q of p.pins) if ((!layer || q.hole) && !mine(q)) rects.push(padRect(q)); for (const g of p.spec.pegs ?? []) { const [x, z] = rot(p.turn, g.x, g.z), v = { x: p.x + x, z: p.z + z }; segs.push([v, v, g.d / 2]); } } // surface pads are on top, the rest go right through
   for (const k of links) if (k !== l && k.routed && k.path && live(k) && !mine(k.a)) {
     for (const { pts, layer: on } of runs(k)) if (layer === undefined || on === layer) for (let i = 1; i < pts.length; i++) segs.push([pts[i - 1], pts[i], k.w / 2]);
     for (const v of drills(k)) segs.push([v, v, viaSize(k, v).d / 2]); // a via goes through every layer
@@ -723,7 +829,7 @@ function leads(l, k) { // ways to leave a pad: directly, or straight out a littl
   return out;
 }
 function routeTrace(l) {
-  const ob = obstacles(l, 0), A = leads(l, 'a'), B = leads(l, 'b').map(p => [...p].reverse());
+  const ob = obstacles(l, l.on[0]), A = leads(l, 'a'), B = leads(l, 'b').map(p => [...p].reverse());
   if (!l.vias.length) {
     const all = [];
     A.forEach((s, i) => B.forEach((e, j) => shapes(s.at(-1), e[0]).forEach((m, n) => {
@@ -740,7 +846,7 @@ function routeTrace(l) {
     return best.pts;
   }
   // Pulled traces: pick the best shape for every stretch, counting how smoothly each flows into the next.
-  const stops = [null, ...l.vias, null], legs = [], seen = { 0: ob }; let k = 0;
+  const stops = [null, ...l.vias, null], legs = [], seen = { [l.on[0]]: ob }; let k = 0;
   for (let i = 1; i < stops.length; i++) {
     if (stops[i - 1]?.via) k++;
     const here = seen[l.on[k]] ??= obstacles(l, l.on[k]);
@@ -887,6 +993,14 @@ function symbol(p) {
     line(-7.5, 0, -1.5, 0); line(-1.5, -3, -1.5, 3); line(-1.5, -1.2, 2.5, -3.8, 2.5, -7.5); line(-1.5, 1.2, 2.5, 3.8, 2.5, 7.5); line(0.6, 3.5, 2.3, 3.7, 1.6, 2.1);
     for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12, b = a + Math.PI / 12; line(0.5 + 5 * Math.cos(a), 5 * Math.sin(a), 0.5 + 5 * Math.cos(b), 5 * Math.sin(b)); }
     w = h = 10.5;
+  } else if (K === 'pin') {
+    pin(1, 5, 0, 1, 0); line(1.2, 0, 5, 0); w = 5; h = 4;
+    for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, b = a + Math.PI / 8; line(1.2 * Math.cos(a), 1.2 * Math.sin(a), 1.2 * Math.cos(b), 1.2 * Math.sin(b)); }
+  } else if (K === 'conn' || K === 'pi40') {
+    const own = p.pins.filter((q, i) => p.twins[i] === q), two = own.length > 9, rows = two ? Math.ceil(own.length / 2) : own.length; w = two ? 40 : 20; h = rows * 5 + 5;
+    line(-w / 2, -h / 2, w / 2, -h / 2, w / 2, h / 2, -w / 2, h / 2, -w / 2, -h / 2);
+    own.forEach((q, i) => { const left = two && (K === 'pi40' ? i % 2 === 0 : i < rows), r = K === 'pi40' ? i >> 1 : left ? i : two ? i - rows : i, dx = left ? -1 : 1, x = dx * (w / 2 + 5), z = Math.floor((1 - rows) / 2) * 5 + r * 5 + (rows % 2 ? 0 : 2.5); pin(q.n, x, z, dx, 0); line(x, z, x - dx * 5, z); T.push([q.name || q.n, 2.2, x - dx * 6.2, z, dx]); });
+    p.pins.forEach((q, i) => { pins[i] ??= pins[p.pins.indexOf(p.twins[i])]; });
   } else {
     const side = { soic: [15, 20], qfn: [50, 50], usb: [25, 65], buck: [25, 20] }[K]; [w, h] = side;
     line(-w / 2, -h / 2, w / 2, -h / 2, w / 2, h / 2, -w / 2, h / 2, -w / 2, -h / 2);
@@ -917,7 +1031,7 @@ function drawSymbol(p) {
   const k = s.lab.size, lines = [[p.spec.ref, big ? 3.6 : 3]], names = new THREE.Group();
   if (p.value) lines.push([p.value, big ? 2.8 : 2.6]);
   const tall = lines.reduce((n, l) => n + l[1] * 1.25, 0) * k, meshes = lines.map(([t, h]) => text(t, h * k, 0, 0)), wide = Math.max(...meshes.map(m => m.geometry.parameters.width));
-  s.block = { hw: wide / 2, hd: tall / 2, x: vertical && !big ? s.w / 2 + 1.5 + wide / 2 : 0, z: big ? (K(p) === 'qfn' ? 0 : -s.h / 2 - 1.5 - tall / 2) : vertical ? 0 : s.h / 2 + tall / 2 - 0.4 };
+  s.block = { hw: wide / 2, hd: tall / 2, x: K(p) === 'pin' ? -s.w / 2 - wide / 2 : vertical && !big ? s.w / 2 + 1.5 + wide / 2 : 0, z: big ? (K(p) === 'qfn' ? 0 : -s.h / 2 - 1.5 - tall / 2) : vertical || K(p) === 'pin' ? 0 : s.h / 2 + tall / 2 - 0.4 };
   let run = -tall / 2;
   meshes.forEach((m, i) => { const h = lines[i][1] * 1.25 * k; m.position.z = run + h / 2; run += h; names.add(m); });
   names.position.set(s.block.x + s.lab.x, 0, s.block.z + s.lab.z); names.visible = s.lab.show; s.group.add(names);
@@ -1131,9 +1245,9 @@ function update() {
 // ---------- undo ----------
 const history = []; let hist = -1;
 const save = () => JSON.stringify({
-  parts: parts.map(p => [p.id, p.lab, p.sym.lab, p.x, p.z, p.turn, p.onBoard, p.snapped, p.sym.x, p.sym.z, p.sym.turn, p.sym.placed, p.spec.ref, p.value, p.tint, p.team]),
+  parts: parts.map(p => [p.id, p.lab, p.sym.lab, p.x, p.z, p.turn, p.onBoard, p.snapped, p.sym.x, p.sym.z, p.sym.turn, p.sym.placed, p.spec.ref, p.value, p.tint, p.team, ...(p.spec.port ? [{ over: p.over, cable: p.cable, cut: p.cut }] : [])]),
   links: links.map(l => ({ a: [l.a.part.id, l.a.part.pins.indexOf(l.a)], b: [l.b.part.id, l.b.part.pins.indexOf(l.b)], routed: l.routed, vias: l.vias, on: l.on, w: l.w, round: l.round, color: l.color, path: l.path, wire: l.wire, key: l.key, sig: l.sig, wsig: l.wsig, stay: l.stay, kit: l.kit })),
-  things: { trays: TRAYS.map(t => [t.x, t.z]), box: [CARTON.x, CARTON.z], paper: [SHEET.shift, SHEET.shiftZ], disk: [DISK.x, DISK.z], ruler: [RULER.x, RULER.z, RULER.turn], case: { x0: CASE.x0, x1: CASE.x1, z0: CASE.z0, z1: CASE.z1, h: CASE.h, color: CASE.color }, mounts: MOUNTS.map(m => [m.x, m.z, m.len, m.hole]), lid: { ...LID } },
+  things: { trays: TRAYS.map(t => [t.x, t.z]), box: [CARTON.x, CARTON.z], paper: [SHEET.shift, SHEET.shiftZ], disk: [DISK.x, DISK.z], ruler: [RULER.x, RULER.z, RULER.turn], case: { x0: CASE.x0, x1: CASE.x1, z0: CASE.z0, z1: CASE.z1, h: CASE.h, color: CASE.color, open: CASE.open }, mounts: MOUNTS.map(m => [m.x, m.z, m.len, m.hole]), lid: { ...LID }, pi: { ...PI, noHole: [...PI.noHole], cables: [...PI.cables] } },
   paper, board: { x0: BOARD.x0, x1: BOARD.x1, z0: BOARD.z0, z1: BOARD.z1, color: BOARD.color, showColors: BOARD.showColors, fab: BOARD.fab, layers: BOARD.layers, finish: BOARD.finish, locked: BOARD.locked, ox: BOARD.ox, oz: BOARD.oz },
 });
 function commit() { update(); freeSpots(); const s = save(); if (s !== history[hist]) history.splice(++hist, Infinity, s); paintDisk(); }
@@ -1146,12 +1260,12 @@ function restore(s) {
   for (const p of picked.parts) if (!back.includes(p)) picked.parts.delete(p);
   for (const q of picked.pins) if (!back.includes(q.part)) picked.pins.delete(q);
   Object.assign(BOARD, d.board); shapeBoard();
-  const older = !d.things.mounts, lidless = !d.things.lid; // saved before there were mounts, a ruler and a project box
+  const older = !d.things.mounts, lidless = !d.things.lid, piless = !d.things.pi, had = d.things.trays.length; // saved before there were mounts, a ruler and a project box
   d.things = { ...START, ...d.things };
-  TRAYS.forEach((t, i) => { [t.x, t.z] = d.things.trays[i] ?? START.trays[i]; }); [RULER.x, RULER.z, RULER.turn] = d.things.ruler; Object.assign(CASE, d.things.case); Object.assign(LID, d.things.lid); setLid(LID.on); MOUNTS.forEach((m, i) => { [m.x, m.z, m.len, m.hole] = d.things.mounts[i]; }); [CARTON.x, CARTON.z] = d.things.box; [SHEET.shift, SHEET.shiftZ] = d.things.paper; [DISK.x, DISK.z] = d.things.disk;
+  TRAYS.forEach((t, i) => { [t.x, t.z] = d.things.trays[i] ?? START.trays[i]; }); [RULER.x, RULER.z, RULER.turn] = d.things.ruler; Object.assign(CASE, { open: false }, d.things.case); Object.assign(PI, d.things.pi, { noHole: [...d.things.pi.noHole], cables: [...d.things.pi.cables] }); Object.assign(LID, d.things.lid); setLid(LID.on); MOUNTS.forEach((m, i) => { [m.x, m.z, m.len, m.hole] = d.things.mounts[i]; }); [CARTON.x, CARTON.z] = d.things.box; [SHEET.shift, SHEET.shiftZ] = d.things.paper; [DISK.x, DISK.z] = d.things.disk;
   parts.forEach((p, i) => {
-    let turnTo;
-    [, p.lab, p.sym.lab, p.x, p.z, turnTo, p.onBoard, p.snapped, p.sym.x, p.sym.z, p.sym.turn, p.sym.placed, p.spec.ref, p.value, p.tint, p.team] = d.parts[i];
+    let turnTo, more;
+    [, p.lab, p.sym.lab, p.x, p.z, turnTo, p.onBoard, p.snapped, p.sym.x, p.sym.z, p.sym.turn, p.sym.placed, p.spec.ref, p.value, p.tint, p.team, more] = d.parts[i]; if (p.spec.port) Object.assign(p, { over: p.spec.over, cable: true, cut: true }, more);
     p.turn = turnTo;
     drawNames(p);
   });
@@ -1159,6 +1273,7 @@ function restore(s) {
   Object.assign(paper, d.paper); layPaper();
   if (older) { settle(THINGS.find(t => t.tray === TRAYS[3]), 5); settle(THINGS.find(t => t.kind === 'case'), 5); makeRoom(THINGS[1]); }
   if (lidless) lidFollows();
+  for (const k of THINGS.filter(t => TRAYS.indexOf(t.tray) >= Math.max(4, had))) settle(k, 5); if (piless) settle(THINGS.find(t => t.kind === 'pi'), 5);
   arrange(); applyLook(); update();
 }
 const step = n => { if (act) return; closeMenu(); if (history[hist + n]) { hist += n; restore(history[hist]); paintDisk(); } };
@@ -1205,15 +1320,18 @@ function pick() {
   if (pointer.x < 0) return null;
   const at = under('board'), onBoard = !!at && overBoard(at.x, at.z), on = at && face(at);
   const hit = ray.intersectObjects(parts.filter(p => !flipped || !p.onBoard).map(p => p.group), true)[0], hp = hit?.object.userData.part, bx = ray.intersectObject(carton, true)[0];
-  const first = Math.min(hit?.distance ?? 1e9, onBoard ? at.dist : 1e9), rh = ray.intersectObject(ruler, true)[0], side = pickCase(first, !!hit || (!!at && overBoard(at.x, at.z, 0.7)));
+  const first = Math.min(hit?.distance ?? 1e9, onBoard ? at.dist : 1e9), rh = ray.intersectObject(ruler, true)[0], side = pickCase(first, !!hit || (!!at && overBoard(at.x, at.z, 0.7)) || ray.intersectObject(piBody, true).length > 0);
   const lh = ray.intersectObject(lidBody, true)[0];
   if (lh && lh.distance < Math.min(first, rh?.distance ?? 1e9, side?.dist ?? 1e9)) return { kind: 'lid' };
   if (rh && rh.distance < (hit?.distance ?? 1e9)) return { kind: 'ruler' };
+  const ph = ray.intersectObject(piBody, true)[0];
   const mh = ray.intersectObjects(MOUNTS.map(m => m.group), true)[0];
   if (mh && mh.distance < (side?.dist ?? 1e9) && mh.distance < first + (seesIn() ? 1e3 : 0)) return { kind: 'mount', m: mh.object.userData.mount };
+  if (ph && ph.distance < Math.min(first, side?.dist ?? 1e9)) return { kind: 'pi' };
   if (side && !(hit && hit.distance < side.dist)) return side;
   if (bx && !(hit && hit.distance < bx.distance) && !(at && overBoard(at.x, at.z) && at.dist < bx.distance)) return { kind: 'box' };
   if (!onBoard && ray.intersectObject(disk, true)[0]) return { kind: 'disk' };
+  if (hit && at && hp.onBoard && (hp.ghost || hp.spec.below)) { const q = nearestPad(at, 3 * blunt(), hp); if (q && Math.min(q.w, q.d) * pxPerMm(at.dist) > 2.5 * (pointer.touch ? 2.5 : 1)) return { kind: 'pad', pin: q }; }
   if (hit && hp.onBoard && hit.object.userData.leg) {
     const q = nearestPad({ x: hit.point.x, z: hit.point.z, dist: hit.distance }, 1e4, hp);
     if (q && Math.min(q.w, q.d) * pxPerMm(hit.distance) > (hp.pins.length > 2 ? 2.5 : 7) * (pointer.touch ? 2.5 : 1)) return { kind: 'pad', pin: q };
@@ -1262,19 +1380,20 @@ function pick() {
 }
 
 const onMat = () => { const s = level(0); return !!s && Math.abs(s.x - MAT.x) < MAT.w / 2 && Math.abs(s.z - MAT.z) < MAT.d / 2; };
-const fixedNow = h => BOARD.locked && !!h && ((h.kind === 'mount' && h.m.hole >= 0) || (h.kind === 'case' && boardIn()) || !!h.pin || !!h.l || !!h.p?.onBoard || ['label', 'edge', 'board', 'paper', 'sym'].includes(h.kind)); // a locked board, or its schematic
+const fixedNow = h => BOARD.locked && !!h && ((h.kind === 'mount' && h.m.hole >= 0) || (h.kind === 'case' && boardIn()) || (h.kind === 'pi' && hatOn()) || !!h.pin || !!h.l || !!h.p?.onBoard || ['label', 'edge', 'board', 'paper', 'sym'].includes(h.kind)); // a locked board, or its schematic
+const shutIn = h => h?.kind === 'pi' && LID.on && piIn(); // the lid has to come off first
 function begin(h) {
-  if (fixedNow(h)) return null;
+  if (fixedNow(h) || shutIn(h)) return null;
   if (h.kind === 'mount') { const m = h.m, y = m.hole >= 0 ? boardTop() : BOARD.t, at = level(y), from = m.hole >= 0 ? face(holes[m.hole]) : m; return at && { type: 'mount', m, y: boardTop(), ox: from.x - at.x, oz: from.z - at.z }; }
   if (h.kind === 'lid') { const at = level(lidBody.position.y + LID_T), r = lidRect(); return at && { type: 'lid', y: CASE.h + LID_T, ox: r.x0 - at.x, oz: r.z0 - at.z }; }
-  if (h.kind === 'case' && (h.sx || h.sz) && !isPicked(h)) { const at = level(CASE.h); return at && { type: 'case', y: CASE.h, sx: h.sx, sz: h.sz, at, start: { ...CASE }, full: boardIn(), homes: homesNow() }; }
-  if (['tray', 'box', 'disk', 'ruler', 'case'].includes(h.kind) || isPicked(h) && picked.big.has(h.kind)) { const t = thing(h), y = h.kind === 'board' ? boardTop() : h.kind === 'case' ? CASE.h : h.kind === 'ruler' ? ruler.position.y + 1 : BOARD.t, at = level(y); if (at) t.cargo = cargoOf(t); return at && { type: 'move', what: t, y, at, from: t.rect() }; }
+  if (h.kind === 'case' && (h.sx || h.sz) && !isPicked(h)) { const at = level(CASE.h); return at && { type: 'case', y: CASE.h, sx: h.sx, sz: h.sz, at, start: { ...CASE }, full: contents(), homes: homesNow() }; }
+  if (['tray', 'box', 'disk', 'ruler', 'case', 'pi'].includes(h.kind) || isPicked(h) && picked.big.has(h.kind)) { const t = thing(h), y = h.kind === 'board' ? boardTop() : h.kind === 'case' ? CASE.h : h.kind === 'ruler' ? ruler.position.y + 1 : h.kind === 'pi' ? piNow + PI_T : BOARD.t, at = level(y); if (at) t.cargo = cargoOf(t); return at && { type: 'move', what: t, y, at, from: t.rect() }; }
   if (h.kind === 'label') { const { p, sheetSide, corner, at } = h, lab = (sheetSide ? p.sym : p).lab; return { type: 'label', p, sheetSide, corner, at, from: labelBox(p, sheetSide), size: lab.size, off: { x: lab.x, z: lab.z } }; }
   if (h.kind === 'part') { const at = level(h.p.onBoard ? topY() : BOARD.t); return at && { type: 'part', p: h.p, at, group: groupOf(h.p, false), ox: h.p.x - at.x, oz: h.p.z - at.z }; }
   if (h.kind === 'sym') return { type: 'sym', p: h.p, at: h.at, group: groupOf(h.p, true), ox: h.p.sym.x - h.at.x, oz: h.p.sym.z - h.at.z };
   if ((h.kind === 'pad' || h.kind === 'pin') && gripMoves(h.pin)) { const p = h.pin.part, a = begin(h.kind === 'pad' ? { kind: 'part', p } : { kind: 'sym', p, at: under('sheet') }); return a && Object.assign(a, { grip: h.pin }); }
   if (h.kind === 'pad' || h.kind === 'pin') return { type: 'draw', from: h.pin, board: h.kind === 'pad', to: null };
-  if (h.kind === 'edge') { const at = under('board'); return at && { type: 'edge', sx: h.sx, sz: h.sz, at, start: { x0: BOARD.x0, x1: BOARD.x1, z0: BOARD.z0, z1: BOARD.z1 }, limit: edgeLimits(), room: boardIn() ? grow(caseRoom(), -1) : MAT_IN, homes: homesNow() }; }
+  if (h.kind === 'edge') { const at = under('board'); return at && { type: 'edge', sx: h.sx, sz: h.sz, at, start: { x0: BOARD.x0, x1: BOARD.x1, z0: BOARD.z0, z1: BOARD.z1 }, limit: edgeLimits(), room: boardIn() ? grow(caseRoom(), -1) : MAT_IN, homes: homesNow(), loose: (THINGS.find(t => t.kind === 'pi').cargo = []) }; }
   if (h.kind === 'trace' || h.kind === 'via') return { type: 'trace', l: h.l, i: h.i, layer: h.l.on[h.run ?? 0], at: h.at, via: null };
   return null;
 }
@@ -1410,7 +1529,7 @@ function dragGroup(a, at) {
   if (!shut() && overBoard(lead.x + dx, lead.z + dz, lw, ld)) {
     let x0 = -1e9, x1 = 1e9, z0 = -1e9, z1 = 1e9;
     for (const i of items) {
-      const [w, d] = size(i), o = i.p.spec.plug ? OVERHANG : 0;
+      const [w, d] = size(i), o = i.p.spec.plug ? i.p.over : 0;
       x0 = Math.max(x0, BOARD.x0 - o + w - i.x); x1 = Math.min(x1, BOARD.x1 + o - w - i.x);
       z0 = Math.max(z0, BOARD.z0 - o + d - i.z); z1 = Math.min(z1, BOARD.z1 + o - d - i.z);
     }
@@ -1466,7 +1585,7 @@ function boardGap(src, inner) { // the closest place on the board where a copy f
   let second = null;
   for (const [dx, dz] of byDistance(1, BOARD.w, BOARD.d)) {
     const fits = mine.every(({ p, ...b }) => {
-      const o = p.spec.plug ? OVERHANG + 0.01 : 0, m = { ...b, x: b.x + dx, z: b.z + dz };
+      const o = p.spec.plug ? p.over + 0.01 : 0, m = { ...b, x: b.x + dx, z: b.z + dz };
       if (p.snapped && (mod4(p.turn) % 2 ? dx : dz)) return false; // plugs only slide along their edge
       return m.x - m.hw >= BOARD.x0 - o && m.x + m.hw <= BOARD.x1 + o && m.z - m.hd >= BOARD.z0 - o && m.z + m.hd <= BOARD.z1 + o
         && !taken.some(t => near(m, t, 0.5, room)) && !holes.some(h => near(m, { ...h, hw: 2.5, hd: 2.5 }, 0));
@@ -1498,7 +1617,7 @@ function copyParts(src) { // values, labels, groups and the traces between them 
   for (const q of src) {
     const p = newPart({ ...q.spec, ref: nextRef(q.spec.ref) });
     addSymbol(p); addExtras(p); addRing(p); parts.push(p); twin.set(q, p);
-    Object.assign(p, { value: q.value, tint: q.tint, lab: { ...q.lab } }); p.sym.lab = { ...q.sym.lab }; p.sym.turn = q.sym.turn;
+    Object.assign(p, { value: q.value, tint: q.tint, lab: { ...q.lab }, over: q.over, cable: q.cable, cut: q.cut }); p.sym.lab = { ...q.sym.lab }; p.sym.turn = q.sym.turn;
     if (q.team) { if (!teams.has(q.team)) teams.set(q.team, ++team); p.team = teams.get(q.team); }
     p.group.position.copy(q.group.position);
     if (shift && (q.onBoard || !on.length)) {
@@ -1629,6 +1748,7 @@ function zoomTo(h) {
   else if (h?.kind === 'ruler') { const r = rulerRect(); glide = view(RULER.x, RULER.z, (r.x1 - r.x0) / 2 + 4, (r.z1 - r.z0) / 2 + 6); }
   else if (h?.kind === 'lid' && !LID.on) { const r = lidRect(); glide = view((r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2, (r.x1 - r.x0) / 2 + 6, (r.z1 - r.z0) / 2 + 8); }
   else if (h?.kind === 'case' || h?.kind === 'lid') glide = view((CASE.x0 + CASE.x1) / 2, (CASE.z0 + CASE.z1) / 2, (CASE.x1 - CASE.x0) / 2 + 8, (CASE.z1 - CASE.z0) / 2 + 14);
+  else if (h?.kind === 'pi') glide = view(PI.x0 + PI_W / 2, PI.z0 + PI_D / 2, PI_W / 2 + 6, PI_D / 2 + 8);
   else if (h?.kind === 'mount' && h.m.hole < 0) glide = view(h.m.x, h.m.z, 24, 15);
   else if (h?.kind === 'tray') glide = view(h.tray.x, h.tray.z, h.tray.w / 2 + 3, h.tray.d / 2 + 3);
   else if (h) glide = view(BOARD.cx, BOARD.cz, BOARD.w / 2 + 5, BOARD.d / 2 + 4);
@@ -1778,6 +1898,16 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
     if (k.hole >= 0 || trayAt(k.x, k.z) !== TRAYS[3]) does.push(['Put back on the tray', null, once(() => mountHome(k))]);
     if (does.length) row('', does);
     everywhere();
+  } else if (h.kind === 'pi') {
+    row('Raspberry Pi', Object.keys(PI_PORTS).map(n => [n, PI.model === n, again(() => { PI.model = n; const known = l => l.filter(k => PI_PORTS[n].some(q => q.name === k)); PI.cables = known(PI.cables); PI.noHole = known(PI.noHole); })]));
+    if (h.say) note(h.say);
+    for (const b of bumpFor({ pi: true })) note(b.text);
+    row('', [...(hatOn() ? [] : [['Make my board a hat', null, () => { const say = makeHat(); commit(); if (say) openMenu({ kind: 'pi', say }, at); else closeMenu(); }]]), ['Zoom in', null, () => { closeMenu(); zoomTo(h); wake(); }]]);
+    const flip = (list, n) => again(() => { const i = PI[list].indexOf(n); if (i < 0) PI[list].push(n); else PI[list].splice(i, 1); });
+    row('Cables plugged in', PI_PORTS[PI.model].filter(q => q.port.cable).map(q => [q.name, PI.cables.includes(q.name), flip('cables', q.name)]));
+    row('Holes in the project box', PI_PORTS[PI.model].map(q => [q.name, !PI.noHole.includes(q.name), flip('noHole', q.name)]));
+    row('Height of its mounts', PI_LENGTHS.map(n => [`${n} mm`, PI.len === n, again(() => { PI.len = n; })]));
+    everywhere();
   } else if (h.kind === 'lid') {
     row('Lid for the project box', []);
     field('Name on the lid', LID.name, 'My project', t => { LID.name = t; drawDecal(); }, 32);
@@ -1789,7 +1919,9 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
     const say = () => { size.textContent = `Project box, ${caseSize()} inside`; tell.textContent = caseFit(); tell.hidden = !tell.textContent; };
     l.className = 'slide'; i.type = 'range'; i.min = CASE_H[0]; i.max = CASE_H[1]; i.value = CASE.h; i.oninput = () => { CASE.h = +i.value; arrange(); say(); };
     l.append('Height', i); m.append(l, tell); say();
-    row('', [['Fit it to the board', null, again(fitCase)], lidButton()]);
+    row('', [[contents() ? 'Fit it to what’s inside' : 'Fit it to the board', null, again(fitCase)], lidButton()]);
+    row('Holes for connectors', [['Closed', !CASE.open, again(() => { CASE.open = false; })], ['Open at the top', CASE.open, again(() => { CASE.open = true; })]]);
+    row('3D printing', [['Export box and lid', null, () => exportPrint(t => openMenu({ kind: 'case', print: t }, at))]]); if (h.print) note(h.print);
     row('Color', Object.entries(CASE_COLORS).map(([t, c]) => [t, CASE.color === t, again(() => { CASE.color = t; arrange(); }), c]));
     row('', [[isPicked({ kind: 'case' }) ? 'Remove highlight' : 'Highlight to move it', null, once(() => togglePick({ kind: 'case' }))], ['Zoom in', null, () => { closeMenu(); zoomTo(h); wake(); }]]);
     everywhere();
@@ -1821,8 +1953,8 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
     }], ['Save as a file', null, () => { commit(); download(`${fileName()}.boarding-party.json`, packSave(), 'application/json'); markSaved(); say('Look for it in your downloads.'); }]]);
     const open = (str, from) => { const ok = openSave(str); if (ok) DISK.from = from; say(ok ? `Opened “${DISK.name}”. Undo brings back what was here.` : 'That is not a Boarding Party save, so nothing changed.'); };
     row('Open', [...names.slice(0, 8).map(n => [n, null, () => open(all[n].data, n)]), ['From a file', null, () => chooseFile(str => open(str, null))]]);
-    row('Export', [['Files for manufacturing', null, () => { commit(); download(`${fileName()}-manufacturing.zip`, zip(boardFiles()), 'application/zip'); const w = notReady(); say(`Exported. Check the board maker's preview before you order.${w.length ? ` Worth a look first: ${w.join(', ')}.` : ''}`); }],
-      ['Picture of this view', null, () => { picture(); say('Look for it in your downloads.'); }]]);
+    row('Export', [['Files for manufacturing', null, () => { commit(); download(`${fileName()}-manufacturing.zip`, zip(boardFiles()), 'application/zip'); const w = notReady(); say(`Exported. Check the board maker’s preview before you order.${w.length ? ` Worth a look first: ${w.join(', ')}.` : ''}`); }],
+      ['Box for 3D printing', null, () => exportPrint(say)], ['Picture of this view', null, () => { picture(); say('Look for it in your downloads.'); }]]);
     if (DISK.from && Object.hasOwn(all, DISK.from)) row('', [[h.sure === 'delete' ? `Really delete “${DISK.from}”?` : `Delete the saved “${DISK.from}”`, null, () => { if (h.sure !== 'delete') { openMenu({ kind: 'disk', sure: 'delete' }, at); return; } const now = savedHere(); delete now[DISK.from]; keepSaves(now); DISK.from = DISK.state = null; paintDisk(); say('Deleted. The board on your bench is still here.'); }]]);
     everywhere();
   } else if (h.kind === 'label') {
@@ -1857,9 +1989,24 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
     field('Name', p.spec.ref, '', t => { if (!t || parts.some(q => q !== p && q.spec.ref.toLowerCase() === t.toLowerCase())) return false; p.spec.ref = t; drawNames(p); });
     field(['r', 'c', 'l'].includes(kind) ? 'Value' : 'Part number', p.value, { r: '10k', c: '100nF', l: '10µH' }[kind] ?? 'optional', t => { p.value = t; drawNames(p); });
     if (kind === 'led') row('Light color', Object.entries(LED_TINTS).map(([t, c]) => [t, p.tint === t, again(() => { p.tint = t; applyLook(); }), c]));
+    for (const b of bumpFor({ p })) note(b.text);
+    if (p.spec.port && p.onBoard && !h.sheetSide) {
+      const q = portsNow().find(o => o.p === p), boxed = boardIn() && p.snapped, off = boxed ? flushGap(q) : 0, to = Math.round((p.over + off) * 10) / 10;
+      if (p.snapped) {
+        const l = m.appendChild(document.createElement('label')), name = document.createElement('span'), i = document.createElement('input'), say = () => { name.textContent = `Past the edge, ${p.over.toFixed(1)} mm`; };
+        l.className = 'slide'; i.type = 'range'; i.min = 0; i.max = p.spec.reach; i.step = 0.1; i.value = p.over; i.oninput = () => { p.over = +i.value; arrange(); say(); }; i.onchange = again(() => {}); l.append(name, i); say();
+      }
+      if (boxed && Math.abs(off) > 0.05) { note(off > 0 ? `Its front is ${off.toFixed(1)} mm behind the outside of the project box${recessOf(q) > HOLE_REACH ? ', too far for a hole' : ', so the hole is big enough for the plug'}.` : `It sticks ${(-off).toFixed(1)} mm out of the project box.`); if (to >= 0 && to <= p.spec.reach) row('', [['Make it flush', null, again(() => { p.over = to; arrange(); })]]); }
+      row('Cable', [['Plugged in', p.cable, again(() => { p.cable = true; })], ['Unplugged', !p.cable, again(() => { p.cable = false; })]]);
+      if (p.snapped) row('Hole in the project box', [['Automatic', p.cut, again(() => { p.cut = true; })], ['None', !p.cut, again(() => { p.cut = false; })]]);
+    }
+    if (kind === 'pin' && p.onBoard && !BOARD.locked) {
+      const more = n => () => { const got = addPins(p, n); commit(); openMenu({ ...h, tell: got < n ? `There was only room for ${got}.` : '' }, at); };
+      row('Add pins to this strip', [['1 more', null, more(1)], ['3 more', null, more(3)], ['7 more', null, more(7)], ['Second row', null, () => { const ok = addPinRow(p); commit(); openMenu({ ...h, tell: ok ? '' : 'There is no room for another row.' }, at); }]]); if (h.tell) note(h.tell);
+    }
     if (p.onBoard) labelRow([p], h.sheetSide);
     const set = mates(p), what = set.length > 1 ? ' group' : '';
-    const does = [['Copy' + what, null, once(() => copyParts(set))], ['Delete' + what, null, once(() => deleteParts(set))], mark({ p })];
+    const does = [['Copy' + what, null, once(() => { if (kind === 'pin' && p.onBoard && set.length === 1 && addPins(p, 1)) return; copyParts(set); })], ['Delete' + what, null, once(() => deleteParts(set))], mark({ p })];
     if (h.pin) { const [label, ...rest] = mark({ pin: h.pin }); does.push([`${label} ${isPicked(h) ? 'from' : 'only'} ${h.pin.name || 'pin ' + h.pin.n}`, ...rest]); }
     if (anyPicked()) does.push(['Clear highlight', null, once(clearPicked)]);
     if (p.team) does.push(['Ungroup', null, once(() => mates(p).forEach(q => { q.team = 0; }))]);
@@ -1873,7 +2020,7 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
     row('Grid dots', [['Show', paper.grid, set({ grid: true })], ['Hide', !paper.grid, set({ grid: false })]]);
     whereItIs('paper');
     everywhere();
-  } else if (h.kind === 'wire') { traceColor(h.l); row('', [mark(h), ['Disconnect', null, once(() => disconnect(h.l))]]); }
+  } else if (h.kind === 'wire') { traceColor(h.l); row('', [...(h.l.routed ? [] : [['Draw the trace', null, once(() => { h.l.routed = true; h.l.w = newLink(h.l.a, h.l.b, true).w; h.l.round = roundCorners; h.l.sig = ''; })]]), mark(h), ['Disconnect', null, once(() => disconnect(h.l))]]); }
   else if (h.kind === 'via') {
     const v = drills(h.l)[h.i], { d, hole } = viaSize(h.l, v), round = n => Math.round(n * 100) / 100;
     fixes(issues.filter(i => i.l === h.l));
@@ -1884,12 +2031,12 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
     row('', [['Remove via', null, once(() => removeVia(h.l, h.i))]]);
   } else if (h.kind === 'trace') {
     fixes(issues.filter(i => i.l === h.l));
-    const count = drills(h.l).length, middle = h.run > 0 && h.run < count;
-    if (middle) row('Layer for this stretch', layerChoices().map(n => [LAYERS[n], h.l.on[h.run] === n, again(() => { h.l.on[h.run] = n; })]));
+    const count = drills(h.l).length, middle = freeLayer(h.l, h.run);
+    if (middle) row(count ? 'Layer for this stretch' : 'Layer', layerChoices().map(n => [LAYERS[n], h.l.on[h.run] === n, again(() => { h.l.on[h.run] = n; })]));
     if (middle && offBoardLayer(h.l)) note('It was on an inner layer, but the board now has 2 layers.');
     if (h.full) note('There is no room for another via here.');
     row('', [['Insert via', null, () => { if (insertVia(h.l, h.at)) once(() => {})(); else openMenu({ ...h, full: true }, at); }]]);
-    if (count === 1) note('Add a second via, and the stretch between them can go to another layer.');
+    if (count === 1 && !middle) note('Add a second via, and the stretch between them can go to another layer.');
     traceColor(h.l);
     corners([h.l], 'Corners');
     row('', [mark(h), ['Remove trace, keep connection', null, once(() => { h.l.routed = false; plainPoints(h.l); h.l.path = null; h.l.sig = ''; })], ['Disconnect', null, once(() => disconnect(h.l))]]);
@@ -1945,6 +2092,7 @@ function tag(node, str, s, dy = 0) {
 function labels() {
   const n = el('name'), h = act ?? hover, padAt = q => { const r = padRect(q); return toScreen(r.x, topY(), r.z); }, pinAt = q => { const r = symPin(q); return toScreen(r.x + SHEET.shift, SHEET.y, r.z + SHEET.shiftZ); };
   n.hidden = true;
+  const extra = p => { const b = bumpFor({ p })[0]; return b ? ` · ${b.text}` : p.onBoard && p.spec.plug && !p.ghost && !h.type ? ' · Double-click to reach its pins' : ''; };
   if (!looking && el('menu').hidden && h) {
     const over = (flipped || covered()) && h.type === 'part' && h.moved && under('board');
     if (over && overBoard(over.x, over.z)) tag(n, covered() ? 'Take the lid off to put parts on the board' : 'Flip the board back to put parts on it', pointer, -40);
@@ -1953,7 +2101,7 @@ function labels() {
     else if (h.kind === 'pad') tag(n, pinName(h.pin) + (gripMoves(h.pin) ? ', drag to line up' : ''), padAt(h.pin), -26);
     else if (h.kind === 'pin') tag(n, pinName(h.pin) + (gripMoves(h.pin) ? ', drag to line up' : ''), pinAt(h.pin), -24);
     else if (h.group) tag(n, `${h.group.items.length} parts`, pointer, -40);
-    else if (h.kind === 'part' || h.type === 'part') tag(n, `${h.p.spec.ref}  ${h.p.value ? h.p.value + '  ' : ''}${h.p.spec.label}  ${h.p.spec.size}`, toScreen(h.p.group.position.x, h.p.group.position.y + (h.p.onBoard ? riseNow : 0) + h.p.spec.h, h.p.group.position.z), -34);
+    else if (h.kind === 'part' || h.type === 'part') tag(n, `${h.p.spec.ref}  ${h.p.value ? h.p.value + '  ' : ''}${h.p.spec.label}  ${h.p.spec.size}${extra(h.p)}`, toScreen(h.p.group.position.x, h.p.group.position.y + (h.p.onBoard ? riseNow : 0) + h.p.spec.h, h.p.group.position.z), -34);
     else if (h.kind === 'label' || h.type === 'label') tag(n, h.type && h.corner ? (h.sheetSide ? `${Math.round(h.p.sym.lab.size * 100)}%` : `${h.p.lab.size.toFixed(2)} mm tall`) : `${h.p.spec.ref} label`, pointer, -30);
     else if (h.kind === 'tray') tag(n, h.tray.name, pointer, -30);
     else if (h.kind === 'mount' || h.type === 'mount') tag(n, `${MOUNT_NAMES[h.m.kind]}, ${h.m.len} mm` + (h.type && h.m.hole < 0 && h.over ? (covered() ? ', take the lid off first' : BOARD.locked ? ', the board is locked' : ', drop it on a hole') : ''), pointer, -34);
@@ -1961,6 +2109,10 @@ function labels() {
     else if (h.kind === 'case' || h.type === 'case') tag(n, (h.type || !(h.sx || h.sz) || isPicked(h) ? 'Inside: ' : 'Drag to resize, inside: ') + caseSize(), pointer, -30);
     else if (h.type === 'move' && h.what.kind === 'board' && overCase() && LID.on) tag(n, 'Take the lid off the project box first', pointer, -40);
     else if (h.type === 'move' && h.what.kind === 'board' && overCase() && !boardFits()) tag(n, 'Too big for the project box. Drag its sides to make it larger', pointer, -40);
+    else if (h.type === 'move' && h.what.kind === 'board' && hatOn()) tag(n, 'On the Raspberry Pi', pointer, -40);
+    else if (h.type === 'move' && h.what.kind === 'board' && touching(boardRect(), piRect(), 0) && !piSpot()) tag(n, 'Not a hat yet. Right-click the Pi to make it one', pointer, -40);
+    else if (h.type === 'move' && h.what.kind === 'pi' && piOverCase() && LID.on && !piIn()) tag(n, 'Take the lid off the project box first', pointer, -40);
+    else if (h.kind === 'pi') tag(n, shutIn(h) ? 'Take the lid off to move the Raspberry Pi' : `Raspberry ${PI.model}${bumpFor({ pi: true })[0] ? ` · ${bumpFor({ pi: true })[0].text}` : ''}`, pointer, -30);
     else if (h.kind === 'disk') tag(n, `${DISK.name}: ${diskStatus().toLowerCase()}`, pointer, -30);
     else if (h.kind === 'box') tag(n, BOARD.fab ? `${BOARD.fab}, ${BOARD.layers} layers, ${fabStatus()}` : 'Choose who makes this board', pointer, -30);
     else if (h.kind === 'edge') tag(n, `Drag to resize, ${BOARD.w} × ${BOARD.d} mm`, pointer, -30);
@@ -2060,6 +2212,7 @@ function addExtras(p) {
   const kind = p.spec.kind, w = p.spec.w, d = p.spec.d;
   p.group.traverse(o => {
     if (!o.isMesh) return;
+    if (o.geometry.type !== 'BoxGeometry') return;
     const { width, height, depth } = o.geometry.parameters, r = Math.min(0.09, Math.min(width, height, depth) * 0.3);
     o.userData.geo = { Simple: o.geometry, Realistic: r < 0.012 ? o.geometry : new RoundedBoxGeometry(width, height, depth, 2, r) };
   });
@@ -2070,11 +2223,14 @@ function addExtras(p) {
   for (const q of p.pins) if (q.name !== 'EP') {
     const m = new THREE.Mesh(dome, q.solder = p.solderMat.clone());
     m.scale.set(q.w * 0.46, Math.min(0.2, Math.min(q.w, q.d) * 0.3), q.d * 0.46); m.position.set(q.x, 0.035, q.z); m.receiveShadow = true; p.solder.add(m);
+    if (q.hole) { m.scale.y = Math.min(0.7, Math.min(q.w, q.d) * 0.4); const low = new THREE.Mesh(dome, q.solder); low.scale.copy(m.scale); low.scale.y *= -1; low.position.set(q.x, -BOARD.t - 0.035, q.z); p.solder.add(low); }
   }
   const L = [], x = w / 2, z = d / 2;
   if (kind === 'qfn') for (const a of [-1, 1]) for (const b of [-1, 1]) L.push([a * 3, b * 3, a * 3, b * 2.3], [a * 3, b * 3, a * 2.3, b * 3]);
   if (kind === 'soic') for (const a of [-1, 1]) L.push([a * 2.75, -1.95, a * 2.75, 1.95]);
   if (kind === 'usb') for (const a of [-1, 1]) L.push([a * (x + 0.25), -z, a * (x + 0.25), z - 1]);
+  if (kind === 'conn') { const front = z - p.spec.reach - 0.4; for (const a of [-1, 1]) if (front > 0.5 - z) L.push([a * (x + 0.25), -z - 0.25, a * (x + 0.25), front]); L.push([-x - 0.25, -z - 0.25, x + 0.25, -z - 0.25]); }
+  if (kind === 'pi40') for (const a of [-1, 1]) L.push([a * (x + 0.2), -z - 0.2, a * (x + 0.2), z + 0.2], [-x - 0.2, a * (z + 0.2), x + 0.2, a * (z + 0.2)]);
   p.silk = L;
   p.outline = new THREE.Mesh(inkGeometry(L, 0.15), flatMat(SILK, { toneMapped: true })); p.outline.position.y = 0.045; p.pads.add(p.outline);
   p.shade = contact(w, d, 0);
@@ -2089,7 +2245,7 @@ function dressPart(p) { // things that sit on the board next to a part, or under
   p.shade.position.set(g.x, ground + (p.onBoard ? 0.048 : 0.03), g.z); p.shade.rotation.y = p.angle; p.shade.material.opacity = 0.6 / (1 + lift * 1.6);
   const away = 0.35 + p.lab.size / 2;
   let x = p.x, z = p.z - f.d / 2 - away;
-  if (p.spec.kind === 'usb') { // tall, so keep its name on the side facing you
+  if (p.spec.plug) { // tall, so keep its name on the side facing you
     const t = mod4(p.turn);
     if (t === 0) { x = p.x + f.w / 2 + 1.4; z = p.z; } else z = p.z + f.d / 2 + (t === 2 ? 1.9 : 1);
   } else if (z < BOARD.z0 + p.lab.size / 2 + 0.2) z = p.z + f.d / 2 + away;
@@ -2140,7 +2296,9 @@ function moveParts(list, dx, dz) {
   for (const l of inner) { l.vias = l.vias.map(move); if (l.path) { l.path = l.path.map(move); l.sig = traceSig(l); } }
 }
 const around = (x, z, w, d) => ({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2 });
-const cargoOf = t => (t.kind === 'case' ? boardIn() : t.kind === 'tray' ? [...parts.filter(p => inTray(p) === t.tray), ...MOUNTS.filter(m => m.hole < 0 && trayAt(m.x, m.z) === t.tray)] : null);
+const insideBox = () => [...(piIn() ? [THINGS.find(t => t.kind === 'pi')] : []), ...(boardIn() && !(piIn() && hatOn()) ? [THINGS[0]] : [])]; // a hat goes wherever its Pi goes
+const contents = () => { const l = [...(boardIn() ? [boardRect()] : []), ...(piIn() ? [piRect()] : [])]; return l.length ? { x0: Math.min(...l.map(r => r.x0)), x1: Math.max(...l.map(r => r.x1)), z0: Math.min(...l.map(r => r.z0)), z1: Math.max(...l.map(r => r.z1)) } : null; };
+const cargoOf = t => (t.kind === 'case' ? (contents() ? insideBox() : null) : t.kind === 'pi' ? (hatOn() ? [THINGS[0]] : []) : t.kind === 'tray' ? [...parts.filter(p => inTray(p) === t.tray), ...MOUNTS.filter(m => m.hole < 0 && trayAt(m.x, m.z) === t.tray)] : null);
 const homesNow = () => THINGS.map(t => { t.cargo = cargoOf(t); const r = t.rect(); return [r.x0, r.z0]; }); // where everything was before something started growing
 const grow = (r, n) => ({ x0: r.x0 - n, x1: r.x1 + n, z0: r.z0 - n, z1: r.z1 + n }), within = (a, b) => a.x0 >= b.x0 && a.x1 <= b.x1 && a.z0 >= b.z0 && a.z1 <= b.z1;
 THINGS.push(
@@ -2166,7 +2324,7 @@ const diskMap = new THREE.CanvasTexture(diskCanvas); diskMap.colorSpace = THREE.
 THINGS.push({ kind: 'disk', rect: () => around(DISK.x, DISK.z, DISK.w + 1, DISK.d + 1), move(dx, dz) { DISK.x += dx; DISK.z += dz; } });
 // ---------- mounts, which hold the board up by its corner holes ----------
 // A mount on a hole belongs to the board: it moves, resizes and flips with it. They share one length so the board stays level.
-const LENGTHS = [5, 6, 8, 10, 12, 15, 20, 25], MOUNT_NAMES = { screw: 'Screw mount', snap: 'Snap mount' };
+const LENGTHS = [5, 6, 8, 10, 11, 12, 15, 20, 25], MOUNT_NAMES = { screw: 'Screw mount', snap: 'Snap mount' };
 const brass = std({ color: 0xd0a850, metalness: 0.85, roughness: 0.35 }), steel = std({ color: 0xaeb3b6, metalness: 0.9, roughness: 0.35 }), nylon = std({ color: 0xeeece4, roughness: 0.55 });
 const mountSlot = i => [TRAYS[3].x - 17.5 + (i % 4) * 10 + (i < 4 ? 0 : 5), TRAYS[3].z + (i < 4 ? -8.5 : 0.5)];
 const MOUNTS = Array.from({ length: 8 }, (_, i) => {
@@ -2217,17 +2375,19 @@ function dragMount(a, at) {
 }
 
 // ---------- the project box ----------
-const CASE = { x0: -20, x1: 50, z0: -104, z1: -54, h: 25, t: 2, r: 5, color: 'Clear' }, CASE_COLORS = { Clear: 0xcfe0e6, Gray: 0x7d8488, Black: 0x26282a, White: 0xe6e6e1 };
+const CASE = { x0: -20, x1: 50, z0: -104, z1: -54, h: 25, t: 2, r: 5, color: 'Clear', open: false }, CASE_COLORS = { Clear: 0xcfe0e6, Gray: 0x7d8488, Black: 0x26282a, White: 0xe6e6e1 };
 const CASE_MIN = 24, CASE_MAX = 260, CASE_H = [10, 60];
 const caseRoom = () => grow(CASE, -CASE.t); // the space inside its walls
 const boardIn = () => within(THINGS[0].rect(), grow(caseRoom(), -1));
 const overCase = () => touching(THINGS[0].rect(), CASE, 0), boardFits = () => { const r = grow(caseRoom(), -1); return BOARD.w <= r.x1 - r.x0 && BOARD.d <= r.z1 - r.z0; };
 const caseSize = () => `${CASE.x1 - CASE.x0 - 2 * CASE.t} × ${CASE.z1 - CASE.z0 - 2 * CASE.t} × ${CASE.h - CASE.t} mm`;
-const tallest = () => mountLength() + BOARD.t + standoff(); // from the floor to the top of the highest thing on the board
+const tallest = () => Math.max(boardIn() || !piIn() ? (boardIn() ? boardRest() - CASE.t : boardLegs()) + BOARD.t + standoff() : 0, piIn() ? PI.len + PI_T + 16 : 0); // from the floor to the top of the highest thing in the box
 function caseFit() {
   const over = tallest() - (CASE.h - CASE.t);
+  const say = s => [s, ...bumps.filter(b => b.q.boxed).map(b => b.text), ...(pokedSides() > 1 && !CASE.open ? ['Connectors poke through more than one side, so it can’t be lowered in. Open the holes at the top to fix that.'] : []), ...(solidFailed && !solid && cutsNow().length ? ['The holes can’t be shown without an internet connection.'] : [])].join(' ');
+  if (!boardIn() && piIn()) return say(over > 0.05 ? `The Raspberry Pi sticks out of the top by ${over.toFixed(1)} mm.` : 'The Raspberry Pi fits inside.');
   if (!boardIn()) return boardFits() ? 'Highlight the board, then drag it in.' : 'The board is too big for it right now.';
-  return over > 0.05 ? `The board sticks out of the top by ${over.toFixed(1)} mm.` : 'The board fits inside.';
+  return say(over > 0.05 ? `The board sticks out of the top by ${over.toFixed(1)} mm.` : 'The board fits inside.');
 }
 const caseBody = new THREE.Group(), caseMat = () => std({ color: 0x7d8488, roughness: 0.6 }); scene.add(caseBody);
 // Four walls and four rounded corners, separate so that only the ones in your way turn see-through.
@@ -2251,12 +2411,13 @@ function wallGeometry(sx, sz, w, d, h, ends) { // outside, inside and top, follo
 }
 let caseSig = '';
 function drawCase() {
-  const { x0, x1, z0, z1, h, t, r } = CASE, w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, clear = CASE.color === 'Clear', sig = [w, d, h, clear].join();
+  const { x0, x1, z0, z1, h, t, r } = CASE, w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, clear = CASE.color === 'Clear', cuts = cutsNow(), sig = [w, d, h, clear, CASE.open, ...cuts.map(c => [c.q.t, c.q.t % 2 ? c.q.z - cz : c.q.x - cx, c.gap, ...c.shapes.map(s => [s.x, s.y, s.w, s.h])])].join();
+  if (cuts.length && !solid && performance.now() - solidFailed > (solidFailed ? 15000 : 0)) loadSolid();
   if (sig !== caseSig) {
     caseSig = sig;
     for (const q of caseWalls) { q.geometry.dispose(); q.geometry = wallGeometry(q.userData.sx, q.userData.sz, w, d, h, !clear); }
     caseFloor.geometry.dispose(); caseFloor.geometry = new THREE.ExtrudeGeometry(roundedRect(t - w / 2, w / 2 - t, t - d / 2, d / 2 - t, r - t), { depth: t, bevelEnabled: false }).rotateX(-Math.PI / 2);
-    shapeLid(w, d);
+    shapeLid(w, d); if (cuts.length && solid) cutWalls(cuts, w, d);
   }
   caseBody.position.x = cx; caseBody.position.z = cz;
   for (const m of [caseFloor.material, ...caseWalls.map(q => q.material), lidMat]) { m.color.set(CASE_COLORS[CASE.color]); m.roughness = clear ? 0.12 : 0.6; }
@@ -2270,14 +2431,14 @@ const lidPlate = put(lidBody, new THREE.BufferGeometry(), lidMat), lidLip = put(
 const lidRect = () => (LID.on ? { x0: CASE.x0, x1: CASE.x1, z0: CASE.z0, z1: CASE.z1 } : { x0: LID.x0, x1: LID.x0 + CASE.x1 - CASE.x0, z0: LID.z0, z1: LID.z0 + CASE.z1 - CASE.z0 });
 const lidThing = { kind: 'lid', rect: lidRect, move(dx, dz) { LID.x0 += dx; LID.z0 += dz; } };
 const covered = () => LID.on && boardIn(); // the board is shut inside the box
-const lidOnY = () => CASE.h + (boardIn() ? Math.max(0, tallest() - (CASE.h - CASE.t)) : 0); // it rests on the parts if they're too tall
+const lidOnY = () => CASE.h + (boardIn() || piIn() ? Math.max(0, tallest() - (CASE.h - CASE.t)) : 0); // it rests on the parts if they're too tall
 function setLid(on) { LID.on = on; const i = THINGS.indexOf(lidThing); if (on && i >= 0) THINGS.splice(i, 1); if (!on && i < 0) THINGS.push(lidThing); }
 function lidFollows() { if (!LID.on) settle(lidThing, 4); } // it grows with the box, so it may need a clearer spot
 function shapeLid(w, d) {
   const b = 0.7, x = w / 2, z = d / 2, n = CASE.t + 0.3, r = CASE.r;
   lidPlate.geometry.dispose(); lidLip.geometry.dispose();
   lidPlate.geometry = new THREE.ExtrudeGeometry(roundedRect(b - x, x - b, b - z, z - b, r - b), { depth: LID_T - 2 * b, bevelEnabled: true, bevelSize: b, bevelThickness: b, bevelSegments: 4, curveSegments: 10 }).translate(0, 0, b).rotateX(-Math.PI / 2);
-  const ring = roundedRect(n - x, x - n, n - z, z - n, r - n); ring.holes.push(roundedRect(n + 0.7 - x, x - n - 0.7, n + 0.7 - z, z - n - 0.7, r - n - 0.7, THREE.Path));
+  const ring = roundedRect(n - x, x - n, n - z, z - n, r - n); ring.holes.push(roundedRect(n + LIP_T - x, x - n - LIP_T, n + LIP_T - z, z - n - LIP_T, r - n - LIP_T, THREE.Path));
   lidLip.geometry = new THREE.ExtrudeGeometry(ring, { depth: LID_LIP, bevelEnabled: false }).translate(0, 0, -LID_LIP).rotateX(-Math.PI / 2);
 }
 const decalCanvas = document.createElement('canvas'), decalMap = new THREE.CanvasTexture(decalCanvas); decalMap.colorSpace = THREE.SRGBColorSpace; decalMap.anisotropy = 8;
@@ -2316,24 +2477,298 @@ function pickCase(first, busy) { // a side or corner of the box: its top edge, o
 }
 function dragCase(a, at) {
   const { sx, sz, start: s, full } = a, was = { ...CASE }, dx = at.x - a.at.x, dz = at.z - a.at.z, m = CASE.t + 1, lim = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(v)));
-  if (sx > 0) CASE.x1 = lim(s.x1 + dx, Math.max(s.x0 + CASE_MIN, full ? Math.ceil(BOARD.x1 + m) : -1e9), Math.min(s.x0 + CASE_MAX, MAT_IN.x1));
-  if (sx < 0) CASE.x0 = lim(s.x0 + dx, Math.max(s.x1 - CASE_MAX, MAT_IN.x0), Math.min(s.x1 - CASE_MIN, full ? Math.floor(BOARD.x0 - m) : 1e9));
-  if (sz > 0) CASE.z1 = lim(s.z1 + dz, Math.max(s.z0 + CASE_MIN, full ? Math.ceil(BOARD.z1 + m) : -1e9), Math.min(s.z0 + CASE_MAX, MAT_IN.z1));
-  if (sz < 0) CASE.z0 = lim(s.z0 + dz, Math.max(s.z1 - CASE_MAX, MAT_IN.z0), Math.min(s.z1 - CASE_MIN, full ? Math.floor(BOARD.z0 - m) : 1e9));
+  if (sx > 0) CASE.x1 = lim(s.x1 + dx, Math.max(s.x0 + CASE_MIN, full ? Math.ceil(full.x1 + m) : -1e9), Math.min(s.x0 + CASE_MAX, MAT_IN.x1));
+  if (sx < 0) CASE.x0 = lim(s.x0 + dx, Math.max(s.x1 - CASE_MAX, MAT_IN.x0), Math.min(s.x1 - CASE_MIN, full ? Math.floor(full.x0 - m) : 1e9));
+  if (sz > 0) CASE.z1 = lim(s.z1 + dz, Math.max(s.z0 + CASE_MIN, full ? Math.ceil(full.z1 + m) : -1e9), Math.min(s.z0 + CASE_MAX, MAT_IN.z1));
+  if (sz < 0) CASE.z0 = lim(s.z0 + dz, Math.max(s.z1 - CASE_MAX, MAT_IN.z0), Math.min(s.z1 - CASE_MIN, full ? Math.floor(full.z0 - m) : 1e9));
   const t = THINGS.find(q => q.kind === 'case');
   if (!clear(t, t.rect(), THINGS[0], 0.9)) { Object.assign(CASE, was); return; } // the board isn't pushed around: stop next to it
   THINGS.forEach((q, i) => { if (i && q !== t) moveTo(q, ...a.homes[i]); }); makeRoom(t); lidFollows(); arrange();
 }
-function fitCase() { // 3 mm of space around the board and 3 mm above its tallest part
-  const t = THINGS.find(q => q.kind === 'case'), m = CASE.t + 3, inside = boardIn(), snug = grow(THINGS[0].rect(), m), w = Math.max(CASE_MIN, snug.x1 - snug.x0), d = Math.max(CASE_MIN, snug.z1 - snug.z0);
-  if (inside) Object.assign(CASE, { x0: Math.max(MAT_IN.x0, snug.x0), z0: Math.max(MAT_IN.z0, snug.z0) });
+function fitCase() { // connectors end up flush with the outside; elsewhere there's 3 mm of space, and 3 mm above the tallest part
+  const t = THINGS.find(q => q.kind === 'case'), full = contents(), r = full ?? boardRect(), need = [0, 0, 0, 0]; // how far things stick out on each side
+  for (const q of portsNow()) if (q.cut && (full ? q.boxed : !!q.p)) { const out = [q.z - r.z1, q.x - r.x1, r.z0 - q.z, r.x0 - q.x][q.t] - (q.port.poke ?? 0); if (out > 0) need[q.t] = Math.max(need[q.t], CASE.t + 1, Math.ceil(out - 1e-6)); }
+  const [s0, s1, s2, s3] = need.map(n => n || CASE.t + 3), snug = { x0: r.x0 - s3, x1: r.x1 + s1, z0: r.z0 - s2, z1: r.z1 + s0 }, w = Math.max(CASE_MIN, snug.x1 - snug.x0), d = Math.max(CASE_MIN, snug.z1 - snug.z0);
+  if (full) Object.assign(CASE, { x0: Math.max(MAT_IN.x0, snug.x0), z0: Math.max(MAT_IN.z0, snug.z0) });
   CASE.x1 = Math.min(MAT_IN.x1, CASE.x0 + w); CASE.z1 = Math.min(MAT_IN.z1, CASE.z0 + d);
   CASE.h = Math.max(CASE_H[0], Math.min(CASE_H[1], Math.ceil(CASE.t + tallest() + 3)));
   makeRoom(t); lidFollows(); arrange(); tidyLoose();
 }
-THINGS.push({ kind: 'case', rect: () => ({ x0: CASE.x0, x1: CASE.x1, z0: CASE.z0, z1: CASE.z1 }), move(dx, dz) { const full = this.cargo ?? boardIn(); CASE.x0 += dx; CASE.x1 += dx; CASE.z0 += dz; CASE.z1 += dz; if (full) THINGS[0].move(dx, dz); } });
+THINGS.push({ kind: 'case', rect: () => ({ x0: CASE.x0, x1: CASE.x1, z0: CASE.z0, z1: CASE.z1 }), move(dx, dz) { const load = this.cargo ?? insideBox(); CASE.x0 += dx; CASE.x1 += dx; CASE.z0 += dz; CASE.z1 += dz; for (const t of load) t.move(dx, dz); } });
 
 THINGS.push(lidThing);
+
+// ---------- the Raspberry Pi ----------
+// Sizes from Raspberry Pi's own mechanical drawings. x runs from its left edge and z from its back edge, where the pins are.
+const PI = { x0: -184, z0: -10, model: 'Pi 5', len: 5, noHole: [], cables: ['USB-C'] }, PI_W = 85, PI_D = 56, PI_T = 1.4, HAT_GAP = 11, PI_LENGTHS = [3, 5, 6, 8, 10, 12];
+const PI_HOLES = [[3.5, 3.5], [61.5, 3.5], [3.5, 52.5], [61.5, 52.5]], PI_PINS = [32.5, 3.5];
+const piPort = (name, t, at, out, w, h, y, cable, r = 0.4) => ({ name, t, x: t === 1 ? PI_W + out : t === 3 ? -out : at, z: t === 0 ? PI_D + out : at, port: { x: 0, y, cable, stages: [{ to: 17, shapes: [shape(w, h, 0, r)] }] } });
+const PI_PORTS = {
+  'Pi 5': [piPort('USB-C', 0, 11.2, 1.3, 8.95, 3.2, 1.6, 'usbc', 1.55), piPort('HDMI 1', 0, 25.8, 1.7, 7.6, 3.4, 1.7, 'hdmi'), piPort('HDMI 2', 0, 39.2, 1.7, 7.6, 3.4, 1.7, 'hdmi'),
+    piPort('USB-A back', 1, 9, 3, 14.4, 16, 8, 'usba2'), piPort('USB-A middle', 1, 26.9, 3, 14.4, 16, 8, 'usba2'), piPort('Ethernet', 1, 45.8, 3, 16, 13.5, 6.75, 'rj45'), piPort('microSD', 3, 28, 2, 12.5, 2, -PI_T - 0.8, null)],
+  'Pi 4': [piPort('USB-C', 0, 11.2, 1.3, 8.95, 3.2, 1.6, 'usbc', 1.55), piPort('HDMI 1', 0, 26, 1.5, 7.6, 3.4, 1.7, 'hdmi'), piPort('HDMI 2', 0, 39.5, 1.5, 7.6, 3.4, 1.7, 'hdmi'), piPort('Audio', 0, 54, 2.5, 6.2, 6.2, 3, 'audio', 3.1),
+    piPort('Ethernet', 1, 10.25, 3, 16, 13.5, 6.75, 'rj45'), piPort('USB-A middle', 1, 29, 3, 14.4, 16, 8, 'usba2'), piPort('USB-A front', 1, 47, 3, 14.4, 16, 8, 'usba2'), piPort('microSD', 3, 28, 2, 12.5, 2, -PI_T - 0.8, null)],
+};
+const piRect = () => ({ x0: PI.x0, x1: PI.x0 + PI_W, z0: PI.z0, z1: PI.z0 + PI_D }), inBox = r => within(r, grow(caseRoom(), -1)), piIn = () => inBox(piRect()), piOverCase = () => touching(piRect(), CASE, 0);
+const socketPart = () => parts.find(p => p.onBoard && p.spec.kind === 'pi40' && mod4(p.turn) === 0);
+function seated(b, p) { // would a board there sit on a Pi there? Its corner holes or its 40-pin socket have to line up
+  const i = BOARD.inset, near = (x, z, u, v) => Math.hypot(x - u, z - v) < 0.05, s = socketPart();
+  const n = [b.x0 + i, b.x1 - i].flatMap(x => [b.z0 + i, b.z1 - i].map(z => PI_HOLES.some(([u, v]) => near(x, z, p.x0 + u, p.z0 + v)))).filter(Boolean).length;
+  return n >= 2 || (!!s && near(s.x - BOARD.x0 + b.x0, s.z - BOARD.z0 + b.z0, p.x0 + PI_PINS[0], p.z0 + PI_PINS[1]));
+}
+const boardRect = () => ({ x0: BOARD.x0, x1: BOARD.x1, z0: BOARD.z0, z1: BOARD.z1 }), hatOn = () => seated(boardRect(), PI);
+const piSpot = () => { const s = socketPart(), at = { x0: PI.x0, x1: PI.x0 + BOARD.w, z0: PI.z0, z1: PI.z0 + BOARD.d }; if (seated(at, PI)) return at; if (!s) return null; const x0 = PI.x0 + PI_PINS[0] - s.x + BOARD.x0, z0 = PI.z0 + PI_PINS[1] - s.z + BOARD.z0; return { x0, x1: x0 + BOARD.w, z0, z1: z0 + BOARD.d }; }; // where this board would sit
+const holding = k => act?.type === 'move' && act.moved && act.what.kind === k;
+const underBoard = () => parts.reduce((m, p) => (p.onBoard ? Math.max(m, p.spec.below ?? (p.pins[0].hole ? LEAD : 0)) : m), 0); // what hangs below it
+const boardLegs = () => (flipped ? 0 : Math.max(mountLength(), underBoard()));
+const piRest = () => (piIn() ? CASE.t : 0) + PI.len; // the underside of the Pi, once it's put down
+const piBase = () => { const held = holding('pi'); if (!held) return piRest(); if (piOverCase() && !piIn()) return CASE.h + (LID.on ? LID_T : 0) + 2 + PI.len; return touching(piRect(), boardRect(), 0) && !hatOn() ? topY() + standoff() + 2 + PI.len : piRest(); };
+const boardRest = (pi = piRest()) => (hatOn() ? pi + PI_T + Math.max(HAT_GAP, mountLength()) : (boardIn() ? CASE.t : 0) + boardLegs());
+
+const wireMat = c => std({ color: c, roughness: 0.6 });
+function makeCord(c) { // a plug and its cable, pointing out along +z from the front of a connector
+  const group = new THREE.Group(), body = wireMat(c.metal ? 0xb9bdc0 : c.color ?? 0x25272a), wire = wireMat(c.color ?? 0x25272a), red = wireMat(0xb3261c), tubes = []; let end = 0; if (c.metal) { body.metalness = 0.85; body.roughness = 0.35; }
+  const lift = c.stack ?? [0];
+  for (const y of lift) {
+    let z = c.from ?? 0;
+    c.bodies.forEach(([w, h, l, r], i) => {
+      const s = roundedRect(-w / 2, w / 2, -h / 2, h / 2, Math.min(r, w / 2 - 0.01, h / 2 - 0.01)), m = put(group, new THREE.ExtrudeGeometry(s, { depth: l - 1, bevelEnabled: true, bevelSize: 0.5, bevelOffset: -0.5, bevelThickness: 0.5, bevelSegments: 2, curveSegments: 8 }), i ? wire : body, 0, y, z + 0.5); m.castShadow = true; z += l;
+    });
+    end = z;
+  }
+  for (const y of lift) for (const k of c.pair ? [-1, 1] : [0]) { const m = put(group, new THREE.BufferGeometry(), c.pair && k < 0 ? red : wire); m.castShadow = true; tubes.push({ m, x: k * (c.pair ?? 0) / 2, y }); }
+  let low = null;
+  return { group, mats: [body, wire, red], hang(h) { // the cable droops to the mat from however high the connector is
+    if (low !== null && Math.abs(low - h) < 0.2) return; low = h;
+    for (const { m, x, y } of tubes) { const d = Math.max(0, h + y - c.wire / 2 - 0.2), pts = [[0, -3], [0, 8], [-d * 0.4, 24], [-d, 40], [-d, 51]]; m.geometry.dispose(); m.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([a, z]) => new THREE.Vector3(x, y + a, end + z))), 30, c.wire / 2, 10); }
+  } };
+}
+const piBody = new THREE.Group(), piShade = contact(PI_W, PI_D, 0.03, 0.5); scene.add(piBody);
+let piLook = '', piCords = {}, piNow = PI.len;
+function drawPi() {
+  if (piLook === PI.model) return; piLook = PI.model;
+  piBody.traverse(o => o.geometry?.dispose()); piBody.clear(); piCords = {};
+  const green = std({ color: 0x1d6b3c, roughness: 0.5 }), chip = std({ color: 0x1c1d1f, roughness: 0.6 }), tin = std({ color: 0xc9cbcc, metalness: 0.9, roughness: 0.35 }), gold = std({ color: 0xd9a93f, metalness: 0.9, roughness: 0.35 }), dark = std({ color: 0x0c0d0e, roughness: 0.9 });
+  const s = roundedRect(0, PI_W, 0, PI_D, 3), add = (geo, mat, x, y, z) => { const m = put(piBody, geo, mat, x, y, z); m.castShadow = true; return m; };
+  for (const [x, z] of PI_HOLES) s.holes.push(new THREE.Path().absarc(x, -z, 1.35, 0, 7, true));
+  flatten(add(new THREE.ExtrudeGeometry(s, { depth: PI_T, bevelEnabled: false, curveSegments: 16 }), green, 0, 0, 0));
+  piBody.userData.posts = PI_HOLES.map(([x, z]) => { flatten(put(piBody, new THREE.RingGeometry(1.35, 3, 32), gold, x, PI_T + 0.02, z)); return add(new THREE.CylinderGeometry(2.6, 2.6, 1, 6).translate(0, -0.5, 0), brass, x, 0, z); });
+  add(new THREE.BoxGeometry(20 * PITCH, 2.5, 2 * PITCH), chip, PI_PINS[0], PI_T + 1.25, PI_PINS[1]);
+  const pins = new THREE.InstancedMesh(new THREE.BoxGeometry(0.64, 8.5, 0.64), gold, 40), at = new THREE.Matrix4(); for (let i = 0; i < 40; i++) pins.setMatrixAt(i, at.makeTranslation(PI_PINS[0] + (-9.5 + (i >> 1)) * PITCH, PI_T + 4.25, PI_PINS[1] + (i % 2 ? -0.5 : 0.5) * PITCH)); pins.castShadow = true; piBody.add(pins);
+  const five = PI.model === 'Pi 5'; // the larger chips, roughly where they are
+  for (const [x, z, w, d, h, m] of five ? [[33, 33, 17, 17, 2.4, tin], [33, 17, 14.5, 10, 1, chip], [58.5, 21, 12, 12, 1.2, chip], [12.5, 13.5, 10.5, 13, 1.5, tin], [11, 41, 6, 6, 1, chip]] : [[29.25, 23.5, 15, 15, 2.4, tin], [45, 23.5, 11.5, 15, 1, chip], [12, 13.5, 10.8, 13, 1.5, tin], [59.5, 32, 8, 8, 1, chip], [59.5, 18, 6, 6, 1, chip]]) add(new RoundedBoxGeometry(w, h, d, 2, 0.2), m, x, PI_T + h / 2, z);
+  const name = text(`Raspberry ${PI.model}`, 2.4, 33, 46, 0, '#f2f2ea'); name.position.y = PI_T + 0.04; piBody.add(name);
+  for (const q of PI_PORTS[PI.model]) {
+    const f = q.port.stages[0].shapes[0], g = new THREE.Group(), sd = q.name === 'microSD', long = sd ? 13 : f.h > 10 ? 17 : q.name === 'Audio' ? 12 : 7.5; g.position.set(q.x, PI_T + q.port.y, q.z); g.rotation.y = q.t * Math.PI / 2; piBody.add(g);
+    put(g, new RoundedBoxGeometry(f.w, sd ? 1.4 : f.h, long, 2, Math.min(f.r, 0.6)), sd || q.name === 'Audio' ? chip : tin, 0, 0, -long / 2).castShadow = true;
+    if (q.port.cable === 'usba2') for (const y of [-3.8, 3.8]) { put(g, new THREE.BoxGeometry(12.3, 5.1, 0.1), dark, 0, y, 0.02); put(g, new THREE.BoxGeometry(11, 1.9, 0.1), wireMat(q.name === 'USB-A middle' ? 0x2b66b8 : 0x2a2c2f), 0, y + 1, 0.05); }
+    else if (!sd) put(g, new THREE.BoxGeometry(f.w * 0.76, f.h * 0.62, 0.1), dark, 0, 0, 0.02);
+    if (q.port.cable) { const c = makeCord(CORDS[q.port.cable]); c.slot = g; piCords[q.name] = c; }
+  }
+  piBody.traverse(o => { o.userData.pi = true; });
+}
+function placePi(k) { // eased together with the board, so a hat rides along
+  const to = piBase(); piNow += (to - piNow) * k; if (Math.abs(to - piNow) < 0.005) piNow = to; else wake();
+}
+function movePi(near, fast) {
+  drawPi(); near(piBody.position, 'x', PI.x0, holding('pi') || holding('case') ? 1 : fast); near(piBody.position, 'z', PI.z0, holding('pi') || holding('case') ? 1 : fast); piBody.position.y = piNow;
+  for (const m of piBody.userData.posts) m.scale.y = PI.len;
+  const lit = (act?.what?.kind ?? hover?.kind) === 'pi'; piShade.position.set(piBody.position.x + PI_W / 2, (piIn() ? CASE.t : 0) + 0.03, piBody.position.z + PI_D / 2); piShade.material.opacity = lit ? 0.6 : 0.45;
+}
+// ---------- openings, the holes they need, and what gets in the way ----------
+function portsNow() { // every opening on the board and the Pi, where it is once everything is put down
+  const out = [];
+  const add = (port, x, z, t, base, o) => { const [dx, dz] = rot(t, port.x, 0); out.push({ port, x: x + dx, z: z + dz, t, base, cord: port.cable && CORDS[port.cable], ...o }); };
+  for (const p of parts) if (p.onBoard && p.spec.port) { const [fx, fz] = rot(p.turn, 0, p.spec.d / 2); add(p.spec.port, p.x + fx, p.z + fz, mod4(p.turn), boardRest() + BOARD.t, { p, name: p.spec.ref, plugged: p.cable, cut: p.cut && p.snapped, boxed: boardIn() }); }
+  for (const q of PI_PORTS[PI.model]) add(q.port, PI.x0 + q.x, PI.z0 + q.z, q.t, piRest() + PI_T, { pi: q.name, name: `the Pi’s ${q.name}`, plugged: PI.cables.includes(q.name), cut: !PI.noHole.includes(q.name), boxed: piIn() });
+  return out;
+}
+const recessOf = q => [CASE.z1 - q.z, CASE.x1 - q.x, q.z - CASE.z0, q.x - CASE.x0][q.t]; // how far its front is behind the outside of the box
+const FIT = 0.4, HOLE_REACH = 15; // room around a connector, and how far from a wall one can be and still get a hole
+const lifted = (s, y) => ({ ...s, y: s.y + y }), wider = (s, n) => ({ ...s, w: s.w + 2 * n, h: s.h + 2 * n, r: s.r + n });
+function cutsNow() { // one entry for every hole: outlines to cut, around the middle of the opening
+  const out = [];
+  for (const q of portsNow()) {
+    const gap = recessOf(q); if (!q.boxed || !q.cut || gap > HOLE_REACH) continue;
+    const list = []; let from = 0; // the parts of the connector that are inside the wall, and the plug too if it has to go in
+    for (const s of q.port.stages) { if (from < CASE.t - gap && s.to > -gap) list.push(...s.shapes.map(k => wider(k, FIT))); from = s.to; }
+    if (q.cord && gap > (q.cord.from ?? 0) + 0.6) for (const y of q.cord.stack ?? [0]) { if (q.cord.pair && !q.cord.bodies.length) continue; const [w, h, , r] = q.cord.bodies[0]; list.push(wider(shape(w, h, y, r), 0.5)); }
+    if (!list.length) list.push(wider(q.port.stages[0].shapes[0], FIT));
+    out.push({ q, gap, shapes: list.map(s => lifted(s, q.base + q.port.y)) });
+  }
+  return out;
+}
+const flushGap = q => recessOf(q) + (q.port.poke ?? 0); // 0 = its front is where it should be
+const slab3 = (r, y0, y1, name) => ({ ...r, y0, y1, name }), meets = (a, b) => a.x0 < b.x1 - 0.05 && a.x1 > b.x0 + 0.05 && a.z0 < b.z1 - 0.05 && a.z1 > b.z0 + 0.05 && a.y0 < b.y1 - 0.05 && a.y1 > b.y0 + 0.05;
+function reachBox(q, w, h, y, from, to) { // a box in front of (or behind) an opening
+  const [ux, uz] = rot(q.t, 1, 0), [nx, nz] = rot(q.t, 0, 1), xs = [], zs = []; for (const u of [-w / 2, w / 2]) for (const n of [from, to]) { xs.push(q.x + ux * u + nx * n); zs.push(q.z + uz * u + nz * n); }
+  const m = q.base + q.port.y + y; return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs), y0: m - h / 2, y1: m + h / 2 };
+}
+const plugBoxes = q => (q.cord.stack ?? [0]).flatMap(y => { let z = q.cord.from ?? 0; return q.cord.bodies.map(([w, h, l]) => reachBox(q, w, h, y, z, z += l)); });
+let bumps = [], bumpSig = '';
+function findBumps() { // plugs that can't go in because something is there: { q, text }
+  const all = portsNow(), up = boardRest(), pi = piRest(), out = [], solid = [];
+  const s = JSON.stringify([all.map(q => [q.x, q.z, q.t, q.base, q.plugged, q.boxed]), boardRect(), parts.map(p => p.onBoard && [p.x, p.z, p.turn, p.spec.ref]), pi, PI, CASE, LID.on]); if (s === bumpSig) return; bumpSig = s;
+  for (const p of parts) if (p.onBoard) { const f = foot(p), r = around(p.x, p.z, f.w, f.d); solid.push({ ...slab3(r, up + BOARD.t, up + BOARD.t + p.spec.h, p.spec.ref), p }); }
+  solid.push(slab3(boardRect(), up, up + BOARD.t, 'the edge of the board'), slab3(piRect(), pi, pi + PI_T, 'the Raspberry Pi'));
+  for (const q of all) if (q.pi) { const f = q.port.stages[0].shapes[0]; solid.push({ ...reachBox(q, f.w, f.h, 0, -17, 0), name: q.name, pi: q.pi }); }
+  const plugs = all.filter(q => q.plugged && q.cord).map(q => ({ q, boxes: plugBoxes(q) }));
+  for (const { q, boxes } of plugs) {
+    const say = new Set();
+    for (const b of boxes) {
+      for (const o of solid) if (!(q.p && o.p === q.p) && !(q.pi && o.pi === q.pi) && meets(b, o)) say.add(o.name);
+      for (const o of plugs) if (o.q !== q && o.boxes.some(c => meets(b, c))) say.add(`the cable for ${o.q.name}`);
+      if (q.boxed && b.y0 < 0) say.add('whatever the box is standing on');
+      if (q.boxed && LID.on && b.y1 > lidOnY() && meets({ ...b, y0: 0, y1: 1 }, { ...CASE, y0: 0, y1: 1 })) say.add('the lid');
+    }
+    if (say.size) out.push({ q, text: `The cable for ${q.name} hits ${[...say].join(', ').replace(/, ([^,]*)$/, ' and $1')}.` });
+  }
+  if (hatOn()) for (const o of solid) if (o.pi && meets(slab3(boardRect(), up, up + BOARD.t), o)) out.push({ q: { pi: o.pi }, text: `The board hits ${o.name}.` });
+  bumps = out;
+}
+const bumpFor = o => bumps.filter(b => (o.p ? b.q.p === o.p : o.pi ? b.q.pi : true));
+function moveCords() {
+  findBumps(); const show = (c, slot, on, h, bad) => { if (on !== (c.group.parent === slot)) { if (on) slot.add(c.group); else slot.remove(c.group); } if (on) { c.hang(h); for (const m of c.mats) m.emissive.copy(bad ? HOT_RED : COOL); } };
+  for (const p of parts) if (p.spec.port?.cable) {
+    const on = p.onBoard && p.cable && !flipped; if (!p.cord && !on) continue;
+    if (!p.cord) { p.cord = makeCord(CORDS[p.spec.port.cable]); p.cord.group.position.set(p.spec.port.x, p.spec.port.y, p.spec.d / 2); p.cord.group.traverse(o => { o.userData.part = p; }); }
+    show(p.cord, p.group, on, riseNow + BOARD.t + p.spec.port.y, bumps.some(b => b.q.p === p));
+  }
+  for (const q of PI_PORTS[PI.model]) { const c = piCords[q.name]; if (c) show(c, c.slot, PI.cables.includes(q.name), piNow + PI_T + q.port.y, bumps.some(b => b.q.pi === q.name)); if (c && !c.tagged) { c.tagged = true; c.group.traverse(o => { o.userData.pi = true; }); } }
+}
+const HOT_RED = new THREE.Color(0xe02010), COOL = new THREE.Color(0);
+// ---------- one pin into a strip ----------
+const nextTeam = () => Math.max(0, ...parts.map(p => p.team)) + 1;
+function pinRoom(x, z, w = PITCH, d = PITCH) { // can something this size go here?
+  if (x - w / 2 < BOARD.x0 - 0.01 || x + w / 2 > BOARD.x1 + 0.01 || z - d / 2 < BOARD.z0 - 0.01 || z + d / 2 > BOARD.z1 + 0.01) return false;
+  return !holes.some(h => Math.hypot(Math.max(Math.abs(x - h.x) - w / 2, 0), Math.max(Math.abs(z - h.z) - d / 2, 0)) < 2.5) && !parts.some(p => { if (!p.onBoard) return false; const f = foot(p); return Math.abs(p.x - x) < (f.w + w) / 2 - 0.02 && Math.abs(p.z - z) < (f.d + d) / 2 - 0.02; });
+}
+function twinPin(q, x, z) {
+  const p = newPart({ ...q.spec, ref: nextRef(q.spec.ref) }); addSymbol(p); addExtras(p); addRing(p); parts.push(p);
+  Object.assign(p, { x, z, onBoard: true, value: q.value, turn: q.turn, angle: q.angle, team: q.team }); p.lab = { ...q.lab }; p.sym.lab = { ...q.sym.lab }; p.sym.turn = q.sym.turn;
+  p.group.position.set(q.group.position.x, q.group.position.y, q.group.position.z); drawNames(p);
+  for (let k = 1; k < 60 && !p.sym.placed; k++) { // the next free line below it on the paper
+    const s = { x: q.sym.x, z: q.sym.z + k * 5 }, r = reachOf(p.sym), [, h] = sheetSize(); if (s.z + r.z > SHEET.z + h / 2 - SHEET.margin) break;
+    if (!parts.some(o => o !== p && o.onBoard && o.sym.placed && Math.abs(o.sym.x - s.x) < reachOf(o.sym).x + r.x && Math.abs(o.sym.z - s.z) < reachOf(o.sym).z + r.z - 0.2)) Object.assign(p.sym, s, { placed: true });
+  }
+  return p;
+}
+const stripOf = p => mates(p).filter(q => q.spec.kind === 'pin' && q.onBoard);
+function addPins(p, n) { // more of them on the end of the strip; returns how many fitted
+  let done = 0; const strip = stripOf(p), span = k => Math.max(...strip.map(q => q[k])) - Math.min(...strip.map(q => q[k])), first = span('z') > span('x') ? 'z' : 'x', line = strip.length > 1 ? [first] : ['x', 'z'];
+  if (!p.team) p.team = nextTeam();
+  for (; done < n; done++) {
+    const row = stripOf(p); let spot = null;
+    for (const k of done ? [spotAxis] : line) { const o = k === 'x' ? 'z' : 'x', mine = row.filter(q => Math.abs(q[o] - p[o]) < 0.1); for (const s of [1, -1]) { const v = (s > 0 ? Math.max : Math.min)(...mine.map(q => q[k])) + s * PITCH, at = { [k]: v, [o]: p[o] }; if (!spot && pinRoom(at.x, at.z)) { spot = at; spotAxis = k; } } }
+    if (!spot) break; twinPin(p, spot.x, spot.z);
+  }
+  if (!done && strip.length < 2) p.team = 0; applyLook(); return done;
+}
+let spotAxis = 'x';
+function addPinRow(p) { // the same strip again, right beside it
+  const strip = stripOf(p), k = Math.max(...strip.map(q => q.z)) - Math.min(...strip.map(q => q.z)) > Math.max(...strip.map(q => q.x)) - Math.min(...strip.map(q => q.x)) ? 'x' : 'z';
+  for (const s of [1, -1]) { const v = (s > 0 ? Math.max : Math.min)(...strip.map(q => q[k])), edge = strip.filter(q => Math.abs(q[k] - v) < 0.1), to = edge.map(q => ({ q, x: q.x + (k === 'x' ? s * PITCH : 0), z: q.z + (k === 'z' ? s * PITCH : 0) })); if (!to.every(o => pinRoom(o.x, o.z))) continue;
+    if (!p.team) p.team = nextTeam(); for (const o of to) { o.q.team = p.team; const n = twinPin(o.q, o.x, o.z), out = PITCH / 2 + 0.35 + n.lab.size / 2; [n.lab.x, n.lab.z] = rot(4 - mod4(n.turn), k === 'x' ? s * (out + 0.6) : 0, k === 'z' ? s * out : 0); } applyLook(); return true; }
+  return false;
+}
+function makeHat() { // sizes the board to the Pi, gives it the 40-pin socket and sets it on top; returns what's in the way, if anything
+  const m = edgeLimits(), x1 = BOARD.x0 + 65, z1 = BOARD.z0 + 56; if (BOARD.locked) return 'The board is locked. Right-click it to unlock.'; if (covered() || (LID.on && piIn())) return 'Take the lid off first.';
+  if (m.x1 > x1 + 1e-6 || m.z1 > z1 + 1e-6) return 'Parts on the board are outside the size of a hat (65 × 56 mm). Move them in from the edges first.';
+  BOARD.x1 = x1; BOARD.z1 = z1; shapeBoard();
+  if (!socketPart()) { let p = parts.find(q => q.spec.kind === 'pi40' && !q.onBoard); if (!p) { p = newPart({ ...PI_SOCKET, ref: nextRef('J1') }); addSymbol(p); addExtras(p); addRing(p); parts.push(p); drawNames(p); applyLook(); } p.turn = 0; p.x = BOARD.x0 + PI_PINS[0]; p.z = BOARD.z0 + PI_PINS[1]; p.onBoard = true; }
+  const to = piSpot(); moveTo(THINGS[0], to.x0, to.z0); makeRoom(THINGS.find(t => t.kind === 'pi')); arrange(); tidyLoose(); return '';
+}
+
+// ---------- cutting solids: the box's holes, and files for a 3D printer ----------
+// Manifold does the cutting. It's only fetched once there's a hole to cut. Here x and y lie flat and z is up, as printers want.
+const SOLID_AT = 'https://cdn.jsdelivr.net/npm/manifold-3d@3.0.1/';
+let solid = null, solidWait = null, solidFailed = 0;
+const loadSolid = () => (solidWait ??= import(SOLID_AT + 'manifold.js').then(m => m.default({ locateFile: f => SOLID_AT + f })).then(w => { w.setup(); solid = w; caseSig = ''; wake(); }).catch(e => { solidWait = null; solidFailed = performance.now(); console.warn('Could not load the solid cutter:', e.message); }));
+let bin = []; const S = o => { bin.push(o); return o; }, sweep = () => { for (const o of bin) o.delete(); bin = []; }; // its memory has to be handed back
+const outline = (w, d, r, n = 10) => { const x = w / 2, y = d / 2, out = []; r = Math.max(0.01, Math.min(r, x - 0.001, y - 0.001)); for (const [cx, cy, a] of [[x - r, y - r, 0], [r - x, y - r, 1], [r - x, r - y, 2], [x - r, r - y, 3]]) for (let i = 0; i <= n; i++) { const t = (a + i / n) * Math.PI / 2; out.push([cx + r * Math.cos(t), cy + r * Math.sin(t)]); } return out; };
+const flat = pts => S(new solid.CrossSection([pts])), join = l => (l.length > 1 ? S(solid.Manifold.union(l)) : l[0]);
+const middle = () => [(CASE.x0 + CASE.x1) / 2, (CASE.z0 + CASE.z1) / 2];
+function throughWall(c, pts, from, to) { // pushes an outline (sideways, height) through the wall in front of an opening. from and to: distance outwards from its front
+  const [cx, cz] = middle(); return S(S(S(S(flat(pts).extrude(to - from)).rotate([90, 0, 0])).translate([0, -from, 0])).rotate([0, 0, 90 * c.q.t])).translate([c.q.x - cx, cz - c.q.z, 0]);
+}
+const spanOf = c => ({ a: Math.min(...c.shapes.map(s => s.x - s.w / 2)), b: Math.max(...c.shapes.map(s => s.x + s.w / 2)), mid: Math.min(...c.shapes.map(s => s.y)), top: Math.max(...c.shapes.map(s => s.y + s.h / 2)) });
+const boxPts = (a, b, lo, hi) => [[a, lo], [b, lo], [b, hi], [a, hi]];
+function cutters(cuts, open, seg) {
+  return cuts.flatMap(c => { const near = c.gap - CASE.r - 2, far = c.gap + 1, s = spanOf(c); return [...c.shapes.map(k => S(throughWall(c, outline(k.w, k.h, k.r, seg).map(([u, v]) => [u + k.x, v + k.y]), near, far))), ...(open ? [S(throughWall(c, boxPts(s.a, s.b, s.mid, CASE.h + 1), near, far))] : [])]; });
+}
+function toGeometry(man, skip) {
+  const m = man.getMesh(), v = m.vertProperties, n = m.numProp, pos = [], at = i => [v[i * n], v[i * n + 2], -v[i * n + 1]];
+  for (let i = 0; i < m.triVerts.length; i += 3) { const p = [at(m.triVerts[i]), at(m.triVerts[i + 1]), at(m.triVerts[i + 2])]; if (!skip?.(p)) pos.push(...p.flat()); }
+  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g;
+}
+const ringOf = (w, d, seg) => S(flat(outline(w, d, CASE.r, seg)).subtract(flat(outline(w - 2 * CASE.t, d - 2 * CASE.t, CASE.r - CASE.t, seg))));
+function cutWalls(cuts, w, d) { // the walls as they're drawn, each with its holes
+  try {
+    const { h, t, r } = CASE, ring = ringOf(w, d, 10), knives = join(cutters(cuts, CASE.open, 10)), clearBox = CASE.color === 'Clear';
+    for (const q of caseWalls) {
+      const { sx, sz } = q.userData, X = w / 2, Y = d / 2, range = (s, half) => (s ? [half - r, half + 1].map(v => v * s).sort((a, b) => a - b) : [r - half, half - r]), [a, b] = range(sx, X), [c, e] = range(-sz, Y);
+      const piece = S(S(S(ring.intersect(flat(boxPts(a, b, c, e)))).extrude(h)).subtract(knives)), end = (p, k, at) => p.every(v => Math.abs(Math.abs(v[k]) - at) < 1e-3 && v[k] * p[0][k] > 0);
+      q.geometry.dispose(); q.geometry = toGeometry(piece, p => p.every(v => v[1] < 1e-3) || (clearBox && ((!(sx && !sz) && end(p, 0, X - r)) || (!(sz && !sx) && end(p, 2, Y - r)))));
+    }
+    lidLip.geometry.dispose(); lidLip.geometry = toGeometry(lipSolid(cuts, w, d, 10));
+  } finally { sweep(); }
+}
+const LIP_T = 1.2;
+function lipSolid(cuts, w, d, seg) { // the rim that goes inside the box, with room for the connectors, and tabs that close open slots. Its top is z = 0
+  const n = CASE.t + 0.3, size = k => [w - 2 * k, d - 2 * k, Math.max(0.5, CASE.r - k), seg], rim = S(S(S(flat(outline(...size(n))).subtract(flat(outline(...size(n + LIP_T))))).extrude(LID_LIP)).translate([0, 0, CASE.h - LID_LIP]));
+  if (!cuts.length) return S(rim.translate([0, 0, -CASE.h]));
+  const knives = join(cutters(cuts, CASE.open, seg)); let out = S(rim.subtract(knives));
+  if (CASE.open) { const tabs = cuts.map(c => ({ c, s: spanOf(c) })).filter(({ s }) => s.top + 0.8 < CASE.h).map(({ c, s }) => S(throughWall(c, boxPts(s.a + 0.25, s.b - 0.25, s.top + 0.1, CASE.h), c.gap - CASE.t, c.gap))); if (tabs.length) out = join([out, S(S(join(tabs).intersect(S(flat(outline(w, d, CASE.r, seg)).extrude(CASE.h)))).subtract(join(cutters(cuts, false, seg))))]); }
+  return S(out.translate([0, 0, -CASE.h]));
+}
+function postsNow() { // printed in place of the mounts: a post with a hole for an M2.5 screw, or a peg for a snap mount
+  const [cx, cz] = middle(), out = [], C = solid.Manifold, post = (x, z, len, snap) => {
+    const at = [x - cx, cz - z, CASE.t - 0.01], body = S(C.cylinder(len + 0.01, snap ? 2.6 : 3, snap ? 2.6 : 3, 40));
+    out.push(S((snap ? S(C.union([body, S(S(C.cylinder(BOARD.t + 0.6, 1.2, 1.2, 32)).translate([0, 0, len])), S(S(C.cylinder(0.8, 1.2, 0.8, 32)).translate([0, 0, len + BOARD.t + 0.6]))])) : S(body.subtract(S(S(C.cylinder(Math.min(len + 1, 9), 1.05, 1.05, 28)).translate([0, 0, Math.max(0, len - 8)]))))).translate(at)));
+  };
+  if (piIn()) for (const [x, z] of PI_HOLES) post(PI.x0 + x, PI.z0 + z, PI.len, false);
+  if (boardIn() && !hatOn()) for (const m of onHoles()) post(holes[m.hole].x, holes[m.hole].z, boardRest() - CASE.t, m.kind === 'snap');
+  return out;
+}
+function nameSolid(deep) { // the name on the lid, cut into it, in 0.15 mm slices of what's drawn on screen
+  if (!LID.name) return null; const c = decalCanvas, px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, k = decal.scale.x / c.width, step = Math.max(1, Math.round(0.15 / k)), pts = [];
+  const X = v => (v - c.width / 2) * k, Y = v => (c.height / 2 - v) * k;
+  for (let y = 0; y < c.height; y += step) for (let x = 0, from = -1; x <= c.width; x += step) { const ink = x < c.width && px[(Math.min(c.height - 1, y + (step >> 1)) * c.width + x) * 4 + 3] > 127; if (ink && from < 0) from = x; if (!ink && from >= 0) { pts.push(boxPts(X(from), X(x), Y(y + step) - 0.004, Y(y) + 0.004)); from = -1; } }
+  return pts.length ? S(S(S(new solid.CrossSection(pts, 'Positive')).extrude(deep + 1)).translate([0, 0, LID_T - deep])) : null;
+}
+function stl(man) { // binary, millimetres
+  const m = man.getMesh(), v = m.vertProperties, n = m.numProp, count = m.triVerts.length / 3, d = new DataView(new ArrayBuffer(84 + 50 * count)); d.setUint32(80, count, true);
+  for (let i = 0; i < count; i++) {
+    const p = [0, 1, 2].map(k => { const j = m.triVerts[i * 3 + k] * n; return [v[j], v[j + 1], v[j + 2]]; }), u = p[1].map((a, k) => a - p[0][k]), w = p[2].map((a, k) => a - p[0][k]), c = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...c) || 1;
+    [...c.map(a => a / l), ...p.flat()].forEach((a, k) => d.setFloat32(84 + i * 50 + k * 4, a, true));
+  }
+  return new Uint8Array(d.buffer);
+}
+function printFiles() { // the box standing on its floor, the lid upside down so its flat top is on the bed
+  try {
+    const w = CASE.x1 - CASE.x0, d = CASE.z1 - CASE.z0, { h, t, r } = CASE, C = solid.Manifold, seg = 24, cuts = cutsNow(), knives = cutters(cuts, CASE.open, seg), ring = S(ringOf(w, d, seg).extrude(h));
+    const box3 = join([knives.length ? S(ring.subtract(join(knives))) : ring, S(flat(outline(w - 2 * t + 0.02, d - 2 * t + 0.02, r - t, seg)).extrude(t)), ...postsNow()]);
+    const b = 0.7, thin = (n, z) => S(S(flat(outline(w - 2 * n, d - 2 * n, r - n, seg)).extrude(0.01)).translate([0, 0, z])), name = nameSolid(0.6);
+    let top = S(C.hull([thin(b, 0), thin(0, b), thin(0, LID_T - b - 0.01), thin(b, LID_T - 0.01)])); if (name) top = S(top.subtract(name));
+    const lid3 = S(S(join([top, S(lipSolid(cuts, w, d, seg).translate([0, 0, 0.01]))]).rotate([180, 0, 0])).translate([0, 0, LID_T]));
+    const tell = m => ({ volume: m.volume(), pieces: m.decompose().map(S).length, status: m.status()?.value ?? m.status(), box: m.boundingBox() });
+    return { files: { [`${fileName()}-box.stl`]: stl(box3), [`${fileName()}-lid.stl`]: stl(lid3) }, tell: { box: tell(box3), lid: tell(lid3) }, cuts: cuts.length };
+  } finally { sweep(); }
+}
+function printNotes() { // what to know before printing
+  const out = [], sides = pokedSides(), over = tallest() - (CASE.h - CASE.t), any = boardIn() || piIn();
+  if (!any) return ['the box is empty, so it has no holes or posts']; out.push(...bumps.map(b => b.text.replace(/\.$/, '').replace(/^T/, 't')));
+  if (over > 0.05) out.push(`the lid can’t close, things stick out by ${over.toFixed(1)} mm`); if (sides > 1 && !CASE.open) out.push('connectors poke through more than one side, so the board can’t be lowered in');
+  if (boardIn() && !hatOn() && !onHoles().length) out.push('the board has no mounts, so nothing will hold it in place'); return out;
+}
+const pokedSides = () => new Set(cutsNow().filter(c => c.gap < CASE.t - 0.05).map(c => c.q.t)).size;
+async function exportPrint(say) {
+  commit(); say('Getting it ready…'); await loadSolid(); if (!solid) return say('That needs an internet connection the first time. Nothing was exported.');
+  try { const p = printFiles(), w = printNotes(); download(`${fileName()}-3d-print.zip`, zip(p.files), 'application/zip'); say(`Exported a box and a lid as STL files, in millimetres.${postCount() ? ` The ${postCount()} mounts on the floor of the box are printed as part of it.` : ''}${boardIn() && hatOn() ? ' The spacers between the Pi and the hat are not included.' : ''}${w.length ? ` Worth a look first: ${w.join('; ')}.` : ''}`); }
+  catch (e) { console.warn(e); say('Something went wrong making the files, so nothing was exported.'); }
+}
+const postCount = () => (piIn() ? 4 : 0) + (boardIn() && !hatOn() ? onHoles().length : 0);
+THINGS.push({ kind: 'pi', rect: piRect, move(dx, dz) { const load = this.cargo ?? cargoOf(this); PI.x0 += dx; PI.z0 += dz; for (const t of load) t.move(dx, dz); } });
 
 // ---------- the ruler ----------
 // It lies on top of whatever is under it, so you can lay it right across the board. Millimetres on one edge, inches on the other.
@@ -2358,7 +2793,7 @@ function turnRuler(a) { // a quarter turn about its middle, also while you're ho
 }
 function rulerRest() { // the height of the tallest thing under it
   const r = rulerRect(), under = q => touching(r, q, 0); let y = 0; const up = n => { y = Math.max(y, n); };
-  for (const t of THINGS) if (t.kind !== 'ruler' && under(t.rect())) up(t.kind === 'board' ? boardTop() + (flipped ? mountLength() : 0) : { tray: 4.8, paper: CLIP.t + 0.2, disk: DISK.h + 0.7, case: LID.on ? lidOnY() + LID_T : CASE.h, lid: LID_LIP + LID_T, box: 0 }[t.kind]);
+  for (const t of THINGS) if (t.kind !== 'ruler' && under(t.rect())) up(t.kind === 'board' ? boardTop() + (flipped ? mountLength() : 0) : { tray: 4.8, pi: piRest() + PI_T + 16, paper: CLIP.t + 0.2, disk: DISK.h + 0.7, case: LID.on ? lidOnY() + LID_T : CASE.h, lid: LID_LIP + LID_T, box: 0 }[t.kind]);
   if (under({ ...THINGS[1].rect(), z1: THINGS[1].rect().z0 + CLIP.top + 4 })) up(CLIP.t + 8);
   for (const p of parts) { const f = foot(p); if (!(p.onBoard && flipped) && under(around(p.x, p.z, f.w, f.d))) up(p.spec.h + (p.onBoard ? topY() : restingOn(p))); }
   for (const m of MOUNTS) { const h = m.hole >= 0 ? holes[m.hole] : m; if (!(m.hole >= 0 && flipped) && under(around(h.x, h.z, 5, 5))) up(m.hole >= 0 ? topY() + 2 : m.len + 3 + (trayAt(m.x, m.z) ? TRAY_FLOOR : 0)); }
@@ -2367,7 +2802,11 @@ function rulerRest() { // the height of the tallest thing under it
 const clipShade = contact(1, 1, 0.025, 0.5);
 
 // How high the board sits: on the mat, on its mounts, in the box, or carried over the box's walls.
-const riseTo = () => { const carried = act?.type === 'move' && act.moved && act.what.kind === 'board' && overCase(); return (carried && LID.on ? CASE.h + LID_T + 2 : boardIn() ? CASE.t : carried ? CASE.h + 2 : 0) + (flipped ? 0 : mountLength()); };
+const riseTo = () => {
+  if (holding('board') && !hatOn() && touching(boardRect(), piRect(), 0)) return piRest() + PI_T + 17 + boardLegs(); // carried over the Pi
+  if (holding('board') && overCase() && (LID.on || !boardIn())) return CASE.h + 2 + (LID.on ? LID_T : 0) + boardLegs();
+  return boardRest(piBase());
+};
 let caseUp = 0;
 function moveBench(dt) { // slide the mounts, the ruler and the box towards where they belong
   const fast = 1 - Math.exp(-dt * 28), soft = 1 - Math.exp(-dt * 18), near = (o, k, to, by) => { const d = to - o[k]; if (Math.abs(d) < 0.004) o[k] = to; else { o[k] += d * by; wake(); } };
@@ -2384,7 +2823,8 @@ function moveBench(dt) { // slide the mounts, the ruler and the box towards wher
   near(ruler.position, 'y', rulerRest() + (act?.type === 'move' && act.what.kind === 'ruler' && act.moved ? 1 : 0), soft); ruler.position.x = RULER.x; ruler.position.z = RULER.z;
   let spin = -RULER.turn * Math.PI / 2 - ruler.rotation.y; spin = Math.atan2(Math.sin(spin), Math.cos(spin)); if (Math.abs(spin) > 0.002) { ruler.rotation.y += spin * soft; wake(); } else ruler.rotation.y = -RULER.turn * Math.PI / 2;
   rulerShade.position.set(RULER.x, Math.max(0.03, ruler.position.y - 0.02), RULER.z); rulerShade.rotation.y = ruler.rotation.y; rulerShade.material.opacity = ruler.position.y > 0.5 ? 0 : 0.4;
-  const carried = act?.type === 'move' && act.moved && act.what.kind === 'case' && !act.what.cargo && overCase() && !boardIn();
+  movePi(near, fast); moveCords(); drawCase();
+  const carried = holding('case') && !act.what.cargo && ((overCase() && !boardIn()) || (piOverCase() && !piIn()));
   const c = { y: caseUp }; near(c, 'y', carried ? topY() + 5 : 0, soft); caseUp = caseBody.position.y = c.y;
   boardShade.material.opacity = 0.55 / (1 + Math.max(0, riseNow - (boardIn() ? CASE.t : 0)) * 0.12); boardShade.position.y = (boardIn() ? CASE.t : 0) + 0.03;
   { // the lid: on the box, on the mat, or carried over whatever is below it
@@ -2394,16 +2834,16 @@ function moveBench(dt) { // slide the mounts, the ruler and the box towards wher
     lidShade.position.x = g.x; lidShade.position.z = g.z; lidShade.scale.set((r.x1 - r.x0) * 128 / 72, (r.z1 - r.z0) * 128 / 72, 1); lidShade.material.opacity = LID.on ? 0 : 0.35;
     near(lidMat, 'opacity', CASE.color === 'Clear' ? 0.3 : 1, soft); const see = lidMat.opacity < 0.995; if (lidMat.transparent !== see) { lidMat.transparent = see; lidMat.depthWrite = !see; lidMat.needsUpdate = true; lidPlate.castShadow = !see; }
   }
-  // walls between you and the board turn see-through, so the box never hides what you're working on
-  const full = !LID.on && (boardIn() || riseTo() > CASE.h), glassy = CASE.color === 'Clear';
+  // a clear box gets clearer on the side facing you. The other colors stay solid from every angle
+  const full = !LID.on && (boardIn() || piIn() || riseTo() > CASE.h), glassy = CASE.color === 'Clear';
   for (const w of [caseFloor, ...caseWalls]) {
     const { sx = 0, sz = 0 } = w.userData, facing = (sx && (camera.position.x - (sx > 0 ? CASE.x1 : CASE.x0)) * sx > 0) || (sz && (camera.position.z - (sz > 0 ? CASE.z1 : CASE.z0)) * sz > 0), m = w.material;
-    const want = full && facing ? 0.14 : glassy ? (w === caseFloor ? 0.5 : 0.26) : 1; near(m, 'opacity', want, soft);
+    const want = !glassy ? 1 : full && facing ? 0.14 : w === caseFloor ? 0.5 : 0.26; near(m, 'opacity', want, soft);
     const see = m.opacity < 0.995; if (m.transparent !== see) { m.transparent = see; m.depthWrite = !see; m.needsUpdate = true; w.castShadow = !see && w !== caseFloor; }
   }
 }
 // Where the newer things start, for boards saved before they existed.
-const START = { trays: TRAYS.map(t => [t.x, t.z]), ruler: [RULER.x, RULER.z, 0], case: { x0: CASE.x0, x1: CASE.x1, z0: CASE.z0, z1: CASE.z1, h: CASE.h, color: CASE.color }, mounts: MOUNTS.map(m => [m.x, m.z, m.len, -1]), lid: { ...LID } };
+const START = { trays: TRAYS.map(t => [t.x, t.z]), ruler: [RULER.x, RULER.z, 0], case: { x0: CASE.x0, x1: CASE.x1, z0: CASE.z0, z1: CASE.z1, h: CASE.h, color: CASE.color }, mounts: MOUNTS.map(m => [m.x, m.z, m.len, -1]), lid: { ...LID }, pi: { ...PI, noHole: [], cables: [...PI.cables] } };
 const clockTime = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const diskStatus = () => (!DISK.state ? 'Not saved yet' : DISK.state === history[hist] ? `Saved, ${clockTime(DISK.when)}` : 'Changed since the last save');
 let diskSig = '';
@@ -2432,23 +2872,30 @@ function openSave(str) { // puts a saved bench back; returns false, with nothing
       num(ms, ruler, c.x0, c.x1, c.z0, c.z1, c.h); own(CASE_COLORS, c.color);
       if (ms.length !== MOUNTS.length || ms.some(q => q.length !== 4 || q[2] < 3 || q[2] > 40 || ![-1, 0, 1, 2, 3].includes(q[3])) || new Set(on).size !== on.length || ruler.length !== 3 || !(c.x1 - c.x0 >= CASE_MIN && c.z1 - c.z0 >= CASE_MIN && c.x1 - c.x0 <= CASE_MAX && c.z1 - c.z0 <= CASE_MAX) || c.h < CASE_H[0] || c.h > CASE_H[1]) throw Error('odd bench');
     }
-    if (s.board.x1 - s.board.x0 > MAX_BOARD || s.board.z1 - s.board.z0 > MAX_BOARD || s.board.x1 <= s.board.x0 || s.board.z1 <= s.board.z0 || ![2, 4].includes(s.board.layers) || s.things.trays.length !== (s.things.mounts ? TRAYS.length : 3) || s.parts.length > 2000) throw Error('odd board');
+    if (s.board.x1 - s.board.x0 > MAX_BOARD || s.board.z1 - s.board.z0 > MAX_BOARD || s.board.x1 <= s.board.x0 || s.board.z1 <= s.board.z0 || ![2, 4].includes(s.board.layers) || !(s.things.mounts ? [4, TRAYS.length] : [3]).includes(s.things.trays.length) || s.parts.length > 2000) throw Error('odd board');
     own(FINISHES, s.board.finish); own(SIZES, s.paper.size); if (s.board.fab !== null) own(FABS, s.board.fab);
     if (s.things.lid) { const q = s.things.lid; num(q.x0, q.z0); s.things.lid = { x0: q.x0, z0: q.z0, on: q.on === true, name: String(q.name ?? '').slice(0, 32) }; }
+    if (s.things.pi) { const q = s.things.pi; num(q.x0, q.z0, q.len); own(PI_PORTS, q.model); const known = l => (Array.isArray(l) ? l.filter(n => PI_PORTS[q.model].some(o => o.name === n)) : []); if (q.len < 3 || q.len > 40) throw Error('odd Pi'); s.things.pi = { x0: q.x0, z0: q.z0, model: q.model, len: q.len, noHole: known(q.noHole), cables: known(q.cables) }; }
+    if (s.things.case) s.things.case.open = s.things.case.open === true;
+    if (s.things.trays.length < 5) { // saved before there were connector trays: put a full set on them
+      const names = new Set(s.parts.map(a => String(a[12]).toLowerCase())); f.kinds = { ...f.kinds };
+      for (const q of SPECS.filter(q => q.tray > 3)) { let ref = q.ref; for (let n = 1; names.has(ref.toLowerCase()); n++) ref = q.ref.replace(/\d+$/, '') + n; names.add(ref.toLowerCase()); const id = 1e6 + SPECS.indexOf(q); f.kinds[id] = q.key; s.parts.push([id, freshLabel(false), freshLabel(true), START.trays[q.tray][0] + q.at[0], START.trays[q.tray][1] + q.at[1], q.turn ?? 0, false, false, 0, 0, 0, false, ref, '', 'White', 0]); }
+    }
     const ids = new Map();
     for (const a of s.parts) {
-      num(a[3], a[4], a[5], a[8], a[9], a[10], a[15], a[1].size, a[2].size); own(LED_TINTS, a[14]);
+      num(a[3], a[4], a[5], a[8], a[9], a[10], a[15], a[1].size, a[2].size, a[16]?.over ?? 0); own(LED_TINTS, a[14]);
       let p = byId.get(a[0]);
       if (p?.spec.key !== f.kinds[a[0]] || [...ids.values()].includes(p.id)) {
-        const spec = SPECS.find(q => q.key === f.kinds[a[0]]); if (!spec) throw Error('unknown part');
+        const spec = [...SPECS, ...RETIRED].find(q => q.key === f.kinds[a[0]]); if (!spec) throw Error('unknown part');
         p = newPart({ ...spec }); addSymbol(p); addExtras(p); addRing(p); made.push(p);
       }
+      if (a[16] && p.spec.port) a[16] = { over: Math.max(0, Math.min(p.spec.reach, a[16].over)), cable: a[16].cable !== false, cut: a[16].cut !== false }; else a.length = 16;
       ids.set(a[0], p.id); a[0] = p.id; a[12] = String(a[12]).slice(0, 14); a[13] = String(a[13]).slice(0, 14);
     }
     for (const l of s.links) {
       for (const k of ['a', 'b']) { l[k][0] = ids.get(l[k][0]); if (!byId.get(l[k][0])?.pins[l[k][1]]) throw Error('unknown pin'); }
       num(l.w, l.vias.flatMap(q => [q.x, q.z, q.d ?? 1, q.hole ?? 1]), (l.path ?? []).flatMap(q => [q.x, q.z]), l.on);
-      if (l.on.length !== l.vias.filter(q => q.via).length + 1 || l.on.some(n => !LAYERS[n]) || l.on[0] || l.on.at(-1)) throw Error('odd layers');
+      if (l.on.length !== l.vias.filter(q => q.via).length + 1 || l.on.some((n, i) => !LAYERS[n] || (n && !freeLayer({ on: l.on, a: byId.get(l.a[0]).pins[l.a[1]], b: byId.get(l.b[0]).pins[l.b[1]] }, i)))) throw Error('odd layers');
     }
     clearPicked(); restore(JSON.stringify(s)); for (const p of parts) drawSymbol(p); commit();
     DISK.name = String(f.name).slice(0, 24) || 'My board'; DISK.from = null; DISK.state = history[hist]; DISK.when = Number.isFinite(f.saved) ? f.saved : Date.now(); paintDisk();
@@ -2479,6 +2926,7 @@ function gerber(what, polarity, draw) {
   draw({
     dot: (q, d) => { use(`C,${n(d)}`); body.push(`${at(q)}D03*`); },
     rect: (q, w, d) => { use(`R,${n(w)}X${n(d)}`); body.push(`${at(q)}D03*`); },
+    pill: (q, w, d) => { use(Math.abs(w - d) < 1e-4 ? `C,${n(w)}` : `O,${n(w)}X${n(d)}`); body.push(`${at(q)}D03*`); },
     line: (pts, w) => { use(`C,${n(w)}`); pts.forEach((q, i) => body.push(`${at(q)}D0${i ? 1 : 2}*`)); },
     area: pts => { body.push('G36*'); [...pts, pts[0]].forEach((q, i) => body.push(`${at(q)}D0${i ? 1 : 2}*`)); body.push('G37*'); },
   });
@@ -2497,18 +2945,21 @@ function printLabel(p, out) { // the name exactly as it looks on the board, in 0
   }
 }
 function boardFiles() {
-  const on = parts.filter(p => p.onBoard), pads = on.flatMap(p => p.pins.map(padRect)), traces = links.filter(l => l.routed && live(l) && l.path?.length > 1), n = BOARD.layers, name = fileName();
+  const on = parts.filter(p => p.onBoard), pads = on.flatMap(p => p.pins.map(q => ({ ...padRect(q), pin: q, slot: q.hole && (p.turn % 2 ? [q.hole[1], q.hole[0]] : q.hole) }))), dab = (o, q, m = 0) => o[q.slot && !q.pin.square ? 'pill' : 'rect'](q, q.hw * 2 + m, q.hd * 2 + m), pegs = on.flatMap(p => (p.spec.pegs ?? []).map(g => { const [x, z] = rot(p.turn, g.x, g.z); return { x: p.x + x, z: p.z + z, d: g.d }; })), traces = links.filter(l => l.routed && live(l) && l.path?.length > 1), n = BOARD.layers, name = fileName();
   const mounts = holes.map(h => ({ x: h.x, z: h.z })), vias = traces.flatMap(l => drills(l).map(v => ({ ...v, ...viaSize(l, v) })));
   const copper = (layer, what) => gerber(`Copper,${what}`, 'Positive', o => {
     for (const l of traces) for (const q of runs(l)) if (q.layer === layer && q.pts.length > 1) o.line(l.round ? soften(q.pts) : q.pts, l.w);
-    if (!layer) for (const q of pads) o.rect(q, q.hw * 2, q.hd * 2);
+    for (const q of pads) if (!layer || q.slot) dab(o, q);
     if (layer === 0 || layer === 3) for (const q of mounts) o.dot(q, 5);
     for (const v of vias) o.dot(v, v.d);
   });
-  const opening = 0.05, mask = top => gerber(`Soldermask,${top ? 'Top' : 'Bot'}`, 'Negative', o => { if (top) for (const q of pads) o.rect(q, q.hw * 2 + 2 * opening, q.hd * 2 + 2 * opening); for (const q of mounts) o.dot(q, 5 + 2 * opening); });
+  const opening = 0.05, mask = top => gerber(`Soldermask,${top ? 'Top' : 'Bot'}`, 'Negative', o => { for (const q of pads) if (top || q.slot) dab(o, q, 2 * opening); for (const q of pegs) o.dot(q, q.d + 2 * opening); for (const q of mounts) o.dot(q, 5 + 2 * opening); });
   const outline = roundedRect(BOARD.x0, BOARD.x1, BOARD.z0, BOARD.z1, 2).getPoints(16).map(q => ({ x: q.x, z: -q.y }));
-  const sizes = new Map(); for (const [q, d] of [...vias.map(v => [v, v.hole]), ...mounts.map(m => [m, BOARD.hole])]) { const k = d.toFixed(3); sizes.set(k, [...(sizes.get(k) ?? []), q]); }
-  const drill = ['M48', '; #@! TF.FileFunction,Plated,1,' + n + ',PTH', 'FMAT,2', 'METRIC', ...[...sizes.keys()].map((d, i) => `T${i + 1}C${d}`), '%', 'G90', 'G05', ...[...sizes.values()].flatMap((list, i) => [`T${i + 1}`, ...list.map(q => `X${(q.x - BOARD.x0).toFixed(3)}Y${(BOARD.z1 - q.z).toFixed(3)}`)]), 'M30', ''].join('\n');
+  const drilled = (list, what) => { // [where, hole width, hole height]. Slots are drilled from end to end
+    const sizes = new Map(), xy = (x, z) => `X${(x - BOARD.x0).toFixed(3)}Y${(BOARD.z1 - z).toFixed(3)}`; for (const [q, w, d = w] of list) { const k = Math.min(w, d).toFixed(3); sizes.set(k, [...(sizes.get(k) ?? []), [q, (w - Math.min(w, d)) / 2, (d - Math.min(w, d)) / 2]]); }
+    return ['M48', `; #@! TF.FileFunction,${what}`, 'FMAT,2', 'METRIC', ...[...sizes.keys()].map((d, i) => `T${i + 1}C${d}`), '%', 'G90', 'G05', ...[...sizes.values()].flatMap((l, i) => [`T${i + 1}`, ...l.map(([q, a, b]) => (a || b ? `${xy(q.x - a, q.z - b)}G85${xy(q.x + a, q.z + b)}` : xy(q.x, q.z)))]), 'M30', ''].join('\n');
+  };
+  const drill = drilled([...vias.map(v => [v, v.hole]), ...mounts.map(m => [m, BOARD.hole]), ...pads.filter(q => q.slot).map(q => [q, ...q.slot])], `Plated,1,${n},PTH`);
   const cell = t => `"${String(t).replace(/"/g, '""')}"`, csv = rows => rows.map(q => q.map(cell).join(',')).join('\r\n') + '\r\n', kinds = new Map();
   for (const p of on) { const k = [p.value, p.spec.label, p.spec.size].join('|'); kinds.set(k, [...(kinds.get(k) ?? []), p]); }
   return {
@@ -2521,11 +2972,11 @@ function boardFiles() {
       }
     }),
     [`${name}.GBO`]: gerber('Legend,Bot', 'Positive', () => {}),
-    [`${name}.GTP`]: gerber('Paste,Top', 'Positive', o => { for (const q of pads) o.rect(q, q.hw * 2, q.hd * 2); }),
+    [`${name}.GTP`]: gerber('Paste,Top', 'Positive', o => { for (const q of pads) if (!q.slot) o.rect(q, q.hw * 2, q.hd * 2); }),
     [`${name}.GKO`]: gerber('Profile,NP', '', o => o.line([...outline, outline[0]], 0.1)),
-    [`${name}.XLN`]: drill,
+    [`${name}.XLN`]: drill, ...(pegs.length ? { [`${name}-unplated.XLN`]: drilled(pegs.map(q => [q, q.d]), `NonPlated,1,${n},NPTH`) } : {}),
     [`${name}-parts.csv`]: csv([['Quantity', 'Names', 'Value', 'Part', 'Size'], ...[...kinds.values()].map(l => [l.length, l.map(p => p.spec.ref).join(' '), l[0].value, l[0].spec.label, l[0].spec.size])]),
-    [`${name}-placement.csv`]: csv([['Designator', 'Mid X', 'Mid Y', 'Layer', 'Rotation'], ...on.map(p => [p.spec.ref, `${(p.x - BOARD.x0).toFixed(3)}mm`, `${(BOARD.z1 - p.z).toFixed(3)}mm`, 'Top', mod4(p.turn) * 90])]),
+    [`${name}-placement.csv`]: csv([['Designator', 'Mid X', 'Mid Y', 'Layer', 'Rotation'], ...on.map(p => [p.spec.ref, `${(p.x - BOARD.x0).toFixed(3)}mm`, `${(BOARD.z1 - p.z).toFixed(3)}mm`, p.spec.below ? 'Bottom' : 'Top', mod4(p.turn) * 90])]),
   };
 }
 function zip(files) { // plain storage, no compression
@@ -2533,7 +2984,7 @@ function zip(files) { // plain storage, no compression
   const enc = new TextEncoder(), head = [], tail = [], t = new Date(), time = t.getHours() << 11 | t.getMinutes() << 5 | t.getSeconds() >> 1, day = t.getFullYear() - 1980 << 9 | t.getMonth() + 1 << 5 | t.getDate(); let at = 0, dir = 0;
   const pack = (...f) => { const v = new DataView(new ArrayBuffer(f.reduce((s, [n]) => s + n, 0))); let i = 0; for (const [n, x] of f) { if (n === 2) v.setUint16(i, x, true); else v.setUint32(i, x, true); i += n; } return new Uint8Array(v.buffer); };
   for (const [name, str] of Object.entries(files)) {
-    const n = enc.encode(name), b = enc.encode(str), same = [[2, 20], [2, 0x800], [2, 0], [2, time], [2, day], [4, crc(b)], [4, b.length], [4, b.length], [2, n.length], [2, 0]];
+    const n = enc.encode(name), b = typeof str === 'string' ? enc.encode(str) : str, same = [[2, 20], [2, 0x800], [2, 0], [2, time], [2, day], [4, crc(b)], [4, b.length], [4, b.length], [2, n.length], [2, 0]];
     head.push(pack([4, 0x04034b50], ...same), n, b);
     tail.push(pack([4, 0x02014b50], [2, 20], ...same, [2, 0], [2, 0], [2, 0], [4, 0], [4, at]), n);
     at += 30 + n.length + b.length; dir += 46 + n.length;
@@ -2551,11 +3002,12 @@ function picture() { renderer.render(scene, camera); canvas.toBlob(b => b && dow
 const thing = h => THINGS.find(t => t.kind === h.kind && t.tray === h.tray);
 const touching = (a, b, gap) => a.x0 < b.x1 + gap && a.x1 > b.x0 - gap && a.z0 < b.z1 + gap && a.z1 > b.z0 - gap;
 const moveTo = (t, x0, z0) => { const r = t.rect(); if (Math.abs(r.x0 - x0) + Math.abs(r.z0 - z0) > 1e-6) t.move(x0 - r.x0, z0 - r.z0); };
-const clear = (a, r, b, gap) => !touching(r, b.rect(), gap) || (a.kind === 'board' && b.kind === 'case' && !LID.on && within(r, grow(caseRoom(), -1))) || (a.kind === 'case' && b.kind === 'board' && within(b.rect(), grow(r, -CASE.t - 1))); // the board may sit inside the project box
-function settle(t, gap) { // if it's on top of something, slide it to the nearest clear spot
-  const r = t.rect(), w = r.x1 - r.x0, d = r.z1 - r.z0, rests = THINGS.filter(o => o !== t && (t.kind === 'ruler' ? o.kind === 'box' : o.kind !== 'ruler') && !(t.kind === 'case' && o.kind === 'board' && (t.cargo ?? boardIn())));
-  const room = grow(caseRoom(), -1), others = [...rests.map(o => o.rect()), ...(t.kind === 'board' ? [{ x0: room.x1 + gap, x1: room.x0 - gap, z0: room.z1 + gap, z1: room.z0 - gap }] : [])]; // the last one lines up with the inside of the box
-  const ok = (x, z) => x >= MAT_IN.x0 && x + w <= MAT_IN.x1 && z >= MAT_IN.z0 && z + d <= MAT_IN.z1 && rests.every(o => clear(t, { x0: x, x1: x + w, z0: z, z1: z + d }, o, gap - 1e-6));
+const clear = (a, r, b, gap) => !touching(r, b.rect(), gap) || (a.kind === 'board' && b.kind === 'case' && !LID.on && within(r, grow(caseRoom(), -1))) || (a.kind === 'pi' && b.kind === 'case' && !LID.on && within(r, grow(caseRoom(), -1))) || (a.kind === 'case' && ['board', 'pi'].includes(b.kind) && within(b.rect(), grow(r, -CASE.t - 1))) || (a.kind === 'board' && b.kind === 'pi' && seated(r, PI)) || (a.kind === 'pi' && b.kind === 'board' && seated(b.rect(), r)); // the board and the Pi may sit inside the project box, and the board on the Pi
+function settle(t, gap, over = []) { // if it's on top of something, slide it to the nearest clear spot
+  const r = t.rect(), w = r.x1 - r.x0, d = r.z1 - r.z0, rests = THINGS.filter(o => o !== t && !over.includes(o.kind) && (t.kind === 'ruler' ? o.kind === 'box' : o.kind !== 'ruler') && !(t.kind === 'case' && (o.kind === 'board' || o.kind === 'pi') && (t.cargo ?? insideBox()).some(c => c === o || (c.kind === 'pi' && hatOn()))) && !(t.kind === 'pi' && o.kind === 'board' && (t.cargo ?? cargoOf(t)).length));
+  const room = grow(caseRoom(), -1), others = [...rests.map(o => o.rect()), ...(t.kind === 'board' || t.kind === 'pi' ? [{ x0: room.x1 + gap, x1: room.x0 - gap, z0: room.z1 + gap, z1: room.z0 - gap }] : [])]; // the last one lines up with the inside of the box
+  const all = q => { const boxed = (t.kind === 'board' || t.kind === 'pi') && !LID.on && within(q, room); return rests.every(o => (boxed && !['board', 'pi'].includes(o.kind)) || clear(t, q, o, gap - 1e-6)); }; // in the box, only what else is in there matters
+  const ok = (x, z) => x >= MAT_IN.x0 && x + w <= MAT_IN.x1 && z >= MAT_IN.z0 && z + d <= MAT_IN.z1 && all({ x0: x, x1: x + w, z0: z, z1: z + d });
   if (ok(r.x0, r.z0)) return;
   let best = null, bd = 1e9;
   for (const x of [r.x0, MAT_IN.x0, MAT_IN.x1 - w, ...others.flatMap(o => [o.x0 - gap - w, o.x1 + gap])]) for (const z of [r.z0, MAT_IN.z0, MAT_IN.z1 - d, ...others.flatMap(o => [o.z0 - gap - d, o.z1 + gap])]) {
@@ -2566,7 +3018,11 @@ function settle(t, gap) { // if it's on top of something, slide it to the neares
 function makeRoom(t, gap = 5) { // everything else gets out of the way, except the board
   const board = THINGS[0];
   if (t !== board && t.kind !== 'ruler' && !clear(t, t.rect(), board, 1)) settle(t, gap);
-  for (const o of THINGS) if (o !== t && o !== board && o.kind !== 'ruler' && !clear(o, o.rect(), t, gap - 1e-6)) settle(o, gap);
+  for (const o of THINGS) if (o !== t && o !== board && o.kind !== 'ruler' && !clear(o, o.rect(), t, gap - 1e-6)) {
+    settle(o, gap); if (clear(o, o.rect(), t, gap - 1e-6)) continue;
+    const small = THINGS.filter(q => q !== t && q !== o && (q.kind === 'box' || q.kind === 'disk')); settle(o, gap, small.map(q => q.kind)); // no space left: the cardboard box and the disk move over too
+    for (const q of small) if (!clear(q, q.rect(), o, gap - 1e-6)) settle(q, gap);
+  }
 }
 function tidyLoose() { // nothing is left lying under the board, the paper or the box, or across a tray's rim
   const solid = THINGS.filter(t => t.kind !== 'tray' && t.kind !== 'ruler').map(t => t.rect());
@@ -2577,6 +3033,13 @@ function tidyLoose() { // nothing is left lying under the board, the paper or th
 function dragThing(a, at) {
   const { what: t, from: r } = a, dx = Math.round(at.x - a.at.x), dz = Math.round(at.z - a.at.z);
   moveTo(t, Math.max(MAT_IN.x0, Math.min(MAT_IN.x1 - (r.x1 - r.x0), r.x0 + dx)), Math.max(MAT_IN.z0, Math.min(MAT_IN.z1 - (r.z1 - r.z0), r.z0 + dz)));
+  const pi = THINGS.find(q => q.kind === 'pi');
+  if (t === THINGS[0] && !(LID.on && piIn())) { const s = piSpot(); if (s && Math.hypot(BOARD.x0 - s.x0, BOARD.z0 - s.z0) < 7) moveTo(t, s.x0, s.z0); } // it clicks onto the Pi
+  if (t === pi && !t.cargo?.length && !boardIn()) { const s = piSpot(), x = s && PI.x0 + BOARD.x0 - s.x0, z = s && PI.z0 + BOARD.z0 - s.z0; if (s && Math.hypot(PI.x0 - x, PI.z0 - z) < 7) moveTo(t, x, z); }
+  if ((t === pi ? piIn() : t === THINGS[0] && boardIn() && !hatOn()) && !LID.on) { // inside the box, sides with connectors go right up to the wall
+    const r = t.rect(), room = grow(caseRoom(), -1), side = new Set(portsNow().filter(q => q.cut && (t === pi ? q.pi : q.p)).map(q => q.t)), gap = [room.z1 - r.z1, room.x1 - r.x1, r.z0 - room.z0, r.x0 - room.x0], near = i => side.has(i) && gap[i] < 3; // sides in the order connectors face
+    moveTo(t, r.x0 + (near(1) ? gap[1] : near(3) ? -gap[3] : 0), r.z0 + (near(0) ? gap[0] : near(2) ? -gap[2] : 0));
+  }
   arrange();
 }
 const bigRings = {};
@@ -2585,7 +3048,7 @@ function showBig() { // a highlighted board or schematic gets a blue outline
     const on = picked.big.has(kind), m = bigRings[kind] ??= new THREE.Mesh(new THREE.BufferGeometry(), flatMat(PICK));
     m.visible = on; if (!on) continue;
     const r = THINGS.find(t => t.kind === kind).rect(), g = 1.2, x0 = r.x0 - g, x1 = r.x1 + g, z0 = r.z0 - g, z1 = r.z1 + g;
-    m.geometry.dispose(); m.geometry = inkGeometry([[x0, z0, x1, z0], [x1, z0, x1, z1], [x1, z1, x0, z1], [x0, z1, x0, z0]], 1.2); m.position.y = kind === 'board' ? riseNow + 0.3 : 0.3; m.frustumCulled = false; scene.add(m);
+    m.geometry.dispose(); m.geometry = inkGeometry([[x0, z0, x1, z0], [x1, z0, x1, z1], [x1, z1, x0, z1], [x0, z1, x0, z0]], 1.2); m.position.y = kind === 'board' ? boardTop() - BOARD.t + 0.3 : 0.3; m.frustumCulled = false; scene.add(m);
   }
 }
 
@@ -2599,7 +3062,7 @@ wallShade.position.x = BENCH.x; wallShade.position.z = BENCH.back + 14;
 const deskArea = () => { // the trays and the board, with the project box and ruler when they're close by
   const cover = l => ({ x0: Math.min(...l.map(r => r.x0)), x1: Math.max(...l.map(r => r.x1)), z0: Math.min(...l.map(r => r.z0)), z1: Math.max(...l.map(r => r.z1)) });
   const of = (...k) => THINGS.filter(t => k.includes(t.kind)).map(t => t.rect()), main = of('tray', 'board'), a = cover(main);
-  return cover([...main, ...of('case', 'ruler', 'lid').filter(r => touching(r, a, 30))]);
+  return cover([...main, ...of('case', 'ruler', 'lid', 'pi').filter(r => touching(r, a, 30))]);
 };
 function arrange() { // put everything that's drawn where it now belongs
   for (const t of TRAYS) { t.group.position.set(t.x, 0, t.z); t.shade.position.set(t.x, 0.02, t.z); }
@@ -2612,7 +3075,7 @@ function arrange() { // put everything that's drawn where it now belongs
   boardShade.position.set(BOARD.cx, 0.03, BOARD.cz); boardShade.scale.set(BOARD.w * 0.97 * 128 / 72, BOARD.d * 0.97 * 128 / 72, 1);
   for (const t of [surface.maskColor, surface.maskRough]) t.offset.set(0.5 - BOARD.ox / 60, 0.5 + BOARD.oz / 60); // the board's marks travel with it
   // keep the sharp shadow map just big enough for the trays and board
-  const a = deskArea(), half = Math.min(140, Math.max(a.x1 - a.x0, a.z1 - a.z0) / 2 + 14), mid = (lo, hi, c) => Math.max(c - half + 20, Math.min(c + half - 20, (lo + hi) / 2)), cx = mid(a.x0, a.x1, BOARD.cx), cz = mid(a.z0, a.z1, BOARD.cz);
+  const a = deskArea(), half = Math.min(165, Math.max(a.x1 - a.x0, a.z1 - a.z0) / 2 + 14), mid = (lo, hi, c) => Math.max(c - half + 20, Math.min(c + half - 20, (lo + hi) / 2)), cx = mid(a.x0, a.x1, BOARD.cx), cz = mid(a.z0, a.z1, BOARD.cz);
   sun.target.position.set(cx, 0, cz); sun.target.updateMatrixWorld(); sun.position.set(cx - 90, 180, cz + 70);
   Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 40, far: 460 }); sun.shadow.camera.updateProjectionMatrix();
   wake();
@@ -2779,7 +3242,7 @@ renderer.setAnimationLoop(() => {
   upright.visible = camera.position.z > BENCH.back; // never block the view from behind
   const near = Math.max(0.5, Math.min(30, camera.position.distanceTo(controls.target) * 0.08));
   if (Math.abs(near / camera.near - 1) > 0.15) { camera.near = near; camera.updateProjectionMatrix(); }
-  canvas.style.cursor = name?.corner ? (name.sheetSide ? 'nwse-resize' : 'nesw-resize') : rim(act ?? hover) ? edgeCursor(act ?? hover) : act ? (act.type === 'draw' ? 'crosshair' : 'grabbing') : fixedNow(hover) ? 'default' : hover?.pin ? (gripMoves(hover.pin) ? 'grab' : 'crosshair') : hover?.kind === 'tray' || ['box', 'disk', 'ruler', 'mount', 'case', 'lid'].includes(hover?.kind) || (hover?.kind && picked.big.has(hover.kind)) ? 'grab' : hover?.p || hover?.kind === 'trace' || hover?.kind === 'via' ? 'grab' : hover?.kind === 'wire' || hover?.kind === 'box' ? 'pointer' : 'default';
+  canvas.style.cursor = name?.corner ? (name.sheetSide ? 'nwse-resize' : 'nesw-resize') : rim(act ?? hover) ? edgeCursor(act ?? hover) : act ? (act.type === 'draw' ? 'crosshair' : 'grabbing') : fixedNow(hover) ? 'default' : hover?.pin ? (gripMoves(hover.pin) ? 'grab' : 'crosshair') : hover?.kind === 'tray' || ['box', 'disk', 'ruler', 'mount', 'case', 'lid', 'pi'].includes(hover?.kind) || (hover?.kind && picked.big.has(hover.kind)) ? 'grab' : hover?.p || hover?.kind === 'trace' || hover?.kind === 'via' ? 'grab' : hover?.kind === 'wire' || hover?.kind === 'box' ? 'pointer' : 'default';
 
   // Whatever is under the mouse lights up on the board and on the paper together.
   const hotPart = act?.p ?? hover?.p, hotPin = act?.from ?? hover?.pin ?? (act?.l ?? hover?.l)?.a;
@@ -2806,6 +3269,7 @@ renderer.setAnimationLoop(() => {
     const buried = p.onBoard && flipped && !seesIn();
     p.ring.visible = chosen && !buried; p.ring.position.set(g.position.x, g.position.y + 0.06, g.position.z); p.ring.rotation.y = p.angle;
     for (const m of p.mats) m.emissive.copy(glow);
+    const ghost = !!p.spec.plug && p.onBoard && (chosen || (act?.type === 'draw' && act.board)); if (ghost !== !!p.ghost) { p.ghost = ghost; for (const m of p.mats) { m.transparent = ghost; m.opacity = ghost ? 0.25 : 1; m.depthWrite = !ghost; m.needsUpdate = true; } }
     p.sym.hot.visible = lit || chosen; p.sym.hot.material = chosen ? pickMat : hotMat;
     p.pins.forEach((q, i) => { const on = hot(q); q.mesh.material.emissive.copy(on ? NET : NONE); q.solder?.emissive.copy(on ? NET : NONE); const chosen = picked.pins.has(q);
       p.sym.dots[i].visible = on || chosen; p.sym.dots[i].material.color.set(chosen ? PICK : HOT);
@@ -2842,7 +3306,7 @@ renderer.setAnimationLoop(() => {
   renderer.render(scene, camera);
 });
 
-window.bench = { parts, toScreen, camera, padRect, symPin, SHEET, get links() { return links; }, paper, look, renderer, get resting() { return resting; }, get eased() { return eased; }, BOARD, TRAYS, THINGS, clashes, problems, runs, drills, viaSize, deck, get flipped() { return flipped; }, get glass() { return glass; }, DISK, MOUNTS, RULER, CASE, LID, lidBody, holes, boardIn, level, get riseNow() { return riseNow; }, boardFiles, zip, packSave, openSave, notReady, rulesOf, FABS, history, picked, CARTON, lid, get issues() { return issues; }, labelBox, get act() { return act; } }; // for poking at from the browser console
+window.bench = { parts, toScreen, camera, padRect, symPin, SHEET, get links() { return links; }, paper, look, renderer, get resting() { return resting; }, get eased() { return eased; }, BOARD, TRAYS, THINGS, clashes, problems, runs, drills, viaSize, deck, get flipped() { return flipped; }, get glass() { return glass; }, DISK, MOUNTS, RULER, CASE, LID, lidBody, holes, boardIn, level, get riseNow() { return riseNow; }, boardFiles, zip, packSave, openSave, notReady, rulesOf, FABS, history, picked, CARTON, lid, get issues() { return issues; }, labelBox, get act() { return act; }, PI, piBody, get piNow() { return piNow; }, hatOn, portsNow, cutsNow, get bumps() { return bumps; }, caseWalls, lidLip, recessOf, get solid() { return solid; }, loadSolid, printFiles, printNotes, contents, clear }; // for poking at from the browser console
 </script>
 </body>
 </html>
