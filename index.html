@@ -296,8 +296,17 @@ function findCutouts() { // keeps the board's shape in step with the parts that 
     if (x0 < BOARD.x0 + near) x0 = Math.min(x0, BOARD.x0) - 2; if (x1 > BOARD.x1 - near) x1 = Math.max(x1, BOARD.x1) + 2; if (z0 < BOARD.z0 + near) z0 = Math.min(z0, BOARD.z0) - 2; if (z1 > BOARD.z1 - near) z1 = Math.max(z1, BOARD.z1) + 2;
     return { x: (x0 + x1) / 2, z: (z0 + z1) / 2, hw: (x1 - x0) / 2, hd: (z1 - z0) / 2, p };
   }), sig = l => l.map(c => [c.x, c.z, c.hw, c.hd, c.p.id].join()).join(';');
-  if (sig(list) !== sig(cutouts)) { cutouts = list; shapeBoard(); }
+  if (sig(list) !== sig(cutouts)) { cutouts = list; shapeBoard(); } else if (holesSig() !== drillSig) shapeBoard();
 }
+// Legs go through real holes: cut out of the board, with a tube of copper joining the pads on both sides. What's in your hand has none yet.
+let drilled = () => [], drillSig = ''; // { x, z, w, d } for each one
+const pill = (w, d, n = 6) => { const s = Math.min(w, d) / 2, a = w / 2 - s, b = d / 2 - s, out = []; for (const [cx, cy, q] of [[a, b, 0], [-a, b, 1], [-a, -b, 2], [a, -b, 3]]) for (let i = 0; i <= n; i++) { const t = (q + i / n) * Math.PI / 2, p = [cx + s * Math.cos(t), cy + s * Math.sin(t)], o = out.at(-1); if (!o || Math.hypot(o[0] - p[0], o[1] - p[1]) > 1e-6) out.push(p); } if (Math.hypot(out[0][0] - out.at(-1)[0], out[0][1] - out.at(-1)[1]) < 1e-6) out.pop(); return out; }; // the outline of a round hole or a slot
+const pillPath = (w, d, x = 0, y = 0) => new THREE.Path(pill(w, d).map(([a, b]) => new THREE.Vector2(x + a, y + b)));
+function tubeGeometry(w, d, y0, y1) { // the inside of a hole
+  const l = pill(w, d), pos = []; l.forEach((p, i) => { const q = l[(i + 1) % l.length], a = [p[0], y0, p[1]], b = [q[0], y0, q[1]], c = [q[0], y1, q[1]], e = [p[0], y1, p[1]]; pos.push(...a, ...b, ...c, ...a, ...c, ...e); });
+  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g;
+}
+const holesSig = () => drilled().map(q => [q.x, q.z, q.w, q.d].map(v => v.toFixed(3))).join(';');
 const inCutout = (x, z, m = 0) => cutouts.some(c => Math.abs(x - c.x) < c.hw + m && Math.abs(z - c.z) < c.hd + m);
 function shapeBoard() {
   const loops = boardLoops(), shapes = loops.filter(l => spin(l) > 0 || !cutouts.length).map(l => { const s = new THREE.Shape(l.map(q => new THREE.Vector2(q.x, -q.z))); s.around = l; return s; }), inside = (x, z) => shapes.find(s => inLoop(s.around, x, z));
@@ -308,6 +317,11 @@ function shapeBoard() {
     for (const under of [false, true]) { const m = flatten(put(deck, new THREE.RingGeometry(d / 2, pad / 2, 48), boardParts.gold, x, under ? -0.02 : BOARD.t + 0.02, z)); if (under) m.rotation.x = Math.PI / 2; boardParts.rings.push(m); }
     holes.push({ ...q, x, z, d, pad });
     if (!inCutout(x, z, pad / 2)) (cutouts.length ? inside(x, z) : shapes[0])?.holes.push(new THREE.Path().absarc(x, -z, d / 2, 0, Math.PI * 2, true));
+  }
+  const cut = holes.map(h => ({ x: h.x, z: h.z, w: h.d, d: h.d })); drillSig = holesSig();
+  for (const q of drilled()) { // one that runs into another, or off the board, is only drawn as a pad
+    const w = q.w / 2 + 0.05, d = q.d / 2 + 0.05; if (q.x - w < BOARD.x0 || q.x + w > BOARD.x1 || q.z - d < BOARD.z0 || q.z + d > BOARD.z1 || inCutout(q.x, q.z, Math.max(w, d)) || cut.some(o => Math.abs(o.x - q.x) < o.w / 2 + w && Math.abs(o.z - q.z) < o.d / 2 + d)) continue;
+    cut.push(q); (cutouts.length ? inside(q.x, q.z) : shapes[0])?.holes.push(pillPath(q.w + 0.06, q.d + 0.06, q.x, -q.z)); // a hair wider than the copper in it
   }
   boardParts.board.geometry.dispose();
   boardParts.board.geometry = new THREE.ExtrudeGeometry(shapes, { depth: BOARD.t, bevelEnabled: false, curveSegments: 24 });
@@ -728,7 +742,10 @@ for (const l of Object.values(PACKED).map(l => l.map(i => TRAYS[i]))) { // and t
 for (const t of TRAYS) t.nook = [t.x, t.z]; // its own spot in its drawer
 Object.assign(COMMON, { x: -225, z: 30, out: true }); // this one starts out on the bench, to the left of everything
 function buildTray(t) { // aluminum parts trays
-  const tray = t.group = new THREE.Group(), { w, d } = t, rim = TRAY_RIM; scene.add(tray); const metal = t.metal = new THREE.Group(); tray.add(metal);
+  const tray = t.group = new THREE.Group(); scene.add(tray); t.metal = new THREE.Group(); tray.add(t.metal); t.w0 = t.w; t.d0 = t.d; shapeTray(t);
+}
+function shapeTray(t) {
+  const { w, d, metal } = t, rim = TRAY_RIM; for (const m of [...metal.children]) { m.geometry.dispose(); metal.remove(m); }
   const ring = roundedRect(-w / 2, w / 2, -d / 2, d / 2, 4);
   flatten(put(metal, new THREE.ExtrudeGeometry(ring, { depth: TRAY_FLOOR, bevelEnabled: false }), alu));
   const wall = roundedRect(-w / 2, w / 2, -d / 2, d / 2, 4); wall.holes.push(roundedRect(-w / 2 + rim, w / 2 - rim, -d / 2 + rim, d / 2 - rim, 3, THREE.Path));
@@ -762,11 +779,12 @@ function newPart(spec) {
   const home = TRAYS[spec.tray], [lx, lz] = spec.lab ? rot(4 - (spec.turn ?? 0), ...spec.lab) : [null, null];
   const p = { id: byId.size, lab: { x: lx, z: lz, size: 1, turn: 0, show: true }, spec, group, pads, mats: Object.values(mats), matsByName: mats, x: home.x + spec.at[0], z: home.z + spec.at[1], value: spec.value ?? '', tint: spec.tint ?? 'White', team: 0, turn: spec.turn ?? 0, onBoard: false, under: false, snapped: false, wobble: 0, angle: (spec.turn ?? 0) * Math.PI / 2, over: spec.over ?? OVERHANG, cable: false, cut: true, slot: true, light: 'off', drawer: null };
   p.pins = pinList.map(d => {
-    const r = Math.min(d.w, d.d) / 2 - 0.001, mesh = new THREE.Mesh(d.hole ? new THREE.ExtrudeGeometry(roundedRect(-d.w / 2, d.w / 2, -d.d / 2, d.d / 2, d.square ? 0.05 : r), { depth: 0.04, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -0.02).rotateX(-Math.PI / 2) : new THREE.BoxGeometry(d.w, 0.04, d.d), new THREE.MeshStandardMaterial(COLORS.gold));
+    const r = Math.min(d.w, d.d) / 2 - 0.001, face = d.hole && roundedRect(-d.w / 2, d.w / 2, -d.d / 2, d.d / 2, d.square ? 0.05 : r); if (face) face.holes.push(pillPath(...d.hole));
+    const mesh = new THREE.Mesh(face ? new THREE.ExtrudeGeometry(face, { depth: 0.04, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -0.02).rotateX(-Math.PI / 2) : new THREE.BoxGeometry(d.w, 0.04, d.d), new THREE.MeshStandardMaterial({ ...COLORS.gold, side: d.hole ? THREE.DoubleSide : THREE.FrontSide }));
     mesh.position.set(d.x, 0.02, d.z);
     mesh.receiveShadow = true;
     pads.add(mesh);
-    if (d.hole) { const low = new THREE.Mesh(mesh.geometry, mesh.material); low.position.set(d.x, -BOARD.t - 0.02, d.z); pads.add(low); } // it goes right through, so there's copper on both sides
+    if (d.hole) { const low = new THREE.Mesh(mesh.geometry, mesh.material); low.position.set(d.x, -BOARD.t - 0.02, d.z); const tube = new THREE.Mesh(tubeGeometry(...d.hole, 0.02, -BOARD.t - 0.02), mesh.material); tube.position.set(d.x, 0, d.z); pads.add(low, tube); } // it goes right through, so there's copper on both sides and down the hole
     return { ...d, part: p, mesh };
   });
   p.twins = p.pins.map(q => (/^S\d/.test(q.n) || q.name === 'SHIELD' || (spec.tab && q.n === '4') || spec.joined ? p.pins.find(o => o.name === q.name) : q)); // pads on the same piece of metal count as one pin
@@ -789,12 +807,14 @@ const clamp = (v, m) => Math.max(-m, Math.min(m, v));
 const faceTo = (p, dir) => { const k = mod4(dir - p.turn); p.turn += k === 3 ? -1 : k; };
 
 const trayAt = (x, z, D = null) => TRAYS.find(t => (t.out ? null : t.drawer) === D && Math.abs(x - t.x) < t.w / 2 && Math.abs(z - t.z) < t.d / 2);
+const ownTray = t => t?.of === 'own', inOwn = p => { const t = inTray(p); return ownTray(t) ? t : null; }; // a tray you added yourself. What you put in one stays, and dragging it out gives a copy
+const seat = () => { for (const p of parts) p.tray = inOwn(p); }; // which of those each part lies in
 const inTray = p => (p.onBoard ? undefined : trayAt(p.x, p.z, p.drawer));
 const restingOn = p => (p.onBoard ? (p.under ? 0 : BOARD.t) : p.drawer ? drawerFloor(p.drawer) + (inTray(p) ? TRAY_FLOOR : 0) : overBoard(p.x, p.z) ? topY() : inTray(p) ? TRAY_FLOOR : 0);
 const homeOf = p => { const t = TRAYS[p.spec.tray]; return [t.x + p.spec.at[0], t.z + p.spec.at[1]]; };
 const MAT_IN = { x0: MAT.x - MAT.w / 2 + 4, x1: MAT.x + MAT.w / 2 - 4, z0: MAT.z - MAT.d / 2 + 4, z1: MAT.z + MAT.d / 2 - 4 };
 const matAt = x => { const n = tableAt(x) * STRIDE; return n ? { ...MAT_IN, x0: MAT_IN.x0 + n, x1: MAT_IN.x1 + n } : MAT_IN; }; // the mat of the closest bench
-const obstaclesOnMat = () => THINGS.filter(t => t.kind === 'paper' || t.kind === 'box' || t.kind === 'disk' || t.kind === 'case' || t.kind === 'lid' || t.kind === 'pi' || (t.kind === 'board' && shut())).map(t => t.rect());
+const obstaclesOnMat = () => THINGS.filter(t => t.kind === 'paper' || t.kind === 'box' || t.kind === 'disk' || t.kind === 'stencilbox' || (t.kind === 'stencil' && !t.S.on) || t.kind === 'case' || t.kind === 'lid' || t.kind === 'pi' || (t.kind === 'board' && shut())).map(t => t.rect());
 function pushOut(p, r, rx, rz) { // to the nearest side of something it can't lie on
   const [a, b, c, d] = [p.x - r.x0 + rx, r.x1 + rx - p.x, p.z - r.z0 + rz, r.z1 + rz - p.z], m = Math.min(a, b, c, d);
   if (m <= 0) return;
@@ -1760,7 +1780,7 @@ function drawOffSheet() { // a wire to another schematic is written out at each 
 }
 const wireInk = inDark(flatMat(WIRE));
 function update() {
-  findCutouts();
+  findCutouts(); drawStencils(); paintSlip();
   for (const p of symbols()) {
     if (p.onBoard && !p.sym.placed && !(p.spec.kit && placeKit(p))) findSpot(p);
     p.sym.group.visible = onPage(p);
@@ -1831,10 +1851,10 @@ function update() {
 const history = []; let hist = -1;
 const yours = () => parts;
 const save = () => JSON.stringify({
-  v: 7, parts: yours().map(p => [p.id, p.lab, p.sym.lab, p.x, p.z, p.turn, p.onBoard, p.snapped, p.sym.x, p.sym.z, p.sym.turn, p.sym.placed, p.spec.ref, p.value, p.tint, p.team, { under: p.under, page: p.sym.page, ...(p.drawer ? { drawer: p.drawer.id } : {}), ...(p.light !== 'off' ? { light: p.light } : {}), ...(p.slot ? {} : { slot: false }), ...(p.spec.port ? { over: p.over, cable: p.cable, cut: p.cut } : {}) }]),
+  v: 8, parts: yours().map(p => [p.id, p.lab, p.sym.lab, p.x, p.z, p.turn, p.onBoard, p.snapped, p.sym.x, p.sym.z, p.sym.turn, p.sym.placed, p.spec.ref, p.value, p.tint, p.team, { under: p.under, page: p.sym.page, ...(p.drawer ? { drawer: p.drawer.id } : {}), ...(p.light !== 'off' ? { light: p.light } : {}), ...(p.slot ? {} : { slot: false }), ...(p.spec.port ? { over: p.over, cable: p.cable, cut: p.cut } : {}) }]),
   links: links.filter(l => !l.a.part.stock).map(l => ({ a: [l.a.part.id, l.a.part.pins.indexOf(l.a)], b: [l.b.part.id, l.b.part.pins.indexOf(l.b)], routed: l.routed, vias: l.vias, on: l.on, w: l.w, round: l.round, color: l.color, path: l.path, wire: l.wire, hand: l.hand, key: l.key, auto: l.auto, sig: l.sig, wsig: l.wsig, stay: l.stay, kit: l.kit, quiet: !!l.quiet })),
   pages, flags: flags.map(f => ({ id: f.id, kind: f.flag, name: f.spec.ref, page: f.sym.page, x: f.sym.x, z: f.sym.z, turn: f.sym.turn, placed: f.sym.placed })),
-  things: { trays: Object.fromEntries(TRAYS.filter(inUse).map(t => [t.id, [t.x, t.z, t.out ? 1 : 0, t.drawer.id]])), copies: Object.fromEntries(TRAYS.filter(t => t.of && inUse(t)).map(t => [t.id, t.of])), drawers: DRAWERS.map(D => [D.id, D.name, D.table, D.color]), benches: [SIDE.l, SIDE.r], box: [CARTON.x, CARTON.z], paper: [SHEET.shift, SHEET.shiftZ], disk: [DISK.x, DISK.z], ruler: [RULER.x, RULER.z, RULER.turn], case: { x0: CASE.x0, x1: CASE.x1, z0: CASE.z0, z1: CASE.z1, h: CASE.h, color: CASE.color, open: CASE.open }, mounts: MOUNTS.filter(m => !m.stock).map(m => [m.x, m.z, m.len, m.hole, m.kind === 'snap' ? 1 : 0]), lid: { ...LID }, pi: { ...PI, noHole: [...PI.noHole], cables: [...PI.cables] } },
+  things: { trays: Object.fromEntries(TRAYS.filter(inUse).map(t => [t.id, [t.x, t.z, t.out ? 1 : 0, t.drawer.id, ...(ownTray(t) ? [t.w, t.d, t.name] : t.w !== t.w0 || t.d !== t.d0 ? [t.w, t.d] : [])]])), copies: Object.fromEntries(TRAYS.filter(t => t.of && inUse(t)).map(t => [t.id, t.of])), drawers: DRAWERS.map(D => [D.id, D.name, D.table, D.color]), benches: [SIDE.l, SIDE.r], box: [CARTON.x, CARTON.z], paper: [SHEET.shift, SHEET.shiftZ], disk: [DISK.x, DISK.z], ruler: [RULER.x, RULER.z, RULER.turn], tiny: [TINY.x, TINY.z, TINY.turn], sbox: { ...SBOX }, stencils: STENCILS.map(s => [s.side, s.x, s.z, s.on ? 1 : 0]), case: { x0: CASE.x0, x1: CASE.x1, z0: CASE.z0, z1: CASE.z1, h: CASE.h, color: CASE.color, open: CASE.open }, mounts: MOUNTS.filter(m => !m.stock).map(m => [m.x, m.z, m.len, m.hole, m.kind === 'snap' ? 1 : 0]), lid: { ...LID }, pi: { ...PI, noHole: [...PI.noHole], cables: [...PI.cables] } },
   paper, board: { x0: BOARD.x0, x1: BOARD.x1, z0: BOARD.z0, z1: BOARD.z1, color: BOARD.color, showColors: BOARD.showColors, fab: BOARD.fab, layers: BOARD.layers, finish: BOARD.finish, holes: BOARD.holes, locked: BOARD.locked, ox: BOARD.ox, oz: BOARD.oz },
 });
 function shareColors() { // one connection has one color, on every page. Where two meet, the one on more wires wins
@@ -1844,7 +1864,7 @@ function shareColors() { // one connection has one color, on every page. Where t
   for (const l of all) l.color = best.get(of(l)) ?? l.color;
   for (const f of flags) f.tint = best.get(nets.find(f.pins[0])) ?? null;
 }
-function commit() { circuitPages(); for (const f of flags) f.net = f.spec.ref; update(); shareColors(); freeSpots(); const s = save(); if (s !== history[hist]) history.splice(++hist, Infinity, s); paintDisk(); }
+function commit() { seat(); circuitPages(); for (const f of flags) f.net = f.spec.ref; update(); shareColors(); freeSpots(); const s = save(); if (s !== history[hist]) history.splice(++hist, Infinity, s); paintDisk(); }
 function restore(s) {
   const d = JSON.parse(s);
   links.forEach(forget); worldSig = checkSig = ''; // recheck every trace
@@ -1858,7 +1878,7 @@ function restore(s) {
   Object.assign(BOARD, d.board); BOARD.holes ??= [0, 1, 2, 3].map(c => ({ id: c, c, s: 'M2.5' })); shapeBoard();
   const older = !d.things.mounts, lidless = !d.things.lid, piless = !d.things.pi; // saved before there were mounts, a ruler and a project box
   d.things = { ...START, ...d.things };
-  [SIDE.l, SIDE.r] = d.things.benches; setDrawers(d.things.drawers); for (const [id, of] of Object.entries(d.things.copies)) copyTray(of, [], id); for (const t of TRAYS) { if (t.of && !d.things.copies[t.id]) { if (inUse(t)) dropTray(t); continue; } const [x, z, out, id] = (d.v >= 4 && d.things.trays[t.id]) || START.trays[t.id], D = DRAWERS.find(D => D.id === id); if (D || out) putTray(t, x, z, out, D ?? HOME.get(t) ?? AWAY); else sendHome(t); } [RULER.x, RULER.z, RULER.turn] = d.things.ruler; Object.assign(CASE, { open: false }, d.things.case); Object.assign(PI, d.things.pi, { noHole: [...d.things.pi.noHole], cables: [...d.things.pi.cables] }); Object.assign(LID, d.things.lid); syncPi(); setLid(LID.on); setMounts(d.things.mounts); [CARTON.x, CARTON.z] = d.things.box; [SHEET.shift, SHEET.shiftZ] = d.things.paper; [DISK.x, DISK.z] = d.things.disk;
+  [SIDE.l, SIDE.r] = d.things.benches; setDrawers(d.things.drawers); for (const [id, of] of Object.entries(d.things.copies)) copyTray(of, [], id); for (const t of TRAYS) { if (t.of && !d.things.copies[t.id]) { if (inUse(t)) dropTray(t); continue; } const [x, z, out, id, w, deep, name] = (d.v >= 4 && d.things.trays[t.id]) || START.trays[t.id]; sizeTray(t, w ?? t.w0, deep ?? t.d0, name ?? t.name); const D = DRAWERS.find(D => D.id === id); if (D || out) putTray(t, x, z, out, D ?? HOME.get(t) ?? AWAY); else sendHome(t); } [RULER.x, RULER.z, RULER.turn] = d.things.ruler; [TINY.x, TINY.z, TINY.turn] = d.things.tiny; Object.assign(SBOX, d.things.sbox); setStencils(d.things.stencils); Object.assign(CASE, { open: false }, d.things.case); Object.assign(PI, d.things.pi, { noHole: [...d.things.pi.noHole], cables: [...d.things.pi.cables] }); Object.assign(LID, d.things.lid); syncPi(); setLid(LID.on); setMounts(d.things.mounts); [CARTON.x, CARTON.z] = d.things.box; [SHEET.shift, SHEET.shiftZ] = d.things.paper; [DISK.x, DISK.z] = d.things.disk;
   back.forEach((p, i) => {
     let turnTo, more;
     [, p.lab, p.sym.lab, p.x, p.z, turnTo, p.onBoard, p.snapped, p.sym.x, p.sym.z, p.sym.turn, p.sym.placed, p.spec.ref, p.value, p.tint, p.team, more] = d.parts[i]; const { page: on = 1, ...rest } = more ?? {}; p.sym.page = on; Object.assign(p, { under: false, light: 'off', drawer: null, slot: true }, p.spec.port && { over: p.spec.over, cable: false, cut: true }, rest); if (p.drawer) p.drawer = DRAWERS.find(D => D.id === p.drawer) ?? null;
@@ -1875,7 +1895,8 @@ function restore(s) {
     for (const t of THINGS) if (t.kind === 'tray' && t.tray !== COMMON && inUse(t.tray)) settle(t, 1);
     if (!(d.v >= 6)) if (!d.things.trays[COMMON.id] || d.things.trays === START.trays) { settle(THINGS.find(t => t.tray === COMMON), 5); if (crowded(COMMON)) sendHome(COMMON); }
   }
-  arrange(); applyLook(); update(); shareColors();
+  if (!(d.v >= 8)) settle(THINGS.find(t => t.kind === 'stencilbox'), 3); // it came later, so it takes a free spot
+  seat(); arrange(); applyLook(); update(); shareColors();
 }
 function fitOntoMat() { // the bench used to be wider. Whatever was past its new edges comes in
   for (const t of THINGS) if (!zoneOf(t)) { const r = t.rect(), IN = matAt((r.x0 + r.x1) / 2); if (!within(r, grow(IN, 0.5))) { moveTo(t, Math.max(IN.x0, Math.min(IN.x1 - r.x1 + r.x0, r.x0)), Math.max(IN.z0, Math.min(IN.z1 - r.z1 + r.z0, r.z0))); settle(t, 3); } }
@@ -1891,16 +1912,18 @@ const HELP_LIST = (() => { // what the page behind the question mark says
   return [
     ['Look around', [['Slide the view', 'Drag any empty spot'], ['Turn the view', touch ? 'Two fingers' : 'Middle-drag'], ['Zoom', touch ? 'Pinch' : 'Scroll'], ['See the whole bench', `${opt} the mat`], ['Move on while you hold something', 'Take it to the edge of the screen']]],
     ['Move things', [['Move anything', `${dbl} it so it turns blue, then drag`], ['Add a part', `${dbl} one in a tray, then drag it to the board. The tray never runs out`], ['Move several', `${dbl} each one, then drag`], ['Let go of the blue', `${touch ? 'Tap' : 'Click'} an empty spot`], ['Turn a part', touch ? 'Tap with a second finger while you hold it' : 'Right-click while you hold it'], ['Put a part away', 'Drop it on a tray'], ['Resize the board or the box', `${dbl} it, then drag a side or corner`]]],
-    ['Connect things', [['Draw a trace', 'Drag from pad to pad'], ['Draw a wire', 'Drag from pin to pin on the schematic'], ['Add power, ground or a port', `${opt} a pin or an empty spot on the schematic. The same name is one connection`], ['Thin lines on the board', 'Still need a trace'], ['Bend a trace, or move a wire', `${dbl} it, then drag`], ['Color a connection', `${opt} a trace, a wire or a named symbol. Every page follows`], ['Line up with a pad', `${dbl} the pad and the part, then drag the part`]]],
+    ['Connect things', [['Draw a trace', 'Drag from pad to pad'], ['Draw a wire', 'Drag from pin to pin on the schematic'], ['Add power, ground or a port', `${opt} a pin or an empty spot on the schematic. The same name is one connection`], ['Thin lines on the board', 'Still need a trace'], ['Bend a trace, or move a wire', `${dbl} it, then drag`], ['Color a connection', `${opt} a trace, a wire or a named symbol. Every page follows`], ['Line up with a pad', `${dbl} the pad and the part, then drag the part`], ['Make a stencil', `${opt} the Stencils box. ${dbl} the stencil, then drag it onto the board`], ['Line up anything', `${dbl} each one, then ${opt.toLowerCase()} one of them`]]],
     ['The board', [['Use the other side', `${opt} a part to place it on the bottom, or the board to flip it`], ['Hide parts or layers', `${opt} the board`], ['Move a mounting hole', `${dbl} the board, then drag the hole`], ['Change a trace or a hole', `${opt} it`], ['Light up an LED', `${opt} it`]]],
     ['The clipboard', [['Turn to another page', `${touch ? 'Tap' : 'Click'} its tab`], ['Add a schematic or notes', `${touch ? 'Tap' : 'Click'} the green tab`], ['Rename or remove a page', `${opt} its tab`], ['Move a part to another schematic', `${opt} it on the schematic`], ['Find parts from the BOM', `${dbl} a line`]]],
-    ['Drawers and benches', [['Open or close a drawer', `${touch ? 'Tap' : 'Click'} its front`], ['Keep a tray at hand', `${opt} it to move it to the bench, or to add a copy there`], ['Reorder drawers', `${dbl} the front of one, then drag it up or down`], ['Add, rename or paint a drawer', `${opt} it`], ['Keep a part in a drawer', `Drop it beside the trays. ${dbl} it and drag it out for a copy`], ['Move a tray to another drawer', `${dbl} it, then hold it over the drawer until it opens`], ['Get another bench', 'Pull the left or right edge of this one']]],
+    ['Drawers and benches', [['Open or close a drawer', `${touch ? 'Tap' : 'Click'} its front`], ['Keep a tray at hand', `${opt} it to move it to the bench, or to add a copy there`], ['Reorder drawers', `${dbl} the front of one, then drag it up or down`], ['Add, rename or paint a drawer', `${opt} it`], ['Keep a part in a drawer', `Drop it beside the trays. ${dbl} it and drag it out for a copy`], ['Move a tray to another drawer', `${dbl} it, then hold it over the drawer until it opens`], ['Add a tray of your own', `${opt} the mat or the inside of a drawer. Parts you drop in it stay`], ['Resize a tray', `${dbl} it, then drag a side or corner`], ['Get another bench', 'Pull the left or right edge of this one']]],
     ['The lamp', [['Move it', `${dbl} it, then drag`], ['Magnify', `${opt} it to open the cover. You can work through the glass`], ['Make it brighter or warmer', `${opt} it`]]],
     ['Everything else', [['Settings for anything', `${opt} it`], ['Undo', `${opt} the mat`], ['Save or export', `${opt} the floppy disk`], ['Choose a manufacturer', `${opt} the cardboard box`]]],
   ];
 })();
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(), v = new THREE.Vector3();
 const pointer = { x: -1, y: -1 };
+const inHand = p => act?.type === 'part' && act.moved && (act.p === p || !!act.group?.items.some(i => i.p === p));
+drilled = () => parts.filter(p => p.onBoard && !inHand(p)).flatMap(p => [...p.pins.filter(q => q.hole).map(q => ({ ...padRect(q), w: q.hole[p.turn % 2 ? 1 : 0], d: q.hole[p.turn % 2 ? 0 : 1] })), ...(p.spec.pegs ?? []).map(g => { const [x, z] = loc(p, g.x, g.z); return { x: p.x + x, z: p.z + z, w: g.d, d: g.d }; })]);
 let act = null;    // what the left button is doing: part, sym, trace or draw
 let draft = null;  // the connection being dragged out right now
 let hover = null, looking = false, cameraTouched = false, glide = null;
@@ -1940,21 +1963,24 @@ function nearestPin(at, slackPx) {
   for (const p of symbols()) if (onPage(p)) for (const q of p.pins) { const s = symPin(q), d = Math.hypot(at.x - s.x, at.z - s.z); if (d < bd) { bd = d; best = q; } }
   return best;
 }
-const inSight = p => p.drawer ? isOut(p.drawer) : !p.onBoard || (!hid.has('parts') && (facing(p) || seesIn()));
+const noParts = () => hid.has('parts'); // are the parts on the board out of sight?
+const inSight = p => p.drawer ? isOut(p.drawer) : !p.onBoard || (!noParts() && !veiled(p) && (facing(p) || seesIn()));
+const unseenAt = q => { const l = !noParts() ? [] : parts.filter(p => p.onBoard && (facing(p) || seesIn())).map(p => { const f = foot(p); return { p, n: f.w * f.d + (facing(p) ? 0 : 1e6), on: Math.abs(q.x - p.x) < f.w / 2 + 0.15 && Math.abs(q.z - p.z) < f.d / 2 + 0.15 }; }).filter(o => o.on); return l.sort((a, b) => a.n - b.n)[0]?.p ?? null; }; // a hidden part, from where it would sit
 const trayY = t => (t.out ? 0 : drawerFloor(t.drawer)), ready = t => t.out || isOut(t.drawer), reachable = o => !o.stock || ready(trayOf(o)); // can you get at what's in it?
 const topSpot = p => (p.stock ? [p.x, trayY(TRAYS[p.spec.tray]) + TRAY_FLOOR + p.spec.h, p.z] : p.onBoard ? [face(p).x, boardTop() + (facing(p) ? p.spec.h : 0), p.z] : [p.group.position.x, p.group.position.y + p.spec.h, p.group.position.z]); // the top of a part, on the bench
 const blunt = () => (pointer.touch ? 2 : 1);
 function pick() {
   if (pointer.x < 0) return null;
   if (lampAt()) return { kind: 'lamp' };
-  const rim = rimAt(); if (rim) return rim;
+  const rim = rimAt() ?? trayEdge(); if (rim) return rim;
   const at = under('board'), onBoard = !!at && overBoard(at.x, at.z), on = at && face(at);
   const near = [...stock.filter(reachable), ...parts.filter(inSight)];
   const hit = ray.intersectObjects(near.map(p => p.group), true)[0], hp = hit?.object.userData.part, bx = ray.intersectObject(carton, true)[0];
-  const first = Math.min(hit?.distance ?? 1e9, onBoard ? at.dist : 1e9), rh = ray.intersectObject(ruler, true)[0], side = pickCase(first, !!hit || (!!at && overBoard(at.x, at.z, 0.7)) || (PI.out && ray.intersectObject(piBody, true).length > 0));
+  const first = Math.min(hit?.distance ?? 1e9, onBoard ? at.dist : 1e9), rh = ray.intersectObjects(RULERS.map(R => R.group), true)[0], side = pickCase(first, !!hit || (!!at && overBoard(at.x, at.z, 0.7)) || (PI.out && ray.intersectObject(piBody, true).length > 0));
   const lh = ray.intersectObject(lidBody, true)[0];
   if (lh && lh.distance < Math.min(first, rh?.distance ?? 1e9, side?.dist ?? 1e9)) return { kind: 'lid' };
-  if (rh && rh.distance < (hit?.distance ?? 1e9)) return { kind: 'ruler' };
+  if (rh && rh.distance < (hit?.distance ?? 1e9)) return { kind: 'ruler', R: RULERS.find(R => R.group === rh.object.parent) };
+  if (STENCILS.length) { const st = stencilAt(Math.min(hit?.distance ?? 1e9, side?.dist ?? 1e9, bx?.distance ?? 1e9)); if (st) return st; }
   const ph = PI.out && ray.intersectObject(piBody, true)[0], dv = ray.intersectObjects(shelf.filter(q => ready(q.tray)).map(q => q.body), true)[0]; if (dv && dv.distance < (hit?.distance ?? 1e9)) { const q = shelf.find(q => q.id === dv.object.userData.device); return { kind: 'device', model: q.model, q }; }
   const mh = ray.intersectObjects(MOUNTS.filter(reachable).map(m => m.group), true)[0];
   if (mh && mh.distance < Math.min(side?.dist ?? 1e9, ph?.distance ?? 1e9) && mh.distance < first + (seesIn() ? 1e3 : 0)) return { kind: 'mount', m: mh.object.userData.mount };
@@ -1962,6 +1988,7 @@ function pick() {
   if (side && !(hit && hit.distance < side.dist)) return side;
   if (bx && !(hit && hit.distance < bx.distance) && !(at && overBoard(at.x, at.z) && at.dist < bx.distance)) return { kind: 'box' };
   if (!onBoard && ray.intersectObject(disk, true)[0]) return { kind: 'disk' };
+  { const s = ray.intersectObject(stencilCarton, true)[0]; if (s && !(hit && hit.distance < s.distance) && !(onBoard && at.dist < s.distance)) return { kind: 'stencilbox' }; }
   if (hit && at && hp.onBoard && hp.ghost) { const q = nearestPad(on, 3 * blunt()); if (q && Math.min(q.w, q.d) * pxPerMm(at.dist) > 2.5 * (pointer.touch ? 2.5 : 1)) return { kind: 'pad', pin: q }; }
   if (hit && hp.onBoard && hit.object.userData.leg) {
     const q = nearestPad(face({ x: hit.point.x, z: hit.point.z, dist: hit.distance }), 1e4, hp);
@@ -1974,11 +2001,13 @@ function pick() {
     return best;
   };
   const via = at && overBoard(at.x, at.z) && viaNear(1); if (via) return via;
+  const unseen = onBoard ? unseenAt(on) : null;
   if (at && overBoard(at.x, at.z)) {
-    const q = nearestPad(on, 3 * blunt());
-    if (q && Math.min(q.w, q.d) * pxPerMm(at.dist) > 2.5 * (pointer.touch ? 2.5 : 1)) return { kind: 'pad', pin: q };
+    const q = nearestPad(on, unseen ? 1 : 3 * blunt());
+    if (q && Math.min(q.w, q.d) * pxPerMm(at.dist) > (unseen && unseen.pins.length < 3 ? 7 : 2.5) * (pointer.touch ? 2.5 : 1)) return { kind: 'pad', pin: q };
   }
   if (at) { const t = pickLabel(at, false); if (t) return t; }
+  if (unseen) return { kind: 'part', p: unseen };
   const hole = onBoard && holes.find(h => Math.hypot(h.x - on.x, h.z - on.z) < h.pad / 2); if (hole) return { kind: 'hole', i: hole.id };
   const edge = !shut() && !flipped && pickEdge();
   if (edge) return edge;
@@ -2033,15 +2062,16 @@ function begin(h) {
   if (h.kind === 'drawer') { const s = frontSpot(); return s && { type: 'drawer', D: h.D, oy: s.y + h.D.at * DRAWER.gap, lift: h.D.at }; }
   if (h.kind === 'mount') { const m = h.m, pi = m.hole >= UNDER_PI, y = pi ? piNow + PI_T : m.hole >= 0 ? boardTop() : BOARD.t, at = level(y), from = inDrawer(m) ? at : pi ? spotOf(m.hole) : m.hole >= 0 ? face(holeAt(m.hole)) : m; return at && { type: 'mount', m, fresh: m.stock, tray: m.stock && m.tray, y: boardTop(), ox: from.x - at.x, oz: from.z - at.z }; }
   if (h.kind === 'lid') { const at = level(lidBody.position.y + LID_T), r = lidRect(); return at && { type: 'lid', y: CASE.h + LID_T, ox: r.x0 - at.x, oz: r.z0 - at.z }; }
+  if (h.kind === 'tray' && h.rim) { const at = level(trayY(h.tray) + 4.5); return at && sizeStart(h, at); }
   if (h.kind === 'case' && h.rim) { const at = level(CASE.h); return at && { type: 'case', y: CASE.h, sx: h.sx, sz: h.sz, at, start: { ...CASE }, full: contents(), homes: homesNow() }; }
   if (BIG.includes(h.kind) && h.kind !== 'hole') { if (h.kind === 'board' && picked.big.has('pi') && hatOn()) h = { kind: 'pi' }; // the Pi carries its hat
-    const t = thing(h), y = h.kind === 'board' ? boardTop() : h.kind === 'case' ? CASE.h : h.kind === 'ruler' ? ruler.position.y + 1 : h.kind === 'pi' ? piNow + PI_T : BOARD.t + (h.tray ? trayY(h.tray) : 0), at = level(y); if (!at) return null; t.cargo = cargoOf(t);
+    const t = thing(h), y = h.kind === 'board' ? boardTop() : h.kind === 'case' ? CASE.h : h.kind === 'ruler' ? h.R.group.position.y + 1 : h.kind === 'pi' ? piNow + PI_T : BOARD.t + (h.tray ? trayY(h.tray) : 0), at = level(y); if (!at) return null; t.cargo = cargoOf(t);
     const own = h.tray && { tx: Math.round(h.tray.x - at.x), tz: Math.round(h.tray.z - at.z), start: [h.tray.x, h.tray.z, h.tray.out, h.tray.drawer] };
     const more = THINGS.filter(o => o !== t && o.kind !== 'lid' && picked.big.has(bigKey(o)) && !t.cargo?.includes(o) && zoneOf(o) === zoneOf(t)); for (const o of more) o.cargo = cargoOf(o)?.filter(c => c !== t && !more.includes(c)) ?? null;
     return { type: 'move', what: t, ...own, y: own && !more.length ? BOARD.t : y, at, from: t.rect(), more: more.map(o => ({ o, from: o.rect() })) }; }
   if (h.kind === 'label') { const { p, sheetSide, corner, at } = h, lab = (sheetSide ? p.sym : p).lab; return { type: 'label', p, sheetSide, corner, at, from: labelBox(p, sheetSide), size: lab.size, off: { x: lab.x, z: lab.z } }; }
   if (h.kind === 'part' && inDrawer(h.p)) return level(BOARD.t) && { type: 'part', p: h.p, fresh: true, at: { x: h.p.x, z: h.p.z }, group: groupOf(h.p, false), ox: 0, oz: 0 }; // it comes up from below, right under the mouse
-  if (h.kind === 'part') { const at = level(h.p.onBoard ? boardTop() : BOARD.t); return at && { type: 'part', p: h.p, fresh: h.p.stock, at, group: groupOf(h.p, false), ox: (h.p.onBoard ? face(h.p) : h.p).x - at.x, oz: h.p.z - at.z }; }
+  if (h.kind === 'part') { const at = level(h.p.onBoard ? boardTop() : BOARD.t); return at && { type: 'part', p: h.p, fresh: h.p.stock || !!h.p.tray, at, group: groupOf(h.p, false), ox: (h.p.onBoard ? face(h.p) : h.p).x - at.x, oz: h.p.z - at.z }; }
   if (h.kind === 'sym') return { type: 'sym', p: h.p, at: h.at, group: groupOf(h.p, true), ox: h.p.sym.x - h.at.x, oz: h.p.sym.z - h.at.z };
   if ((h.kind === 'pad' || h.kind === 'pin') && (gripMoves(h.pin) || (h.pin.part.flag && picked.parts.has(h.pin.part)))) { const p = h.pin.part, a = begin(h.kind === 'pad' ? { kind: 'part', p } : { kind: 'sym', p, at: under('sheet') }); return a && Object.assign(a, { grip: h.pin }); }
   if (h.kind === 'pad' || h.kind === 'pin') return { type: 'draw', from: h.pin, board: h.kind === 'pad', to: null };
@@ -2068,6 +2098,7 @@ function drag() {
   if (act.type === 'edge') dragEdge(act, at);
   if (act.type === 'hole') return dragHole(act, at);
   if (act.type === 'case') return dragCase(act, at);
+  if (act.type === 'size') return dragSize(act, at);
   if (act.type === 'move') return dragThing(act, at);
   if (act.type === 'label') return dragLabel(act, at);
   if (act.group) return dragGroup(act, at);
@@ -2097,11 +2128,11 @@ function drag() {
 function takeOut(a) { // a copy of what's in the tray, right where it is
   a.fresh = false; if (a.model) return takeDevice(a);
   if (a.type === 'mount') { a.m = newMount(a.m.kind, a.m); for (const k of [...picked.big]) if (k.startsWith('mount')) picked.big.delete(k); picked.big.add('mount' + a.m.id); return; }
-  const p = a.p, from = p.stock ? [...picked.stock].filter(o => o.spec?.tray === p.spec.tray) : parts.filter(o => o.drawer === p.drawer && picked.parts.has(o)), made = copyParts(from, 'here'); // everything you highlighted next to it comes along
-  if (!p.stock) { a.was = made; a.home = p.drawer; }
-  a.p = made.get(p); picked.parts.clear(); for (const q of made.values()) { q.drawer = null; picked.parts.add(q); picked.fresh.add(q); } a.group = groupOf(a.p, false);
+  const p = a.p, from = p.stock ? [...picked.stock].filter(o => o.spec?.tray === p.spec.tray) : parts.filter(o => o.drawer === p.drawer && o.tray === p.tray && picked.parts.has(o)), made = copyParts(from, 'here'); // everything you highlighted next to it comes along
+  if (!p.stock) { a.was = made; a.home = p.drawer ?? null; a.homeTray = p.tray ?? null; }
+  a.p = made.get(p); picked.parts.clear(); for (const q of made.values()) { q.drawer = q.tray = null; picked.parts.add(q); picked.fresh.add(q); } a.group = groupOf(a.p, false);
 }
-const overTray = a => a?.moved && ((a.type === 'part' && !a.p.onBoard && !!inTray(a.p)) || (a.what === piThing && !!a.D) || (a.type === 'mount' && a.m.hole < 0 && (!!a.D || (!a.over && !!trayAt(a.m.x, a.m.z))))); // let go here and it's put away
+const overTray = a => a?.moved && ((a.type === 'part' && !a.p.onBoard && !!inTray(a.p) && !inOwn(a.p)) || (a.what === piThing && !!a.D) || (a.type === 'mount' && a.m.hole < 0 && (!!a.D || (!a.over && !!trayAt(a.m.x, a.m.z) && !ownTray(trayAt(a.m.x, a.m.z)))))); // let go here and it's put away
 function drop() {
   const a = act; act = null;
   if (!a) return;
@@ -2111,7 +2142,8 @@ function drop() {
   if (a.type === 'drawer') { wake(); return commit(); }
   if (a.moved && a.type === 'part' && a.D) for (const p of a.group ? a.group.items.map(i => i.p) : [a.p]) { const r = drawerRoom(a.D), f = foot(p); p.x = Math.max(r.x0 + f.w / 2, Math.min(r.x1 - f.w / 2, p.x)); p.z = Math.max(r.z0 + f.d / 2, Math.min(r.z1 - f.d / 2, p.z)); }
   if (overTray(a)) { if (a.what) { piThing.cargo = null; stowDevice(); arrange(); } else if (a.type === 'mount') dropMount(a.m); else deleteParts(a.group ? a.group.items.map(i => i.p) : [a.p]); commit(); return; }
-  if (a.moved && a.was && a.D === a.home) { const names = [...a.was].map(([o, p]) => [p, o.spec.ref]); deleteParts([...a.was.keys()]); for (const [p, name] of names) { p.spec.ref = name; drawNames(p); } } // back in the same drawer, so you were only tidying up
+  if (a.moved && a.type === 'part') tuck(a.group ? a.group.items.map(i => i.p) : [a.p], inOwn(a.p));
+  if (a.moved && a.was && !a.p.onBoard && (a.D ?? null) === a.home && inOwn(a.p) === a.homeTray) { const names = [...a.was].map(([o, p]) => [p, o.spec.ref]); deleteParts([...a.was.keys()]); for (const [p, name] of names) { p.spec.ref = name; drawNames(p); } } // back in the same drawer, so you were only tidying up
   if (a.type === 'draw') {
     if (draft) { const d = draft; draft = null; forget(d); if (a.to) { const l = connect(a.from, a.to, a.board); if (l && a.board && !l.path) l.key = d.key; } }
   }
@@ -2119,7 +2151,7 @@ function drop() {
   if (a.moved && a.type === 'mount' && a.m.hole < 0) placeMount(a.m);
   if (a.moved && a.type === 'part' && covered()) { const at = under('board'), set = a.group ? a.group.items.map(i => i.p) : [a.p]; if (at && touching(around(at.x, at.z, 1, 1), CASE, 0)) setAside(set.filter(p => !p.onBoard)); } // dropped on a closed box
   if (a.moved && a.type === 'lid') { if (!LID.on) settle(lidThing, 1); arrange(); }
-  if (a.moved && a.type === 'move') { for (const t of [a.what, ...a.more.map(m => m.o)]) if (!(t === THINGS[0] && hatOn())) settle(t, 1); if (hatOn()) makeRoom(THINGS[0]); if (a.start && THINGS.some(o => o !== a.what && zoneOf(o) === zoneOf(a.what) && o.kind !== 'ruler' && touching(a.what.rect(), o.rect(), 0))) { putTray(a.what.tray, ...a.start); nudge('There’s no room for it there'); } } // on the Pi it stays put, and what it hangs over gives way
+  if (a.moved && a.type === 'move') { for (const t of [a.what, ...a.more.map(m => m.o)]) if (!(t === THINGS[0] && hatOn()) && !t.S?.on) settle(t, 1); if (hatOn()) makeRoom(THINGS[0]); if (a.start && THINGS.some(o => o !== a.what && zoneOf(o) === zoneOf(a.what) && o.kind !== 'ruler' && touching(a.what.rect(), o.rect(), 0))) { putTray(a.what.tray, ...a.start); nudge('There’s no room for it there'); } } // on the Pi it stays put, and what it hangs over gives way
   if (a.type === 'move' || a.type === 'edge' || a.type === 'hole' || a.type === 'case') { THINGS.forEach(t => { t.cargo = null; }); arrange(); }
   if (a.moved && a.type === 'part') { const set = a.group ? a.group.items.map(i => i.p) : [a.p]; for (const l of links) if (l.routed && l.auto && live(l) && set.includes(l.a.part) !== set.includes(l.b.part)) { const w = newLink(l.a, l.b, true).w; if (l.w < w - 1e-6) { l.w = w; l.sig = ''; } } }
   if (a.moved && a.type === 'sym') for (const f of a.group ? a.group.items.map(i => i.p) : [a.p]) if (f.flag) { // dropped with its end on a pin: that connects it
@@ -2134,8 +2166,8 @@ function turnSymbol(p) { p.sym.turn = mod4(p.sym.turn + (p.flag ? 2 : 1)); drawS
 // ---------- highlighting and groups ----------
 // Double-click (or double-tap) things to highlight them. A highlighted part is the same part on the board and the
 // paper. Grouped parts always highlight, move and turn together.
-const BIG = ['board', 'paper', 'case', 'pi', 'lid', 'box', 'disk', 'ruler', 'tray', 'mount', 'hole', 'drawer', 'lamp'];
-const bigKey = h => (h.kind === 'tray' ? 'tray' + TRAYS.indexOf(h.tray) : h.kind === 'mount' ? 'mount' + h.m.id : h.kind === 'hole' ? 'hole' + h.i : h.kind === 'drawer' ? 'drawer' + h.D.id : h.kind), labelKey = h => `${h.p.id}${h.sheetSide ? 's' : 'b'}`;
+const BIG = ['board', 'paper', 'case', 'pi', 'lid', 'box', 'disk', 'stencilbox', 'stencil', 'ruler', 'tray', 'mount', 'hole', 'drawer', 'lamp'];
+const bigKey = h => (h.kind === 'tray' ? 'tray' + TRAYS.indexOf(h.tray) : h.kind === 'ruler' ? (h.R === TINY ? 'tiny' : 'ruler') : h.kind === 'stencil' ? 'stencil' + h.S.side : h.kind === 'mount' ? 'mount' + h.m.id : h.kind === 'hole' ? 'hole' + h.i : h.kind === 'drawer' ? 'drawer' + h.D.id : h.kind), labelKey = h => `${h.p.id}${h.sheetSide ? 's' : 'b'}`;
 const picked = { parts: new Set(), pins: new Set(), links: new Set(), big: new Set(), labels: new Set(), stock: new Set(), fresh: new Set(), used: false }, inStock = h => (h?.p?.stock ? h.p : h?.m?.stock ? h.m : h?.kind === 'device' ? h.q : null); // stock: what's highlighted in a tray, which is what a drag takes copies of. fresh: the copies you just took // links by key, so highlights survive undo
 const pinKey = q => `${q.part.id}.${q.part.pins.indexOf(q)}`, linkKey = l => `${pinKey(l.a)}-${pinKey(l.b)}`;
 const mates = p => (p.team ? (p.stock ? stock : parts).filter(q => q.team === p.team) : [p]);
@@ -2397,28 +2429,59 @@ function turnHeld() {
     if (!act) return;
     Object.assign(act, { id, px, py, t });
   }
-  if (act.type === 'move' && act.what.kind === 'ruler') { act.moved = true; turnRuler(act); return; }
+  if (act.type === 'move' && act.what.kind === 'ruler') { act.moved = true; turnRuler(act.what.R, act); return; }
   if (act.type === 'label' && !act.sheetSide) act.p.lab.turn ^= 1;
   if (act.type !== 'part' && act.type !== 'sym') return;
   act.moved = true; if (act.fresh) takeOut(act);
   if (act.group) turnGroup(act); else if (act.type === 'part') turn(act.p); else turnSymbol(act.p);
 }
 
-// Lining up. Things that would land on top of each other are nudged apart.
-function lineUp(lead, how, sheetSide) {
-  const list = [...picked.parts].filter(p => (sheetSide ? onPage(p) : !p.flag && p.onBoard === lead.onBoard)), get = p => (sheetSide ? p.sym : p);
-  const half = p => { if (sheetSide) { const r = reachOf(p.sym); return [r.x, r.z]; } const f = foot(p); return [f.w / 2, f.d / 2]; };
-  const at = new Map(list.map(p => [p, { x: get(p).x, z: get(p).z }]));
-  const spread = k => Math.max(...list.map(p => at.get(p)[k])) - Math.min(...list.map(p => at.get(p)[k]));
-  const run = how === 'row' ? 'x' : how === 'column' ? 'z' : spread('x') >= spread('z') ? 'x' : 'z', across = run === 'x' ? 'z' : 'x', n = run === 'x' ? 0 : 1;
-  const order = [...list].sort((p, q) => at.get(p)[run] - at.get(q)[run]);
-  if (how === 'even') { const a = at.get(order[0])[run], b = at.get(order.at(-1))[run]; order.forEach((p, i) => { at.get(p)[run] = a + (b - a) * i / (order.length - 1); }); }
-  else {
-    for (const p of list) at.get(p)[across] = at.get(lead)[across];
-    const gap = sheetSide ? (run === 'x' ? 5 : 10) : 0.5;
-    for (let i = 1; i < order.length; i++) { const least = at.get(order[i - 1])[run] + half(order[i - 1])[n] + half(order[i])[n] + gap; if (at.get(order[i])[run] < least) at.get(order[i])[run] = least; }
+// Lining up whatever is highlighted. Every kind of thing is described the same way: its middle (or its highlighted pad), how
+// far it reaches from there, which ways it can't go, and how to move it. Things that would land on each other are nudged apart.
+function slide3(list, dx, dz) { const was = list.map(p => p.group.position.clone()); moveParts(list, dx, dz); list.forEach((p, i) => p.group.position.copy(was[i])); } // so they glide there
+function lineSet(h) {
+  const list = [], p = h.p ?? h.pin?.part, D = h.tray ? zoneOf(thing(h)) : p?.drawer ?? null, side = !!h.sheetSide; let gap = 0.5, key = null;
+  const unit = (key, at, r, move, stuck = {}, room = null) => list.push({ key, x: at.x, z: at.z, lo: { x: at.x - r.x0, z: at.z - r.z0 }, hi: { x: r.x1 - at.x, z: r.z1 - at.z }, move, stuck, room });
+  const pinOf = q => (h.pin?.part === q && picked.pins.has(h.pin) ? h.pin : [...picked.pins].find(o => o.part === q)), chosen = [...new Set([...picked.parts, ...[...picked.pins].map(q => q.part)])];
+  if (h.kind === 'label') {
+    if (!isPicked(h)) return null; key = h.p; gap = side ? 1 : 0.2;
+    for (const q of parts) if (q.onBoard && picked.labels.has(q.id + (side ? 's' : 'b')) && (side ? onPage(q) : facing(q))) { const b = labelBox(q, side); unit(q, b, around(b.x, b.z, 2 * b.hw, 2 * b.hd), (dx, dz) => { if (side) { q.sym.lab.x += dx; q.sym.lab.z += dz; drawSymbol(q); } else { [q.lab.x, q.lab.z] = rot(4 - mod4(q.turn), face({ x: b.x + dx }).x - q.x, b.z + dz - q.z); if (q.under) q.lab.x = -q.lab.x; } }); }
+  } else if (side) {
+    const lead = p ?? chosen.find(onPage); if (!lead || !chosen.includes(lead)) return null; key = lead; gap = null; // there, names and values need room too
+    for (const q of chosen) if (onPage(q)) { const pin = pinOf(q), at = pin ? symPin(pin) : q.sym, m = reachOf(q.sym); unit(q, at, around(q.sym.x, q.sym.z, 2 * m.x, 2 * m.z), (dx, dz) => { q.sym.x += dx; q.sym.z += dz; keepOnSheet(q); }); }
+  } else {
+    const onIt = m => m.hole >= 0 && m.hole < UNDER_PI, first = ['component', 'many'].includes(h.kind) ? p ?? chosen.find(q => !q.flag) : null, board = first ? first.onBoard : h.kind === 'hole' || (h.kind === 'mount' && onIt(h.m));
+    if (first ? !chosen.includes(first) : !BIG.includes(h.kind) || !isPicked(h)) return null;
+    key = first ? (picked.parts.has(first) ? first : mates(first)[0]) : h.kind === 'hole' ? 'hole' + h.i : h.kind === 'mount' ? (onIt(h.m) ? 'hole' + h.m.hole : h.m) : thing(h);
+    for (const q of chosen) { // a pad takes its part along, and the rest of a group
+      if (q.flag || q.onBoard !== board || (!board && (q.drawer ?? null) !== D)) continue; const set = picked.parts.has(q) ? [q] : mates(q); if (list.some(u => u.key === set[0])) continue;
+      const pin = board && pinOf(q), rs = set.map(o => { const f = foot(o); return around(o.x, o.z, f.w, f.d); }), r = { x0: Math.min(...rs.map(o => o.x0)), x1: Math.max(...rs.map(o => o.x1)), z0: Math.min(...rs.map(o => o.z0)), z1: Math.max(...rs.map(o => o.z1)) }, stuck = {}; for (const o of set) if (o.snapped) stuck[mod4(o.turn) % 2 ? 'x' : 'z'] = true; // a plug stays on its edge
+      unit(set[0], pin ? padRect(pin) : q, r, (dx, dz) => slide3(set, dx, dz), stuck, board ? BOARD : D ? drawerRoom(D) : matAt(q.x));
+    }
+    if (board) for (const o of holes) { if (!picked.big.has('hole' + o.id) && !MOUNTS.some(m => m.hole === o.id && picked.big.has('mount' + m.id))) continue; const q = BOARD.holes.find(q => q.id === o.id), fast = o.c >= 0; unit('hole' + o.id, o, around(o.x, o.z, o.pad + 1, o.pad + 1), (dx, dz) => { q.x += dx; q.z += dz; }, { x: fast, z: fast }, BOARD); }
+    else {
+      for (const m of MOUNTS) if (!m.stock && m.hole < 0 && !D && picked.big.has('mount' + m.id)) unit(m, m, around(m.x, m.z, 6, 6), (dx, dz) => { m.x += dx; m.z += dz; }, {}, matAt(m.x));
+      for (const t of THINGS) if (picked.big.has(bigKey(t)) && zoneOf(t) === D) { const r = t.rect(), still = t.kind === 'board' || (t.kind === 'pi' && (hatOn() || shutIn(t))) || (t.kind === 'case' && BOARD.locked && boardIn()) || (t.kind === 'paper' && BOARD.locked); gap = 5; unit(t, { x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2 }, r, (dx, dz) => { t.cargo = cargoOf(t); t.move(dx, dz); t.cargo = null; }, { x: still, z: still }, roomOf(t)); }
+    }
   }
-  for (const [p, q] of at) if (sheetSide) { p.sym.x = q.x; p.sym.z = q.z; keepOnSheet(p); } else place(p, q.x, q.z);
+  return list.length > 1 && list.some(u => u.key === key) ? { list, gap, lead: list.find(u => u.key === key) } : null;
+}
+function lineUp(h, how) {
+  const { list, gap, lead } = lineSet(h) ?? {}; if (!list) return; const at = new Map(list.map(u => [u, { x: u.x, z: u.z }])), spread = k => Math.max(...list.map(u => u[k])) - Math.min(...list.map(u => u[k])), no = () => nudge('There’s no room to line those up that way');
+  const run = how === 'row' ? 'x' : how === 'column' ? 'z' : spread('x') >= spread('z') ? 'x' : 'z', across = run === 'x' ? 'z' : 'x', g = gap ?? (run === 'x' ? 5 : 10), near = k => (lead.stuck[k] ? lead : list.filter(u => u.stuck[k]).sort((a, b) => Math.hypot(a.x - lead.x, a.z - lead.z) - Math.hypot(b.x - lead.x, b.z - lead.z))[0] ?? lead); // what can't move is what the rest line up with
+  const l = [...list].sort((a, b) => a[run] - b[run]), n = l.length, pos = u => at.get(u)[run], set = (u, v) => { if (!u.stuck[run]) at.get(u)[run] = v; }, apart = (a, b) => a.hi[run] + b.lo[run] + g;
+  if (how === 'even') l.forEach((u, i) => set(u, l[0][run] + (l[n - 1][run] - l[0][run]) * i / (n - 1)));
+  else {
+    const to = near(across)[across], s = l.indexOf(near(run)); for (const u of l) if (!u.stuck[across]) at.get(u)[across] = to;
+    const low = (u, k) => (u.room ? Math.min(u.room[k + '0'], u[k] - u.lo[k]) + u.lo[k] : -1e9), high = (u, k) => (u.room ? Math.max(u.room[k + '1'], u[k] + u.hi[k]) - u.hi[k] : 1e9);
+    for (let i = s + 1; i < n; i++) set(l[i], Math.max(pos(l[i]), pos(l[i - 1]) + apart(l[i - 1], l[i]))); for (let i = s - 1; i >= 0; i--) set(l[i], Math.min(pos(l[i]), pos(l[i + 1]) - apart(l[i], l[i + 1])));
+    for (let i = n - 1; i >= 0; i--) set(l[i], Math.min(pos(l[i]), high(l[i], run), i < n - 1 ? pos(l[i + 1]) - apart(l[i], l[i + 1]) : 1e9)); for (let i = 0; i < n; i++) set(l[i], Math.max(pos(l[i]), low(l[i], run), i ? pos(l[i - 1]) + apart(l[i - 1], l[i]) : -1e9));
+    if (l.some((u, i) => pos(u) > high(u, run) + 1e-6 || at.get(u)[across] > high(u, across) + 1e-6 || at.get(u)[across] < low(u, across) - 1e-6 || (i && pos(u) < pos(l[i - 1]) + apart(l[i - 1], u) - 1e-6))) return no();
+  }
+  commit(); const back = history[hist]; let bored = false; const moved = []; for (const u of list) { const q = at.get(u), dx = q.x - u.x, dz = q.z - u.z; if (Math.abs(dx) + Math.abs(dz) < 1e-6) continue; u.move(dx, dz); if (typeof u.key === 'string') bored = true; if (u.key.rect) moved.push(u.key); }
+  if (bored) shapeBoard(); if (!moved.length) return;
+  for (const t of moved) if (t.kind !== 'ruler') makeRoom(t); arrange(); tidyLoose(); // the rest of the bench gets out of the way
+  if (list.some(u => u.key.rect && u.key.kind !== 'ruler' && (Math.abs((u.key.rect().x0 + u.key.rect().x1) / 2 - at.get(u).x) + Math.abs((u.key.rect().z0 + u.key.rect().z1) / 2 - at.get(u).z) > 0.01 || THINGS.some(o => o !== u.key && o.kind !== 'ruler' && zoneOf(o) === zoneOf(u.key) && !clear(u.key, u.key.rect(), o, 0))))) { restore(back); no(); }
 }
 
 const PICK = 0x19d3ff, pickMat = flatMat(PICK, { transparent: true, opacity: 0.4, depthWrite: false });
@@ -2439,7 +2502,7 @@ function glowLine(l, key, on, from, y, parent, shape) { // a soft band under a h
 function menuFor(h) {
   const p = h?.p ?? h?.pin?.part, sheetSide = ['sym', 'pin', 'wire'].includes(h?.kind);
   if (h?.kind === 'label') openMenu(h);
-  else if ((p ? picked.parts.has(p) : isPicked(h)) && pickedCount() > 1) openMenu({ kind: 'many', p, sheetSide });
+  else if ((p ? picked.parts.has(p) : isPicked(h)) && pickedCount() > 1) openMenu({ kind: 'many', p, sheetSide, pin: h.pin });
   else if (p) openMenu({ kind: 'component', p, sheetSide, pin: h.pin });
   else if (h) openMenu(h.kind === 'edge' ? { kind: 'board' } : h);
   else openMenu({ kind: onMat() ? 'mat' : 'bench' });
@@ -2459,8 +2522,10 @@ function zoomTo(h) {
   const [w, d] = sheetSize();
   if (h?.kind === 'paper') glide = view(SHEET.left + SHEET.shift + w / 2, SHEET.z + SHEET.shiftZ, w / 2 + 12, d / 2 + 18, [0, 0.95, 0.3]);
   else if (h?.kind === 'box') glide = view(CARTON.x, CARTON.z, CARTON.w / 2 + 8, CARTON.d / 2 + 10);
+  else if (h?.kind === 'stencilbox') glide = view(SBOX.x, SBOX.z, CARTON.w / 2 + 8, CARTON.d / 2 + 10);
+  else if (h?.kind === 'stencil') { const r = THINGS.find(t => t.S === h.S).rect(); glide = view((r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2, (r.x1 - r.x0) / 2 + 4, (r.z1 - r.z0) / 2 + 4); }
   else if (h?.kind === 'disk') glide = view(DISK.x, DISK.z, DISK.w / 2 + 8, DISK.d / 2 + 8);
-  else if (h?.kind === 'ruler') { const r = rulerRect(); glide = view(RULER.x, RULER.z, (r.x1 - r.x0) / 2 + 4, (r.z1 - r.z0) / 2 + 6); }
+  else if (h?.kind === 'ruler') { const R = h.R ?? RULER, r = rulerRect(R); glide = view(R.x, R.z, (r.x1 - r.x0) / 2 + 4, (r.z1 - r.z0) / 2 + 6); }
   else if (h?.kind === 'lid' && !LID.on) { const r = lidRect(); glide = view((r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2, (r.x1 - r.x0) / 2 + 6, (r.z1 - r.z0) / 2 + 8); }
   else if (h?.kind === 'case' || h?.kind === 'lid') glide = view((CASE.x0 + CASE.x1) / 2, (CASE.z0 + CASE.z1) / 2, (CASE.x1 - CASE.x0) / 2 + 8, (CASE.z1 - CASE.z0) / 2 + 14);
   else if (h?.kind === 'pi') glide = view(PI.x0 + PI_W / 2, PI.z0 + PI_D / 2, PI_W / 2 + 6, PI_D / 2 + 8);
@@ -2545,6 +2610,7 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
   if (BOARD.locked && h.kind !== 'locked' && (['label', 'wire', 'trace', 'via', 'board', 'paper', 'tab', 'row'].includes(h.kind) || (h.kind === 'component' && h.p.onBoard) || h.kind === 'hole' || (h.kind === 'mount' && h.m.hole >= 0 && h.m.hole < UNDER_PI) || (h.kind === 'many' && [...picked.parts].some(p => p.onBoard)))) h = { kind: 'locked', on: h.sheetSide || ['wire', 'paper', 'tab', 'row'].includes(h.kind) ? 'paper' : 'board' };
   const again = fn => () => { fn(); commit(); openMenu(h, at); }, once = fn => () => { closeMenu(); fn(); commit(); };
   const row = (title, items) => {
+    if (!title && !items.length) return null;
     if (title) m.append(Object.assign(document.createElement('h2'), { textContent: title }));
     const d = m.appendChild(Object.assign(document.createElement('div'), { className: 'row' }));
     for (const [label, on, fn, color, off] of items) { const b = d.appendChild(Object.assign(document.createElement('button'), { textContent: label, onclick: fn, disabled: !!off })); if (on !== null) b.setAttribute('aria-pressed', on); if (color !== undefined) { const i = document.createElement('i'); i.style.background = '#' + new THREE.Color(color).getHexString(); b.prepend(i); } }
@@ -2569,7 +2635,7 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
   };
   const note = t => m.append(Object.assign(document.createElement('p'), { textContent: t }));
   const slide = (title, k, lo, hi) => { const l = m.appendChild(document.createElement('label')), i = document.createElement('input'); l.className = 'slide'; i.type = 'range'; i.min = lo; i.max = hi; i.step = 0.05; i.value = look.lamp[k]; i.oninput = () => { look.lamp[k] = +i.value; applyLook(); }; l.append(title, i); };
-  const mark = t => [isPicked(t) ? 'Remove highlight' : 'Highlight', null, once(() => togglePick(t))];
+  const fullUp = () => TRAYS.filter(t => t.of && inUse(t)).length >= 40, addTray = D => ['Add a tray', null, () => { if (D && !D.open) toggleDrawer(D); const t = newTray((D ? level(drawerFloor(D)) : h.spot) ?? { x: D ? drawerX(D) : BENCH.x, z: D ? FRONT_Z : 0 }, D); commit(); if (t) openMenu({ kind: 'tray', tray: t, fresh: true }, at); else closeMenu(); }, undefined, fullUp()];
   const tieButton = () => [PI.tied ? `Ungroup the ${PI.model} and the board` : `Group the ${PI.model} and the board`, null, once(() => { PI.tied = !PI.tied; if (PI.tied) { clearPicked(); picked.big.add('pi').add('board'); } })];
   const everywhere = () => row('', [ // on every empty place, so nothing here needs a keyboard
     ['Undo', null, () => { step(-1); openMenu(h, at); }, undefined, hist < 1], ['Redo', null, () => { step(1); openMenu(h, at); }, undefined, hist >= history.length - 1],
@@ -2612,56 +2678,56 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
       ['Reset', null, again(() => list.forEach(p => { (side ? p.sym : p).lab = freshLabel(side); drawNames(p); }))],
       list.every(p => lab(p).show) ? ['Hide', null, again(() => list.forEach(p => { lab(p).show = false; drawNames(p); }))] : ['Show', null, again(() => list.forEach(p => { lab(p).show = true; drawNames(p); }))]]);
   };
-  const whereItIs = kind => row('', [[isPicked({ kind }) ? 'Remove highlight' : 'Highlight to move it', null, once(() => togglePick({ kind }))], ['Zoom in', null, () => { closeMenu(); zoomTo({ kind }); wake(); }],
-    ['Lock board and schematic', null, once(() => { BOARD.locked = true; picked.big.clear(); })]]);
+  const lockUp = () => row('', [['Lock board and schematic', null, once(() => { BOARD.locked = true; picked.big.clear(); })]]);
   if (h.kind === 'locked') {
-    row('The board and schematic are locked', [['Unlock', null, once(() => { BOARD.locked = false; })], ['Zoom in', null, () => { closeMenu(); zoomTo({ kind: h.on }); wake(); }]]);
+    row('The board and schematic are locked', [['Unlock', null, once(() => { BOARD.locked = false; })]]);
     if (h.on === 'board') { lookInside(); units(); }
     if (anyPicked()) row('', [['Clear highlight', null, once(clearPicked)]]);
   } else if (h.kind === 'lamp') {
     const L = look.lamp;
-    row('Magnifying lamp', [[L.cover ? 'Open the cover' : 'Close the cover', null, again(() => { L.cover = !L.cover; applyLook(); })], [isPicked(h) ? 'Remove highlight' : 'Highlight to move it', null, once(() => togglePick(h))]]);
+    row('Magnifying lamp', [[L.cover ? 'Open the cover' : 'Close the cover', null, again(() => { L.cover = !L.cover; applyLook(); })]]);
     row('Magnify', [2, 3, 5].map(n => [`${n}×`, L.power === n, again(() => { L.power = n; LENS.seen = null; applyLook(); })]));
     if (real()) { slide('Lamp', 'light', 0, 1.6); slide('Room light', 'room', 0, 2.2); } else note('Its light is off in the simple look.');
     if (real()) row('Color of the light', Object.keys(TONES).map(t => [t, L.tone === t, again(() => { L.tone = t; applyLook(); }), TONES[t]]));
     if (L.cover) note('With the cover on, the magnifier takes no extra work from your computer.');
     everywhere();
   } else if (h.kind === 'device') {
-    row(DEVICES[h.model].name, [mark(h)]); note(`${dblWord(true)} it, then drag it onto the bench. Its socket is next to it: put that on your board, and the board clicks onto the controller.`);
+    row(DEVICES[h.model].name, []); note(`${dblWord(true)} it, then drag it onto the bench. Its socket is next to it: put that on your board, and the board clicks onto the controller.`);
     everywhere();
   } else if (h.kind === 'tray') {
-    const t = h.tray; row(t.of ? `${t.name}, a copy` : t.name, [...(t.out ? [] : [['Move to the bench', null, once(() => moveTray(t, true))]]), ['Add a copy to the bench', null, once(() => moveTray(copyTray(t.of ?? t.id), true)), undefined, TRAYS.filter(t => t.of && inUse(t)).length >= 40], ...(t.of ? [['Remove this copy', null, once(() => { dropTray(t); arrange(); })]] : t.out ? [['Put it back in its drawer', null, once(() => moveTray(t, false))]] : [])]);
-    row('', [mark(h), ['Zoom in', null, () => { closeMenu(); zoomTo(h); wake(); }]]);
+    const t = h.tray, own = ownTray(t); if (own) field('Tray', t.name, '', s => { if (!s) return false; sizeTray(t, t.w, t.d, s); }, 24);
+    row(own ? '' : t.of ? `${t.name}, a copy` : t.name, [...(t.out ? [] : [['Move to the bench', null, once(() => moveTray(t, true))]]), ...(own ? [['Remove this tray', null, once(() => { dropTray(t); arrange(); tidyLoose(); })]] : [['Add a copy to the bench', null, once(() => moveTray(copyTray(t.of ?? t.id), true)), undefined, fullUp()]]), ...(own ? [] : t.of ? [['Remove this copy', null, once(() => { dropTray(t); arrange(); })]] : t.out ? [['Put it back in its drawer', null, once(() => moveTray(t, false))]] : [])]);
+    note(`${h.fresh ? '' : dblWord(true) + ' it, then d'}${h.fresh ? 'D' : ''}rag a side or corner to resize it.${own ? ' Parts you drop in it stay, and dragging one out again gives a copy.' : ''}`);
     everywhere();
   } else if (h.kind === 'drawer') {
     const D = h.D, full = stackOf(D.table).length >= DRAWER.most, own = D.id.startsWith('x'), empty = drawerEmpty(D);
     field('Drawer', D.name, '', t => { if (!t) return false; D.name = t; nameDrawer(D); }, 28);
-    row('', [[D.open ? 'Close it' : 'Open it', null, () => { closeMenu(); toggleDrawer(D); }], ['Add a drawer', null, () => { const N = addDrawer(D.table, D); commit(); openMenu({ kind: 'drawer', D: N, fresh: true }, at); }, undefined, full], ['Zoom in', null, () => { closeMenu(); if (!D.open) toggleDrawer(D); zoomTo(h); wake(); }], [isPicked(h) ? 'Remove highlight' : 'Highlight to move it', null, once(() => togglePick(h))]]);
+    row('', [[D.open ? 'Close it' : 'Open it', null, () => { closeMenu(); toggleDrawer(D); }], ['Add a drawer', null, () => { const N = addDrawer(D.table, D); commit(); openMenu({ kind: 'drawer', D: N, fresh: true }, at); }, undefined, full], addTray(D)]);
     const d = row('Color', Object.entries(DRAWER_COLORS).map(([t, c]) => [t, D.color === t, again(() => { D.color = t; paintDrawer(D); }), c])); custom(d, DRAWER_COLORS[D.color] ?? D.color, c => { D.color = c; paintDrawer(D); });
     if (DRAWERS.some(o => o.color !== D.color)) row('', [['Every drawer this color', null, again(() => { for (const o of DRAWERS) { o.color = D.color; paintDrawer(o); } })]]);
     if (own) row('', [['Remove this drawer', null, once(() => dropDrawer(D)), undefined, !empty]]); if (own && !empty) note('Empty it first to remove it.');
     if (own && empty) note('Drag parts or trays in here. Dragging a part out again gives a copy.');
     everywhere();
   } else if (h.kind === 'ruler') {
-    row('Ruler, 15 cm', [['Turn', null, again(() => { turnRuler(); settle(thing(h), 1); arrange(); })], mark({ kind: 'ruler' }), ['Zoom in', null, () => { closeMenu(); zoomTo(h); wake(); }]]);
+    row(h.R.name, [['Turn', null, again(() => { turnRuler(h.R); settle(thing(h), 1); arrange(); })]]);
     everywhere();
   } else if (h.kind === 'mount') {
     const k = h.m, on = onHoles(), free = freeHoles().length;
-    if (k.stock) row(MOUNT_NAMES[k.kind], [mark(h)]);
+    if (k.stock) row(MOUNT_NAMES[k.kind], []);
     if (k.stock) note(`${dblWord(true)} one, then drag it onto a mounting hole of the board or of a controller. The tray never runs out.`);
     if (!k.stock) row(`${MOUNT_NAMES[k.kind]}, length`, LENGTHS.map(n => [`${n} mm`, k.len === n, again(() => { for (const q of k.hole >= 0 ? on : [k]) q.len = n; })]));
     if (k.hole >= 0 && on.length > 1) note('Every mount on the board changes together, so it stays level.');
     const does = [];
     if (free && !BOARD.locked) does.push([on.length ? 'Fill the other holes' : 'Put one in every hole', null, once(() => fillHoles(k))]);
     if (k.hole >= 0 && on.length > 1) does.push(['Remove them all', null, once(() => on.forEach(dropMount))]);
-    if (!k.stock) does.push(['Remove', null, once(() => dropMount(k))], mark(h));
+    if (!k.stock) does.push(['Remove', null, once(() => dropMount(k))]);
     if (does.length) row('', does);
     everywhere();
   } else if (h.kind === 'pi') {
     const kin = Object.keys(DEVICES).filter(n => DEVICES[n].fits === DEVICES[PI.model].fits); row(devName(), kin.length < 2 ? [] : kin.map(n => [n, PI.model === n, again(() => { PI.model = n; syncPi(); if (!hatOn()) { settle(piThing, 2); tidyLoose(); } arrange(); const known = l => l.filter(k => PI_PORTS[n].some(q => q.name === k)); PI.cables = known(PI.cables); PI.noHole = known(PI.noHole); })]));
     if (h.say) note(h.say);
     for (const b of bumpFor({ pi: true })) note(b.text);
-    row('', [...(hatOn() ? [] : [['Make my board a hat', null, () => { const say = makeHat(); commit(); if (say) openMenu({ kind: 'pi', say }, at); else closeMenu(); }]]), mark({ kind: 'pi' }), tieButton(), ['Zoom in', null, () => { closeMenu(); zoomTo(h); wake(); }], ['Put it away', null, once(() => { stowDevice(); arrange(); }), undefined, BOARD.locked && hatOn()]]);
+    row('', [...(hatOn() ? [] : [['Make my board a hat', null, () => { const say = makeHat(); commit(); if (say) openMenu({ kind: 'pi', say }, at); else closeMenu(); }]]), tieButton(), ['Put it away', null, once(() => { stowDevice(); arrange(); }), undefined, BOARD.locked && hatOn()]]);
     const flip = (list, n) => again(() => { const i = PI[list].indexOf(n); if (i < 0) PI[list].push(n); else PI[list].splice(i, 1); });
     row('Cables plugged in', PI_PORTS[PI.model].filter(q => q.port.cable).map(q => [q.name, PI.cables.includes(q.name), flip('cables', q.name)]));
     row('Holes in the project box', PI_PORTS[PI.model].filter(q => q.name !== 'microSD').map(q => [q.name, !PI.noHole.includes(q.name), flip('noHole', q.name)]));
@@ -2672,7 +2738,7 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
     row('Lid for the project box', []);
     field('Name on the lid', LID.name, 'My project', t => { LID.name = t; drawDecal(); }, 32);
     if (LID.on && lidOnY() > CASE.h + 0.05) note(`It can't close: the board sticks out by ${len(lidOnY() - CASE.h, 1)}.`);
-    row('', [lidButton(), mark({ kind: 'lid' }), ['Zoom in', null, () => { closeMenu(); zoomTo(h); wake(); }]]);
+    row('', [lidButton()]);
     everywhere();
   } else if (h.kind === 'case') {
     const size = m.appendChild(document.createElement('h2')), l = document.createElement('label'), i = document.createElement('input'), tell = document.createElement('p');
@@ -2683,14 +2749,12 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
     row('Holes for connectors', [['Closed', !CASE.open, again(() => { CASE.open = false; })], ['Open at the top', CASE.open, again(() => { CASE.open = true; })]]);
     row('3D printing', [['Export box and lid', null, () => exportPrint(t => openMenu({ kind: 'case', print: t }, at))]]); if (h.print) note(h.print);
     row('Color', Object.entries(CASE_COLORS).map(([t, c]) => [t, CASE.color === t, again(() => { CASE.color = t; arrange(); }), c]));
-    row('', [[isPicked({ kind: 'case' }) ? 'Remove highlight' : 'Highlight to move it', null, once(() => togglePick({ kind: 'case' }))], ['Zoom in', null, () => { closeMenu(); zoomTo(h); wake(); }]]);
     everywhere();
   } else if (h.kind === 'box') {
     row('Who makes this board?', [['Undecided', !BOARD.fab, again(() => chooseFab(null))], ...Object.keys(FABS).map(f => [f, BOARD.fab === f, again(() => chooseFab(f))])]);
-    const r = rulesOf(BOARD.fab); row('', [mark({ kind: 'box' })]);
-    layerRow();
+    const r = rulesOf(BOARD.fab);
+    layerRow(); colors();
     if (r) {
-      colors();
       row('Metal finish', r.finishes.map(f => [FINISHES[f][0], BOARD.finish === f, again(() => { BOARD.finish = f; paintBoard(); }), FINISHES[f][1]]));
       if (issues.length) {
         row(`${issues.length} to fix`, issues.slice(0, 6).map(i => [i.text, null, () => { closeMenu(); glide = view(face(i).x, i.z, 9, 7); cameraTouched = true; wake(); }]));
@@ -2701,6 +2765,18 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
       note(`Limits: traces ${len(r.trace)}, gaps ${len(r.space)}, ${len(r.edge)} from the edge, ${r.text ? `text ${len(r.text)} tall` : 'no published text size'}. From their site, ${CHECKED}.`);
     }
     if (BOARD.locked) { m.querySelectorAll('button[aria-pressed]').forEach(b => { b.disabled = true; }); note('The board is locked. Right-click it to unlock.'); }
+    everywhere();
+  } else if (h.kind === 'stencilbox') {
+    const sides = [0, 3].filter(k => pasteOf(k).length || STENCILS.some(s => s.side === k)), name = k => (k ? 'bottom' : 'top'), any = [0, 3].some(k => pasteOf(k).length), say = t => openMenu({ kind: 'stencilbox', say: t }, at);
+    row('Stencils', sides.map(k => { const s = STENCILS.find(s => s.side === k); return s ? [`Remove the ${name(k)} one`, null, again(() => { setStencils(STENCILS.filter(o => o !== s).map(o => [o.side, o.x, o.z, o.on])); arrange(); update(); })] : [sides.length > 1 || k ? `Generate ${name(k)}` : 'Generate', null, once(() => { makeStencil(k); update(); })]; }));
+    if (h.say) note(h.say); if (!any) note('A stencil has an opening for every surface pad. There are none on the board yet.');
+    row('Made of', Object.entries(SHEETS).map(([k, [t, c]]) => [t, SBOX.mat === k, again(() => { SBOX.mat = k; arrange(); }), c]));
+    if (SBOX.mat === 'Printed') { row('Thickness', [0.15, 0.2, 0.3].map(n => [len(n), SBOX.thick === n, again(() => { SBOX.thick = n; arrange(); })])); row('Rim that fits around the board', [['With', SBOX.rim, again(() => { SBOX.rim = true; arrange(); })], ['Without', !SBOX.rim, again(() => { SBOX.rim = false; arrange(); })]]); }
+    row('Export', [['Files for OSH Stencils', null, () => { commit(); download(`${fileName()}-stencil.zip`, zip(stencilFiles()), 'application/zip'); say('Exported the paste layers and the outline. You choose the material and size on their site.'); }, undefined, !any], ['File for 3D printing', null, () => exportStencil(say), undefined, !any]]);
+    everywhere();
+  } else if (h.kind === 'stencil') {
+    const s = h.S, no = whyNot(s); row(sideName(s), [s.on ? ['Take it off the board', null, once(() => { liftStencil(s); update(); })] : ['Put it on the board', null, once(() => { s.on = true; arrange(); update(); }), undefined, !!no], ['Remove', null, once(() => { setStencils(STENCILS.filter(o => o !== s).map(o => [o.side, o.x, o.z, o.on])); arrange(); update(); })]]);
+    note(`${s.count} opening${s.count === 1 ? '' : 's'}. It changes along with the board.${!s.on && no ? ` ${no}.` : ''}${s.on ? ' Parts in its way are hidden while it’s on.' : ''}`);
     everywhere();
   } else if (h.kind === 'disk') {
     const all = savedHere(), names = Object.keys(all).sort((a, b) => all[b].saved - all[a].saved), say = t => openMenu({ kind: 'disk', say: t }, at), taken = () => Object.hasOwn(savedHere(), DISK.name) && DISK.from !== DISK.name;
@@ -2716,20 +2792,18 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
     row('Export', [['Files for manufacturing', null, () => { commit(); download(`${fileName()}-manufacturing.zip`, zip(boardFiles()), 'application/zip'); const w = notReady(); say(`Exported. Check the board maker’s preview before you order.${w.length ? ` Worth a look first: ${w.join(', ')}.` : ''}`); }],
       ['Box for 3D printing', null, () => exportPrint(say)], ['Picture of this view', null, () => { picture(); say('Look for it in your downloads.'); }]]);
     if (DISK.from && Object.hasOwn(all, DISK.from)) row('', [[h.sure === 'delete' ? `Really delete “${DISK.from}”?` : `Delete the saved “${DISK.from}”`, null, () => { if (h.sure !== 'delete') { openMenu({ kind: 'disk', sure: 'delete' }, at); return; } const now = savedHere(); delete now[DISK.from]; keepSaves(now); DISK.from = DISK.state = null; paintDisk(); say('Deleted. The board on your bench is still here.'); }]]);
-    row('', [mark({ kind: 'disk' })]);
     everywhere();
   } else if (h.kind === 'label') {
     fixes(issues.filter(i => i.label && i.p === h.p));
     m.append(Object.assign(document.createElement('h2'), { textContent: h.p.spec.ref }));
-    labelRow([h.p], h.sheetSide, h.sheetSide ? [] : [['Turn', null, again(() => { h.p.lab.turn ^= 1; })]]); row('', [mark(h)]);
+    labelRow([h.p], h.sheetSide, h.sheetSide ? [] : [['Turn', null, again(() => { h.p.lab.turn ^= 1; })]]);
   } else if (h.kind === 'many') {
     const all = [...picked.parts], ps = all.filter(p => !p.flag), fs = all.filter(p => p.flag), ls = links.filter(l => live(l) && (picked.links.has(linkKey(l)) || (picked.parts.has(l.a.part) && picked.parts.has(l.b.part))));
-    const say = (n, w) => n && `${n} ${w}${n > 1 ? 's' : ''}`, lead = h.p ?? all[0], here = all.filter(p => (h.sheetSide ? onPage(p) : !p.flag && p.onBoard === lead?.onBoard));
+    const say = (n, w) => n && `${n} ${w}${n > 1 ? 's' : ''}`;
     const together = ps.length > 1 && ps[0].team && ps.every(p => p.team === ps[0].team), acts = [];
     if (ps.length > 1 && !together) acts.push(['Group', null, again(() => { const n = Math.max(0, ...parts.map(p => p.team)) + 1; ps.forEach(p => { p.team = n; }); })]);
     if (ps.some(p => p.team)) acts.push(['Ungroup', null, again(() => ps.forEach(p => { p.team = 0; }))]);
     row([say(ps.length, 'part'), say(fs.length, 'symbol'), say(pickedLinks().length, 'trace')].filter(Boolean).join(' and ') + ' highlighted', acts);
-    if (here.length > 1) row('Line up with this one', [['In a row', null, again(() => lineUp(lead, 'row', h.sheetSide))], ['In a column', null, again(() => lineUp(lead, 'column', h.sheetSide))], ...(here.length > 2 ? [['Space evenly', null, again(() => lineUp(lead, 'even', h.sheetSide))]] : [])]);
     if (ps.some(p => K(p) === 'led')) lights(ps.filter(p => K(p) === 'led'));
     if (h.sheetSide && all.length) sheets(all);
     if (ps.length) labelRow(ps, h.sheetSide);
@@ -2747,11 +2821,12 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
     const d = row(h.kind === 'bench' ? 'Bench' : 'Mat', Object.entries(SURFACES[h.kind]).map(([t, [c]]) => [t, look[h.kind] === t, again(() => { look[h.kind] = t; applyLook(); }), c]));
     custom(d, swatch(h.kind).color, c => { look[h.kind] = c; applyLook(); });
     if (h.kind === 'mat') paste();
+    row('', [addTray(null)]);
     benchMenu(row, once, tableAt(h.spot?.x ?? BENCH.x));
     everywhere();
   } else if (h.kind === 'tab') {
     const q = pages.find(q => q.id === h.id);
-    if (h.id === HELP.id) row(HELP.name, [['Turn to this page', null, once(() => showPage(HELP.id))], ['Zoom in', null, () => { closeMenu(); showPage(HELP.id); zoomTo({ kind: 'paper' }); wake(); }]]);
+    if (h.id === HELP.id) row(HELP.name, [['Turn to this page', null, once(() => showPage(HELP.id))]]);
     else if (!q) row('Add to the clipboard', [['Schematic', 'schematic'], ['Notes page', 'notes']].map(([t, kind]) => [t, null, () => { const n = addPage(kind); commit(); openMenu({ kind: 'tab', id: n.id, fresh: true }, at); }]));
     else {
       field('Name', q.name, '', t => { if (!t || pages.some(o => o !== q && o.name.toLowerCase() === t.toLowerCase())) return false; q.name = t; layPaper(); }, 20);
@@ -2762,11 +2837,11 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
     }
     everywhere();
   } else if (h.kind === 'row') {
-    const l = h.list, lead = l[0], all = l.every(p => picked.parts.has(p));
+    const l = h.list, lead = l[0];
     row(`${l.length} × ${lead.spec.label}, ${lead.spec.size}`, []);
     field(['r', 'c', 'l', 'pot', 'xtal'].includes(lead.spec.kind) ? 'Value' : 'Part number', lead.value, 'optional', t => { for (const p of l) { p.value = t; drawNames(p); } });
     sheets(l);
-    row('', [[all ? 'Remove highlight' : 'Highlight', null, () => { closeMenu(); doubled({ kind: 'row', list: l }); }], ['Show on the board', null, () => { closeMenu(); clearPicked(); for (const p of l) picked.parts.add(p); zoomTo({ kind: 'board' }); wake(); }]]);
+    row('', [['Show on the board', null, () => { closeMenu(); clearPicked(); for (const p of l) picked.parts.add(p); zoomTo({ kind: 'board' }); wake(); }]]);
     everywhere();
   } else if (h.kind === 'component' && h.p.flag) {
     const f = h.p, mine = links.filter(l => l.a.part === f || l.b.part === f), same = flags.filter(o => netKey(o) === netKey(f)).length;
@@ -2778,9 +2853,9 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
     row('Kind', Object.entries(FLAGS).map(([k, t]) => [t, f.flag === k, again(() => { f.flag = k; f.sym.turn = 0; drawSymbol(f); keepOnSheet(f); })]));
     if (mine.length) traceColor(mine[0]);
     if (schematics().length > 1) sheets([f]);
-    row('', [['Turn', null, again(() => turnSymbol(f))], ['Duplicate', null, once(() => { clearPicked(); copyFlags([f], new Map()); })], mark({ p: f }), ...(mine.length ? [['Disconnect', null, once(() => mine.forEach(disconnect))]] : []), ['Remove', null, once(() => deleteParts([f]))]]);
+    row('', [['Turn', null, again(() => turnSymbol(f))], ['Duplicate', null, once(() => { clearPicked(); copyFlags([f], new Map()); })], ...(mine.length ? [['Disconnect', null, once(() => mine.forEach(disconnect))]] : []), ['Remove', null, once(() => deleteParts([f]))]]);
   } else if (h.kind === 'component' && h.p.stock) {
-    const set = mates(h.p); row(set.length > 1 ? kitOf(h.p).name : `${h.p.spec.label}, ${h.p.spec.size}`, [['Put one on the board', null, once(() => copyParts(set, 'board')), undefined, shut()], copyOf(set), mark(h)]);
+    const set = mates(h.p); row(set.length > 1 ? kitOf(h.p).name : `${h.p.spec.label}, ${h.p.spec.size}`, [['Put one on the board', null, once(() => copyParts(set, 'board')), undefined, shut()], copyOf(set)]);
     note(`Or ${dblWord()} it, then drag one out. The tray never runs out.`);
     everywhere();
   } else if (h.kind === 'component') {
@@ -2811,8 +2886,7 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
     if (h.sheetSide) sheets(mates(p));
     if (p.onBoard) labelRow([p], h.sheetSide);
     const set = mates(p), what = set.length > 1 ? ' group' : '';
-    const does = [['Duplicate' + what, null, once(() => copyParts(set))], copyOf(set), ...(p.onBoard && !shut() ? [[`Place on ${p.under ? 'top' : 'bottom'}`, null, once(() => flipSide(set))]] : []), ...(set.length < 2 && !h.sheetSide && !p.snapped ? [['Turn', null, again(() => turn(p))]] : []), ...(h.sheetSide && set.length < 2 ? [['Turn', null, again(() => turnSymbol(p))]] : []), ['Remove' + what, null, once(() => deleteParts(set))], mark({ p })];
-    if (h.pin) { const [label, ...rest] = mark({ pin: h.pin }); does.push([`${label} ${isPicked(h) ? 'from' : 'only'} ${h.pin.name || 'pin ' + h.pin.n}`, ...rest]); }
+    const does = [['Duplicate' + what, null, once(() => copyParts(set))], copyOf(set), ...(p.onBoard && !shut() ? [[`Place on ${p.under ? 'top' : 'bottom'}`, null, once(() => flipSide(set))]] : []), ...(set.length < 2 && !h.sheetSide && !p.snapped ? [['Turn', null, again(() => turn(p))]] : []), ...(h.sheetSide && set.length < 2 ? [['Turn', null, again(() => turnSymbol(p))]] : []), ['Remove' + what, null, once(() => deleteParts(set))]];
     if (anyPicked()) does.push(['Clear highlight', null, once(clearPicked)]);
     if (p.team) does.push(['Ungroup', null, once(() => mates(p).forEach(q => { q.team = 0; }))]);
     if (mine.length) does.push(['Disconnect everything', null, once(() => mine.forEach(disconnect))]);
@@ -2826,9 +2900,9 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
     row('Paper size', Object.keys(SIZES).map(s => [{ Letter: 'Letter 8.5 × 11', Tabloid: 'Tabloid 11 × 17', Legal: 'Legal 8.5 × 14' }[s] ?? s, paper.size === s, set({ size: s })]));
     row('Direction', [['Tall', !paper.wide, set({ wide: false })], ['Wide', paper.wide, set({ wide: true })]]);
     row('Grid dots', [['Show', paper.grid, set({ grid: true })], ['Hide', !paper.grid, set({ grid: false })]]);
-    whereItIs('paper');
+    lockUp();
     everywhere();
-  } else if (h.kind === 'wire') { traceColor(h.l); row('', [...(h.l.routed || onPaper(h.l) ? [] : [['Draw the trace', null, once(() => addTrace(h.l))]]), mark(h), ...(h.l.hand ? [['Tidy this wire', null, once(() => { h.l.hand = null; h.l.wsig = ''; })]] : []), ['Disconnect', null, once(() => disconnect(h.l))]]); }
+  } else if (h.kind === 'wire') { traceColor(h.l); row('', [...(h.l.routed || onPaper(h.l) ? [] : [['Draw the trace', null, once(() => addTrace(h.l))]]), ...(h.l.hand ? [['Tidy this wire', null, once(() => { h.l.hand = null; h.l.wsig = ''; })]] : []), ['Disconnect', null, once(() => disconnect(h.l))]]); }
   else if (h.kind === 'via') {
     const v = drills(h.l)[h.i], { d, hole } = viaSize(h.l, v), round = n => Math.round(n * 100) / 100;
     fixes(issues.filter(i => i.l === h.l));
@@ -2849,12 +2923,12 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
     traceColor(h.l);
     thickness([h.l]);
     corners([h.l], 'Corners');
-    row('', [mark(h), ['Remove trace, keep connection', null, once(() => { h.l.routed = false; plainPoints(h.l); h.l.path = null; h.l.sig = ''; })], ['Disconnect', null, once(() => disconnect(h.l))]]);
+    row('', [['Remove trace, keep connection', null, once(() => { h.l.routed = false; plainPoints(h.l); h.l.path = null; h.l.sig = ''; })], ['Disconnect', null, once(() => disconnect(h.l))]]);
   } else if (h.kind === 'hole') {
     const q = BOARD.holes.find(o => o.id === h.i), all = BOARD.holes, corner = q.c >= 0;
     row('Mounting hole', Object.keys(HOLES).map(s => [s, q.s === s, again(() => { q.s = s; shapeBoard(); }), undefined, shut()]));
     note(`${len(HOLES[q.s], 1)} across, so ${q.s === 'M2.5' ? 'an M2.5' : `an ${q.s}`} screw slips through.`);
-    row('', [...(all.some(o => o.s !== q.s) ? [['Make them all this size', null, again(() => { for (const o of all) o.s = q.s; shapeBoard(); }), undefined, shut()]] : []), ['Remove', null, once(() => removeHoles([q.id]))], ...(corner ? [] : [mark(h)])]);
+    row('', [...(all.some(o => o.s !== q.s) ? [['Make them all this size', null, again(() => { for (const o of all) o.s = q.s; shapeBoard(); }), undefined, shut()]] : []), ['Remove', null, once(() => removeHoles([q.id]))]]);
     if (corner) note('Highlight the board, then drag this hole to move the corner. Over a controller it clicks onto the hole below.');
   } else if (h.kind === 'board') {
     lookInside();
@@ -2862,12 +2936,18 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
     units();
     const gone = [0, 1, 2, 3].some(c => !BOARD.holes.some(q => q.c === c));
     row('Mounting holes', [['Add one here', null, once(() => addHole(h.spot)), undefined, shut()], ...(gone ? [['Put the corner holes back', null, once(addCorners), undefined, shut()]] : []), ...(BOARD.holes.length ? [['Remove them all', null, once(() => removeHoles(BOARD.holes.map(q => q.id)))]] : [])]);
-    colors();
     const list = links.filter(l => l.routed && !l.a.part.stock);
     if (list.length) corners(list, 'Corners on every trace');
     else row('Corners on new traces', [['45°', !roundCorners, false], ['Rounded', roundCorners, true]].map(([t, on, r]) => [t, on, again(() => { roundCorners = r; })]));
-    whereItIs('board');
+    lockUp();
     everywhere();
+  }
+  const lined = h.kind !== 'locked' && lineSet(h); // the same choice for anything highlighted together, right under the title
+  if (lined) {
+    const top = m.querySelector('h2'), end = m.lastChild, all = k => lined.list.every(u => u.stuck[k]), holed = lined.list.some(u => u.stuck.x && typeof u.key === 'string');
+    row('Line up with this one', [['In a row', null, again(() => lineUp(h, 'row')), undefined, all('z')], ['In a column', null, again(() => lineUp(h, 'column')), undefined, all('x')], ...(lined.list.length > 2 ? [['Space evenly', null, again(() => lineUp(h, 'even')), undefined, all('x') && all('z')]] : [])]);
+    if (holed) note(all('x') ? 'Holes in the corners stay there. Drag one to resize the board.' : 'The hole in the corner stays there, so the others line up with it.');
+    const put = []; for (let q = end?.nextSibling; q; q = q.nextSibling) put.push(q); const after = top?.nextElementSibling?.className === 'row' ? top.nextElementSibling : top; if (after) after.after(...put); else m.prepend(...put);
   }
   m.hidden = false;
   if ((h.kind === 'lid' || h.fresh || (h.kind === 'paper' && pageNow().kind === 'notes')) && !pointer.touch) setTimeout(() => { const i = m.querySelector('input[type=text], textarea'); i?.focus(); if (h.fresh) i?.select(); }); // ready to type
@@ -2930,6 +3010,7 @@ function labels() {
     else if (h.kind === 'rim' || h.type === 'pull') tag(n, h.type && h.d > 150 ? 'Let go for a new bench' : `Pull to the ${h.side === 'l' ? 'left' : 'right'} for another bench`, pointer, -30);
     else if (h.type === 'drawer') tag(n, h.D.name, pointer, -30);
     else if (overTray(act)) tag(n, 'Let go to put it away', pointer, -40);
+    else if (act?.type === 'part' && act.moved && inOwn(act.p)) tag(n, `Into “${inOwn(act.p).name}”`, pointer, -40);
     else if (act?.D && act.moved) tag(n, `Into the drawer “${act.D.name}”`, pointer, -40);
     else if (over && overBoard(over.x, over.z)) tag(n, 'Take the lid off to put parts on the board', pointer, -40);
     else if ((h.kind === 'lid' && !LID.name) || h.type === 'lid') tag(n, h.type ? (LID.on ? 'Lid on' : h.over ? 'Line it up with the box' : 'Lid') : `Lid, ${pointer.touch ? 'press and hold' : 'right-click'} to name it`, pointer, -30);
@@ -2941,11 +3022,12 @@ function labels() {
     else if (h.kind === 'label' || h.type === 'label') tag(n, h.type && h.corner ? (h.sheetSide ? `${Math.round(h.p.sym.lab.size * 100)}%` : `${len(h.p.lab.size)} tall`) : `${h.p.spec.ref} label`, pointer, -30);
     else if (h.kind === 'tab') tag(n, [...pages, HELP].find(q => q.id === h.id)?.name ?? 'Add a schematic or a notes page', pointer, -30);
     else if (h.kind === 'device') tag(n, DEVICES[h.model].name, pointer, -34);
+    else if (h.type === 'size' || (h.kind === 'tray' && h.rim)) { const t = h.tray; tag(n, `Drag to resize, ${size2(t.w, t.d)}`, pointer, -30); }
     else if (h.kind === 'tray') tag(n, h.tray.name, pointer, -30);
     else if (h.kind === 'drawer') { if (h.front) tag(n, isPicked(h) ? `${h.D.name}, drag up or down` : h.D.open ? 'Close the drawer' : h.D.name, pointer, -30); }
     else if (h.kind === 'mount' && h.m.stock) tag(n, MOUNT_NAMES[h.m.kind], pointer, -34);
     else if (h.kind === 'mount' || h.type === 'mount') tag(n, `${MOUNT_NAMES[h.m.kind]}, ${h.m.len} mm` + (h.type && h.m.hole < 0 && !h.onPi && h.over ? (covered() ? ', take the lid off first' : BOARD.locked ? ', the board is locked' : ', drop it on a hole') : ''), pointer, -34);
-    else if (h.kind === 'ruler') tag(n, 'Ruler', pointer, -30);
+    else if (h.kind === 'ruler') tag(n, h.R.name.split(',')[0], pointer, -30);
     else if (h.kind === 'case' || h.type === 'case') tag(n, (h.rim && loose(h) ? 'Drag to resize, inside: ' : 'Inside: ') + caseSize(), pointer, -30);
     else if (h.type === 'move' && h.what.kind === 'board' && overCase() && LID.on) tag(n, 'Take the lid off the project box first', pointer, -40);
     else if (h.type === 'move' && h.what.kind === 'board' && overCase() && !boardFits()) tag(n, 'Too big for the project box. Drag its sides to make it larger', pointer, -40);
@@ -2953,6 +3035,8 @@ function labels() {
     else if (h.type === 'move' && h.what.kind === 'board' && touching(boardRect(), piRect(), 0) && !piSpot()) tag(n, `Not a hat yet. ${pointer.touch ? 'Press and hold' : 'Right-click'} the ${DEVICES[PI.model].fits === 'pi' ? 'Pi' : PI.model} to make it one`, pointer, -40);
     else if (h.type === 'move' && h.what.kind === 'pi' && piOverCase() && LID.on && !piIn()) tag(n, 'Take the lid off the project box first', pointer, -40);
     else if (h.kind === 'pi') tag(n, shutIn(h) ? `Take the lid off to move the ${devName()}` : `${devName()}${bumpFor({ pi: true })[0] ? ` · ${bumpFor({ pi: true })[0].text}` : ''}`, pointer, -30);
+    else if (h.kind === 'stencilbox') tag(n, 'Stencils', pointer, -30);
+    else if (h.kind === 'stencil') tag(n, `${sideName(h.S)}, ${h.S.count} opening${h.S.count === 1 ? '' : 's'}`, pointer, -30);
     else if (h.kind === 'disk') tag(n, `${DISK.name}: ${diskStatus().toLowerCase()}`, pointer, -30);
     else if (h.kind === 'box') tag(n, BOARD.fab ? `${BOARD.fab}, ${BOARD.layers} layers, ${fabStatus()}` : 'Choose who makes this board', pointer, -30);
     else if (h.type === 'hole') tag(n, h.lined ? `Lined up with the ${devName()}` : `Mounting hole, ${holeAt(h.i)?.s ?? ''}`, pointer, -34);
@@ -3067,7 +3151,7 @@ function addExtras(p) {
   for (const q of p.pins) if (q.name !== 'EP') {
     const m = new THREE.Mesh(dome, q.solder = p.solderMat.clone());
     m.scale.set(q.w * 0.46, Math.min(0.2, Math.min(q.w, q.d) * 0.3), q.d * 0.46); m.position.set(q.x, 0.035, q.z); m.receiveShadow = true; p.solder.add(m);
-    if (q.hole) { m.scale.y = Math.min(0.7, Math.min(q.w, q.d) * 0.4); const low = new THREE.Mesh(dome, q.solder); low.scale.copy(m.scale); low.scale.y *= -1; low.position.set(q.x, -BOARD.t - 0.035, q.z); p.solder.add(low); }
+    if (q.hole) { m.scale.y = Math.min(0.7, Math.min(q.w, q.d) * 0.4); const low = new THREE.Mesh(dome, q.solder); low.scale.copy(m.scale); low.scale.y *= -1; low.position.set(q.x, -BOARD.t - 0.035, q.z); const fill = new THREE.Mesh(tubeGeometry(q.hole[0] - 0.05, q.hole[1] - 0.05, 0.03, -BOARD.t - 0.03), q.solder); fill.position.set(q.x, 0, q.z); q.solder.side = THREE.DoubleSide; p.solder.add(low, fill); } // solder fills the hole around the leg
   }
   const L = [], x = w / 2, z = d / 2;
   if (p.spec.silk) L.push(...p.spec.silk);
@@ -3090,7 +3174,7 @@ function dressPart(p) { // things that sit on the board next to a part, or under
   for (const o of [p.group, p.ring, p.shade]) if (o && o.parent !== to) to.add(o);
   ride(p.pads, true); ride(p.label, true);
   const g = p.group.position, f = foot(p), ground = restingOn(p), lift = Math.max(0, g.y - ground);
-  p.shade.visible = real() && !eased && !p.spec.strips && !p.under && !(p.onBoard && hid.has('parts')); p.label.visible = p.onBoard && p.lab.show && !hid.has('silk'); p.group.visible = !(p.onBoard && hid.has('parts')); p.solder.visible = real() && !hid.has('solder'); p.outline.visible = real() && !hid.has('silk');
+  p.shade.visible = real() && !eased && !p.spec.strips && !p.under && !(p.onBoard && (noParts() || veiled(p))); p.label.visible = p.onBoard && p.lab.show && !hid.has('silk'); p.group.visible = !(p.onBoard && (noParts() || veiled(p))); p.solder.visible = real() && !hid.has('solder') && !(p.onBoard && veiled(p)); p.outline.visible = real() && !hid.has('silk');
   p.shade.position.set(g.x, ground + (p.onBoard ? 0.048 : 0.03), g.z); p.shade.rotation.y = p.angle; p.shade.material.opacity = 0.6 / (1 + lift * 1.6);
   const away = 0.35 + p.lab.size / 2;
   let x = p.x, z = p.z - f.d / 2 - away;
@@ -3110,15 +3194,16 @@ const carton = new THREE.Group(), lid = new THREE.Group(); scene.add(carton);
 const kraft = std({ color: 0xb58a5a, roughness: 0.92 }), stickerCanvas = Object.assign(document.createElement('canvas'), { width: 800, height: 230 });
 const stickerMap = new THREE.CanvasTexture(stickerCanvas); stickerMap.colorSpace = THREE.SRGBColorSpace; stickerMap.anisotropy = 8;
 const cartonShade = contact(CARTON.w, CARTON.d, 0.03, 0.55);
-{
+const stencilCarton = new THREE.Group(), stencilLid = new THREE.Group(), slipCanvas = Object.assign(document.createElement('canvas'), { width: 800, height: 230 }), slipMap = new THREE.CanvasTexture(slipCanvas); scene.add(stencilCarton); slipMap.colorSpace = THREE.SRGBColorSpace; slipMap.anisotropy = 8;
+[[carton, lid, stickerMap], [stencilCarton, stencilLid, slipMap]].forEach(([carton, lid, label]) => {
   const { w, d, h } = CARTON, t = 1.6, wall = (parent, a, b, c, x, y, z) => { put(parent, new THREE.BoxGeometry(a, b, c), kraft, x, y, z).castShadow = true; };
   wall(carton, w, t, d, 0, t / 2, 0);
   for (const s of [-1, 1]) { wall(carton, t, h - t, d, s * (w - t) / 2, (h + t) / 2, 0); wall(carton, w - 2 * t, h - t, t, 0, (h + t) / 2, s * (d - t) / 2); }
   lid.position.set(0, h, -d / 2); carton.add(lid);
   wall(lid, w + 1, t, d + 1, 0, t / 2 + 0.02, d / 2); wall(lid, w - 6, 9, 0.8, 0, -4.4, d / 2 + d / 2 - 2.4);
   put(lid, new THREE.BoxGeometry(16, 0.1, d + 1.1), std({ color: 0xd9bd8b, roughness: 0.3 }), 0, t + 0.08, d / 2);
-  put(carton, new THREE.PlaneGeometry(80, 23), new THREE.MeshStandardMaterial({ map: stickerMap, roughness: 0.7 }), 0, h / 2, d / 2 + 0.06);
-}
+  put(carton, new THREE.PlaneGeometry(80, 23), new THREE.MeshStandardMaterial({ map: label, roughness: 0.7 }), 0, h / 2, d / 2 + 0.06);
+});
 const fabStatus = () => (!BOARD.fab ? '' : issues.length ? `${issues.length} to fix` : 'everything fits');
 function paintSticker() {
   const g = stickerCanvas.getContext('2d'), W = 800, font = (n, b) => `${b} ${n}px "Segoe UI", system-ui, sans-serif`;
@@ -3133,6 +3218,7 @@ function moveLid(k) {
   const to = !BOARD.fab ? -1.8 : issues.length ? -0.42 : 0;
   lid.rotation.x += (to - lid.rotation.x) * k;
   if (Math.abs(to - lid.rotation.x) > 0.002) wake();
+  const up = STENCILS.length ? -1.8 : 0; stencilLid.rotation.x += (up - stencilLid.rotation.x) * k; if (Math.abs(up - stencilLid.rotation.x) > 0.002) wake(); // opens once something has come out of it
 }
 
 // ---------- the bench makes room as the board changes size ----------
@@ -3172,6 +3258,89 @@ const diskMap = new THREE.CanvasTexture(diskCanvas); diskMap.colorSpace = THREE.
   flatten(put(disk, new THREE.PlaneGeometry(70, 50), new THREE.MeshStandardMaterial({ map: diskMap, roughness: 0.8 }), 0, h + 0.06, z - 28));
 }
 THINGS.push({ kind: 'disk', rect: () => around(DISK.x, DISK.z, DISK.w + 1, DISK.d + 1), move(dx, dz) { DISK.x += dx; DISK.z += dz; } });
+// ---------- stencils ----------
+// A thin sheet with an opening for every surface pad, for spreading solder paste. It's drawn from the same list the paste
+// layer of the Gerber files uses, and again whenever that changes. Lying on the board it hides the parts on that side, so you
+// see the bare pads through it.
+const SBOX = { x: 462, z: 200, mat: 'Polyimide', thick: 0.2, rim: true }, STENCILS = [], STENCIL_EDGE = 8, sboxShade = contact(CARTON.w, CARTON.d, 0.03, 0.55), SHEETS = { Polyimide: ['Polyimide, see-through', '#d98a1f'], Steel: ['Stainless steel', '#b9bec2'], Printed: ['3D printed', '#4d8fd1'] };
+const sheetMats = { Polyimide: std({ color: 0xe0901c, roughness: 0.3, transparent: true, opacity: 0.62 }), Steel: std({ color: 0xc0c5c9, metalness: 0.9, roughness: 0.34 }), Printed: std({ color: 0x4d8fd1, roughness: 0.6 }) };
+THINGS.push({ kind: 'stencilbox', rect: () => around(SBOX.x, SBOX.z, CARTON.w + 1, CARTON.d + 1), move(dx, dz) { SBOX.x += dx; SBOX.z += dz; } });
+const pasteOf = side => parts.filter(p => p.onBoard && !inHand(p)).flatMap(p => p.pins).filter(q => !q.hole && padLayer(q) === side).map(padRect); // where paste goes
+const sheetT = () => (SBOX.mat === 'Printed' ? SBOX.thick : 0.1), rimH = () => (SBOX.mat === 'Printed' && SBOX.rim ? Math.max(0.6, BOARD.t - 0.3) : 0), sideName = s => (s.side ? 'Bottom stencil' : 'Top stencil');
+const veiled = p => STENCILS.some(s => s.on && (!!s.side === !!p.under || p.pins[0].hole)); // it's under a stencil, or its legs would come up through one
+const rightWay = s => !!s.side === flipped;
+function stencilThing(S) { return { kind: 'stencil', S, rect: () => { const w = BOARD.w + 2 * STENCIL_EDGE, d = BOARD.d + 2 * STENCIL_EDGE; return S.on ? around(BOARD.cx, BOARD.cz, w, d) : around(S.x, S.z, w, d); }, move(dx, dz) { if (!S.on) { S.x += dx; S.z += dz; } } }; }
+function setStencils(list) { // [side, x, z, on the board?]
+  for (const s of [...STENCILS]) if (!list.some(q => q[0] === s.side)) { STENCILS.splice(STENCILS.indexOf(s), 1); THINGS.splice(THINGS.findIndex(t => t.S === s), 1); s.group.traverse(o => o.geometry?.dispose()); s.group.removeFromParent(); s.shade.removeFromParent(); picked.big.delete('stencil' + s.side); }
+  for (const [side, x, z, on] of list) { let s = STENCILS.find(s => s.side === side); if (!s) { s = { side, group: new THREE.Group(), shade: contact(1, 1, 0.024, 0.35), y: 0, sig: '' }; STENCILS.push(s); THINGS.push(stencilThing(s)); } Object.assign(s, { x, z, on: !!on }); }
+}
+function makeStencil(side) { // out of the box, next to it
+  const w = BOARD.w + 2 * STENCIL_EDGE; setStencils([...STENCILS.map(s => [s.side, s.x, s.z, s.on]), [side, SBOX.x - CARTON.w / 2 - 6 - w / 2, SBOX.z, false]]); const t = THINGS.at(-1), IN = matAt(SBOX.x), r = t.rect();
+  t.move(Math.max(0, IN.x0 - r.x0), Math.max(0, IN.z0 - r.z0) + Math.min(0, IN.z1 - r.z1)); settle(t, 5);
+  if (THINGS.some(o => o !== t && o.kind !== 'ruler' && !zoneOf(o) && touching(o.rect(), t.rect(), 0)) || !within(t.rect(), grow(IN, 0.5))) { setStencils(STENCILS.filter(s => s !== t.S).map(s => [s.side, s.x, s.z, s.on])); nudge('There’s no room for it on the bench'); return; }
+  arrange(); tidyLoose();
+}
+function liftStencil(s) { // off the board, back next to its box
+  s.on = false; s.x = SBOX.x - CARTON.w / 2 - 6 - BOARD.w / 2 - STENCIL_EDGE; s.z = SBOX.z; settle(THINGS.find(t => t.S === s), 5); arrange(); tidyLoose();
+}
+const whyNot = s => (!rightWay(s) ? 'Flip the board first, that stencil is for the other side' : boardIn() || covered() ? 'Take the board out of its box first' : '');
+function dragStencil(a, at) {
+  const s = a.what.S, f = a.from, IN = matAt((f.x0 + f.x1) / 2 + at.x - a.at.x), w = f.x1 - f.x0, d = f.z1 - f.z0; s.on = false;
+  s.x = Math.max(IN.x0 + w / 2, Math.min(IN.x1 - w / 2, (f.x0 + f.x1) / 2 + Math.round(at.x - a.at.x))); s.z = Math.max(IN.z0 + d / 2, Math.min(IN.z1 - d / 2, (f.z0 + f.z1) / 2 + Math.round(at.z - a.at.z)));
+  if (Math.hypot(s.x - BOARD.cx, s.z - BOARD.cz) < 7) { const no = whyNot(s); if (no) nudge(no); else s.on = true; } // it lines itself up
+  arrange();
+}
+function drawStencils() {
+  if (!act && STENCILS.some(s => s.on && boardIn())) for (const s of STENCILS) if (s.on) liftStencil(s);
+  for (const s of STENCILS) {
+    const pads = pasteOf(s.side), W = BOARD.w + 2 * STENCIL_EDGE, D = BOARD.d + 2 * STENCIL_EDGE, m = s.side ? -1 : 1, t = sheetT(), h = rimH(), list = pads.map(q => ({ x: (q.x - BOARD.cx) * m, z: q.z - BOARD.cz, hw: q.hw, hd: q.hd })), sig = JSON.stringify([W, D, SBOX.mat, t, h, list]);
+    if (sig === s.sig) continue; s.sig = sig; s.count = list.length; s.thin = list.filter(q => Math.min(q.hw, q.hd) * 2 < 0.4).length; s.group.traverse(o => { o.geometry?.dispose(); if (o.material?.map) { o.material.map.dispose(); o.material.dispose(); } }); s.group.clear();
+    const shape = roundedRect(-W / 2, W / 2, -D / 2, D / 2, 3), done = [];
+    for (const q of list) { if (Math.abs(q.x) + q.hw > W / 2 - 0.2 || Math.abs(q.z) + q.hd > D / 2 - 0.2 || done.some(o => Math.abs(o.x - q.x) < o.hw + q.hw + 0.01 && Math.abs(o.z - q.z) < o.hd + q.hd + 0.01)) continue; done.push(q); shape.holes.push(new THREE.Path([[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([a, b]) => new THREE.Vector2(q.x + a * q.hw, b * q.hd - q.z)))); }
+    const mat = sheetMats[SBOX.mat], plate = flatten(put(s.group, new THREE.ExtrudeGeometry(shape, { depth: t, bevelEnabled: false }), mat)); plate.castShadow = SBOX.mat !== 'Polyimide'; plate.renderOrder = 3;
+    if (h) { const ring = roundedRect(-BOARD.w / 2 - 2.2, BOARD.w / 2 + 2.2, -BOARD.d / 2 - 2.2, BOARD.d / 2 + 2.2, 2.2); ring.holes.push(roundedRect(-BOARD.w / 2 - 0.2, BOARD.w / 2 + 0.2, -BOARD.d / 2 - 0.2, BOARD.d / 2 + 0.2, 2)); flatten(put(s.group, new THREE.ExtrudeGeometry(ring, { depth: h, bevelEnabled: false }), mat, 0, -h)); }
+    const word = text(s.side ? 'Bottom' : 'Top', 3.4, 0, D / 2 - STENCIL_EDGE / 2 + 0.6, 0, SBOX.mat === 'Printed' ? '#ffffff' : '#2a2320'); word.position.y = t + 0.03; word.renderOrder = 4; s.group.add(word);
+  }
+}
+function moveStencils(soft) { // eased towards where they belong. On the board they ride along with it, also when it's flipped
+  for (const s of STENCILS) {
+    const held = act?.type === 'move' && act.what.S === s && act.moved && !s.on, g = s.group, to = s.on ? deck : scene, h = rimH(), y = s.on ? (s.side ? -0.07 : BOARD.t + 0.07) : h + (held ? topY() + 1.5 : 0.06), x = s.on ? BOARD.cx : s.x, z = s.on ? BOARD.cz : s.z;
+    if (g.parent !== to) { if (g.parent && s.on) g.position.set(x, y + (s.side ? -3 : 3), z); else if (g.parent) g.position.set(x, topY() + 2, z); else g.position.set(x, y + 12, z); to.add(g); g.rotation.z = s.on && s.side ? Math.PI : 0; }
+    const near = (k, v) => { const d = v - g.position[k]; if (Math.abs(d) < 0.004) g.position[k] = v; else { g.position[k] += d * (held && k !== 'y' ? 1 : soft); wake(); } }; if (s.on) { g.position.x = x; g.position.z = z; near('y', y); } else { near('x', x); near('y', y); near('z', z); }
+    if (s.shade.parent !== scene) scene.add(s.shade); s.shade.visible = real() && !s.on; s.shade.position.set(g.position.x, 0.024, g.position.z); s.shade.scale.set((BOARD.w + 2 * STENCIL_EDGE) * 128 / 72, (BOARD.d + 2 * STENCIL_EDGE) * 128 / 72, 1);
+  }
+}
+function stencilAt(before) { // the one under the mouse, if nothing is in front of it
+  for (const s of STENCILS) {
+    if (s.on && (!rightWay(s) || (picked.big.has('board') && !picked.big.has('stencil' + s.side)))) continue; // with the board highlighted, you get the board
+    const at = level(s.on ? boardTop() + 0.15 : s.group.position.y + 0.1), r = THINGS.find(t => t.S === s).rect(); if (at && at.dist < before && at.x > r.x0 && at.x < r.x1 && at.z > r.z0 && at.z < r.z1) return { kind: 'stencil', S: s };
+  }
+  return null;
+}
+let slipSig = '';
+function paintSlip() {
+  const n = STENCILS.reduce((n, s) => n + (s.count ?? 0), 0), line = STENCILS.length ? `${SHEETS[SBOX.mat][0].split(',')[0]}, ${n} opening${n === 1 ? '' : 's'}` : matchMedia('(pointer: coarse)').matches ? 'Press and hold to make one' : 'Right-click to make one'; if (line === slipSig) return; slipSig = line;
+  const g = slipCanvas.getContext('2d'), W = 800, font = (n, b) => `${b} ${n}px "Segoe UI", system-ui, sans-serif`; g.fillStyle = '#fbfaf6'; g.fillRect(0, 0, W, 230); g.strokeStyle = '#c9c4b8'; g.lineWidth = 4; g.strokeRect(2, 2, W - 4, 226);
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#1d2326'; g.font = font(92, 600); g.fillText('Stencils', W / 2, 82); g.font = font(50, 400); g.fillStyle = '#4a5358'; g.fillText(line, W / 2, 172); slipMap.needsUpdate = true; wake();
+}
+const stencilFiles = () => Object.fromEntries(Object.entries(boardFiles()).filter(([n]) => /\.GKO$/.test(n) || (/\.GTP$/.test(n) && pasteOf(0).length) || (/\.GBP$/.test(n) && pasteOf(3).length)));
+function stencilPrint() { // flat side down on the printer, with the rim standing up
+  const files = {}, W = BOARD.w + 2 * STENCIL_EDGE, D = BOARD.d + 2 * STENCIL_EDGE, t = SBOX.thick, h = SBOX.rim ? Math.max(0.6, BOARD.t - 0.3) : 0;
+  try {
+    for (const side of [0, 3]) {
+      const pads = pasteOf(side), m = side ? 1 : -1; if (!pads.length) continue; let plate = flat(outline(W, D, 3));
+      for (const q of pads) { const x = (q.x - BOARD.cx) * m, y = BOARD.cz - q.z; plate = S(plate.subtract(flat([[x - q.hw, y - q.hd], [x + q.hw, y - q.hd], [x + q.hw, y + q.hd], [x - q.hw, y + q.hd]]))); }
+      let body = S(plate.extrude(t)); if (h) body = join([body, S(S(S(flat(outline(BOARD.w + 4.4, BOARD.d + 4.4, 2.2)).subtract(flat(outline(BOARD.w + 0.4, BOARD.d + 0.4, 2)))).extrude(h + 0.01)).translate([0, 0, t - 0.01]))]);
+      files[`${fileName()}-stencil-${side ? 'bottom' : 'top'}.stl`] = stl(body);
+    }
+  } finally { sweep(); }
+  return files;
+}
+async function exportStencil(say) {
+  commit(); say('Getting it ready…'); await loadSolid(); if (!solid) return say('That needs an internet connection the first time. Nothing was exported.');
+  try { const thin = [0, 3].flatMap(pasteOf).filter(q => Math.min(q.hw, q.hd) * 2 < 0.4).length, files = stencilPrint(), names = Object.keys(files); if (names.length === 1) download(names[0], files[names[0]], 'model/stl'); else download(`${fileName()}-stencils.zip`, zip(files), 'application/zip'); say(`Exported in millimetres, flat side down.${thin ? ` ${thin} opening${thin > 1 ? 's are' : ' is'} narrower than 0.4 mm, which most printers can’t keep open.` : ''}`); }
+  catch (e) { console.warn(e); say('Something went wrong making the file, so nothing was exported.'); }
+}
 // ---------- mounts, which hold the board up by its corner holes ----------
 // A mount on a hole belongs to the board: it moves, resizes and flips with it. They share one length so the board stays level.
 const LENGTHS = [5, 6, 8, 10, 11, 12, 15, 20, 25], MOUNT_NAMES = { screw: 'Screw mount', snap: 'Snap mount' };
@@ -3666,8 +3835,20 @@ const postCount = () => (piIn() ? underPi().length : 0) + (boardIn() && !hatOn()
 
 // ---------- the ruler ----------
 // It lies on top of whatever is under it, so you can lay it right across the board. Millimetres on one edge, inches on the other.
-const RULER = { w: 150, d: 20, x: -13, z: 74, turn: 0 }, ruler = new THREE.Group(), rulerShade = contact(RULER.w, RULER.d, 0.03, 0.4); scene.add(ruler);
-const rulerRect = () => (RULER.turn % 2 ? around(RULER.x, RULER.z, RULER.d, RULER.w) : around(RULER.x, RULER.z, RULER.w, RULER.d));
+// The tiny one is for pads and pins: half millimetres on one edge, mils on the other.
+const RULER = { name: 'Ruler, 15 cm', w: 150, d: 20, x: -13, z: 74, turn: 0 }, TINY = { name: 'Tiny ruler, millimetres and mils', w: 32, d: 9, x: -72, z: 57, turn: 0 }, RULERS = [RULER, TINY];
+for (const R of RULERS) { R.group = new THREE.Group(); R.shade = contact(R.w, R.d, 0.03, 0.4); scene.add(R.group); }
+const ruler = RULER.group, rulerRect = (R = RULER) => (R.turn % 2 ? around(R.x, R.z, R.d, R.w) : around(R.x, R.z, R.w, R.d));
+function tinyMarks() {
+  const { w, d } = TINY, k = 64, c = Object.assign(document.createElement('canvas'), { width: w * k, height: d * k }), g = c.getContext('2d'), font = n => `600 ${n * k}px "Segoe UI", system-ui, sans-serif`;
+  g.fillStyle = '#dadcdd'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#15181a'; g.textBaseline = 'middle'; const tick = (mm, len, top, wide = 4) => { if (mm < w - 0.05) g.fillRect(mm * k - wide / 2, top ? 0 : c.height - len * k, wide, len * k); };
+  g.textAlign = 'center'; g.font = font(1.5); for (let i = 1; i < w * 2; i++) { tick(i / 2, i % 2 ? 0.9 : i % 10 ? 1.5 : 2.1, true); if (i % 10 === 0) g.fillText(i / 2, i / 2 * k, 3.05 * k); }
+  g.font = font(1.05); for (let i = 1; i * 10 * MIL < w; i++) { tick(i * 10 * MIL, i % 10 ? i % 5 ? 0.7 : 1.2 : 1.8, false, 3); if (i % 10 === 0 && i * 10 * MIL < w - 1) g.fillText(i * 10, i * 10 * MIL * k, c.height - 2.6 * k); }
+  g.textAlign = 'left'; g.font = font(1.05); g.fillText('mm', 0.35 * k, 3.1 * k); g.font = font(0.85); g.fillText('mil', 0.3 * k, c.height - 2.6 * k);
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 16;
+  put(TINY.group, new THREE.BoxGeometry(w, 0.5, d), steel, 0, 0.25, 0).castShadow = true; flatten(put(TINY.group, new THREE.PlaneGeometry(w, d), std({ map, metalness: 0.25, roughness: 0.5 }), 0, 0.515, 0));
+}
+tinyMarks();
 {
   const k = 16, c = Object.assign(document.createElement('canvas'), { width: RULER.w * k, height: RULER.d * k }), g = c.getContext('2d'), H = c.height;
   g.fillStyle = '#d3d6d8'; g.fillRect(0, 0, c.width, H); g.globalAlpha = 0.06; for (let y = 0; y < H; y += 2) { g.fillStyle = y % 4 ? '#fff' : '#000'; g.fillRect(0, y, c.width, 1 + y % 3); } g.globalAlpha = 1;
@@ -3680,14 +3861,14 @@ const rulerRect = () => (RULER.turn % 2 ? around(RULER.x, RULER.z, RULER.d, RULE
   put(ruler, new THREE.BoxGeometry(RULER.w, 0.8, RULER.d), steel, 0, 0.4, 0).castShadow = true;
   flatten(put(ruler, new THREE.PlaneGeometry(RULER.w, RULER.d), std({ map, metalness: 0.25, roughness: 0.5 }), 0, 0.82, 0));
 }
-THINGS.push({ kind: 'ruler', rect: rulerRect, move(dx, dz) { RULER.x += dx; RULER.z += dz; } });
-function turnRuler(a) { // a quarter turn about its middle, also while you're holding it
-  RULER.turn = mod4(RULER.turn + 1);
-  if (a) { const f = a.from, x = (f.x0 + f.x1) / 2, z = (f.z0 + f.z1) / 2; a.from = around(x, z, f.z1 - f.z0, f.x1 - f.x0); } else { const r = rulerRect(), IN = matAt(RULER.x); moveTo(THINGS.find(t => t.kind === 'ruler'), Math.max(IN.x0, Math.min(IN.x1 - r.x1 + r.x0, r.x0)), Math.max(MAT_IN.z0, Math.min(MAT_IN.z1 - r.z1 + r.z0, r.z0))); }
+for (const R of RULERS) THINGS.push({ kind: 'ruler', R, rect: () => rulerRect(R), move(dx, dz) { R.x += dx; R.z += dz; } });
+function turnRuler(R, a) { // a quarter turn about its middle, also while you're holding it
+  R.turn = mod4(R.turn + 1);
+  if (a) { const f = a.from, x = (f.x0 + f.x1) / 2, z = (f.z0 + f.z1) / 2; a.from = around(x, z, f.z1 - f.z0, f.x1 - f.x0); } else { const r = rulerRect(R), IN = matAt(R.x); moveTo(THINGS.find(t => t.R === R), Math.max(IN.x0, Math.min(IN.x1 - r.x1 + r.x0, r.x0)), Math.max(MAT_IN.z0, Math.min(MAT_IN.z1 - r.z1 + r.z0, r.z0))); }
 }
-function rulerRest() { // the height of the tallest thing under it
-  const r = rulerRect(), under = q => touching(r, q, 0); let y = 0; const up = n => { y = Math.max(y, n); };
-  for (const t of THINGS) if (t.kind !== 'ruler' && under(t.rect())) up(t.kind === 'board' ? boardTop() + (flipped ? mountLength() : 0) : { tray: 4.8, pi: piRest() + PI_T + 16, paper: CLIP.t + 0.2, disk: DISK.h + 0.7, case: LID.on ? lidOnY() + LID_T : CASE.h, lid: LID_LIP + LID_T, box: 0 }[t.kind]);
+function rulerRest(R) { // the height of the tallest thing under it
+  const r = rulerRect(R), under = q => touching(r, q, 0); let y = 0; const up = n => { y = Math.max(y, n); }; if (R === TINY && under(rulerRect())) up(ruler.position.y + 0.84);
+  for (const t of THINGS) if (t.kind !== 'ruler' && under(t.rect())) up(t.kind === 'board' ? boardTop() + (flipped ? mountLength() : 0) : { tray: 4.8, pi: piRest() + PI_T + 16, paper: CLIP.t + 0.2, disk: DISK.h + 0.7, case: LID.on ? lidOnY() + LID_T : CASE.h, lid: LID_LIP + LID_T, box: 0, stencilbox: 0, stencil: t.S?.on ? topY() + 0.3 : rimH() + 0.4 }[t.kind]);
   if (under({ ...THINGS[1].rect(), z1: THINGS[1].rect().z0 + CLIP.top + 4 })) up(CLIP.t + 8);
   for (const p of parts) { const f = foot(p); if (!(p.onBoard && flipped) && under(around(p.x, p.z, f.w, f.d))) up(p.spec.h + (p.onBoard ? topY() : restingOn(p))); }
   for (const m of MOUNTS) { if (m.hole >= UNDER_PI) continue; const h = m.hole >= 0 ? holeAt(m.hole) : m; if (!(m.hole >= 0 && flipped) && under(around(h.x, h.z, 5, 5))) up(m.hole >= 0 ? topY() + 2 : m.len + 3 + (trayAt(m.x, m.z) ? TRAY_FLOOR : 0)); }
@@ -3702,7 +3883,7 @@ const riseTo = () => {
   return boardRest(piBase());
 };
 let caseUp = 0;
-function moveBench(dt) { // slide the mounts, the ruler and the box towards where they belong
+function moveBench(dt) { moveStencils(1 - Math.exp(-dt * 12)); // slide the mounts, the ruler and the box towards where they belong
   const fast = 1 - Math.exp(-dt * 28), soft = 1 - Math.exp(-dt * 18), near = (o, k, to, by) => { const d = to - o[k]; if (Math.abs(d) < 0.004) o[k] = to; else { o[k] += d * by; wake(); } };
   for (const m of MOUNTS) {
     if (m.stock) continue;
@@ -3719,9 +3900,11 @@ function moveBench(dt) { // slide the mounts, the ruler and the box towards wher
     const lit = (act?.m ?? hover?.m) === m;
     m.shade.visible = real() && !(on && flipped); m.shade.position.set(on ? h.x : g.x, (on ? riseNow - m.len : trayAt(m.x, m.z) ? TRAY_FLOOR : 0) + 0.03, on ? h.z : g.z); m.shade.material.opacity = lit ? 0.75 : 0.5;
   }
-  near(ruler.position, 'y', rulerRest() + (act?.type === 'move' && act.what.kind === 'ruler' && act.moved ? 1 : 0), soft); ruler.position.x = RULER.x; ruler.position.z = RULER.z;
-  let spin = -RULER.turn * Math.PI / 2 - ruler.rotation.y; spin = Math.atan2(Math.sin(spin), Math.cos(spin)); if (Math.abs(spin) > 0.002) { ruler.rotation.y += spin * soft; wake(); } else ruler.rotation.y = -RULER.turn * Math.PI / 2;
-  rulerShade.position.set(RULER.x, Math.max(0.03, ruler.position.y - 0.02), RULER.z); rulerShade.rotation.y = ruler.rotation.y; rulerShade.material.opacity = ruler.position.y > 0.5 ? 0 : 0.4;
+  for (const R of RULERS) {
+    const g = R.group; near(g.position, 'y', rulerRest(R) + (act?.type === 'move' && act.what.R === R && act.moved ? 1 : 0), soft); g.position.x = R.x; g.position.z = R.z;
+    let spin = -R.turn * Math.PI / 2 - g.rotation.y; spin = Math.atan2(Math.sin(spin), Math.cos(spin)); if (Math.abs(spin) > 0.002) { g.rotation.y += spin * soft; wake(); } else g.rotation.y = -R.turn * Math.PI / 2;
+    R.shade.position.set(R.x, Math.max(0.03, g.position.y - 0.02), R.z); R.shade.rotation.y = g.rotation.y; R.shade.material.opacity = g.position.y > 0.5 ? 0 : 0.4;
+  }
   movePi(near, fast); moveCords(); drawCase();
   const carried = holding('case') && !act.what.cargo && ((overCase() && !boardIn()) || (piOverCase() && !piIn()));
   const c = { y: caseUp }; near(c, 'y', carried ? topY() + 5 : 0, soft); caseUp = caseBody.position.y = c.y;
@@ -3742,7 +3925,7 @@ function moveBench(dt) { // slide the mounts, the ruler and the box towards wher
   }
 }
 // Where the newer things start, for boards saved before they existed.
-const START = { copies: {}, trays: Object.fromEntries(TRAYS.map(t => [t.id, [t.x, t.z, t.out ? 1 : 0, t.drawer.id]])), drawers: DRAWERS.map(D => [D.id, D.name, D.table, D.color]), benches: [0, 0], ruler: [RULER.x, RULER.z, 0], case: { x0: CASE.x0, x1: CASE.x1, z0: CASE.z0, z1: CASE.z1, h: CASE.h, color: CASE.color }, mounts: [], lid: { ...LID }, pi: { ...PI, noHole: [], cables: [...PI.cables] } };
+const START = { copies: {}, trays: Object.fromEntries(TRAYS.map(t => [t.id, [t.x, t.z, t.out ? 1 : 0, t.drawer.id]])), drawers: DRAWERS.map(D => [D.id, D.name, D.table, D.color]), benches: [0, 0], ruler: [RULER.x, RULER.z, 0], tiny: [TINY.x, TINY.z, 0], sbox: { ...SBOX }, stencils: [], case: { x0: CASE.x0, x1: CASE.x1, z0: CASE.z0, z1: CASE.z1, h: CASE.h, color: CASE.color }, mounts: [], lid: { ...LID }, pi: { ...PI, noHole: [], cables: [...PI.cables] } };
 const clockTime = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const diskStatus = () => (!DISK.state ? 'Not saved yet' : DISK.state === history[hist] ? `Saved, ${clockTime(DISK.when)}` : 'Changed since the last save');
 let diskSig = '';
@@ -3774,10 +3957,10 @@ function openSave(str) { // puts a saved bench back; returns false, with nothing
       for (const a of s.parts) { const o = a[16]; if (o?.drawer !== undefined && !ids.has(o.drawer)) delete o.drawer; }
     } else { delete s.things.drawers; delete s.things.benches; delete s.things.drawer; }
     const twins = {}; if (s.v >= 6 && s.things.copies) { // copies get whatever names are free here
-      const q = Object.entries(s.things.copies); if (q.length > 40) throw Error('odd trays'); for (const [id, of] of q) if (Object.hasOwn(kept, id) && TRAYS.some(t => t.id === of && !t.of)) { const t = freeCopy(of, Object.keys(twins)); twins[t.id] = [of, kept[id]]; }
+      const q = Object.entries(s.things.copies); if (q.length > 40) throw Error('odd trays'); for (const [id, of] of q) if (Object.hasOwn(kept, id) && (of === 'own' || TRAYS.some(t => t.id === of && !t.of))) { const t = freeCopy(of, Object.keys(twins)); twins[t.id] = [of, kept[id]]; }
     }
     s.things.copies = Object.fromEntries(Object.entries(twins).map(([id, [of]]) => [id, of]));
-    if (!old) { for (const id of Object.keys(kept)) if (/^copy\d+$/.test(id)) delete kept[id]; for (const [id, [, at]] of Object.entries(twins)) kept[id] = at; s.things.trays = {}; for (const t of TRAYS) if (Object.hasOwn(kept, t.id)) { const [x, z, out, id] = kept[t.id]; num(x, z); if (!out && (!(s.v >= 5) || (!(s.v >= 7) && id === HOME.get(t)?.id))) continue; const n = s.v >= 5 ? (s.things.drawers.find(d => d[0] === id)?.[2] ?? 0) * STRIDE : 0, r = drawerRoom(DRAWERS[0]), wide = BENCH.most * STRIDE; if (out ? !within(around(x, z, t.w, t.d), { ...grow(MAT_IN, 1), x0: MAT_IN.x0 - wide - 230, x1: MAT_IN.x1 + wide + 230 }) : !within(around(x, z, t.w, t.d), grow({ ...r, x0: BENCH.x - DRAWER.w / 2 + n, x1: BENCH.x + DRAWER.w / 2 + n }, 1))) continue; s.things.trays[t.id] = [x, z, out ? 1 : 0, id]; } }
+    if (!old) { for (const id of Object.keys(kept)) if (/^copy\d+$/.test(id)) delete kept[id]; for (const [id, [, at]] of Object.entries(twins)) kept[id] = at; s.things.trays = {}; for (const t of TRAYS) if (Object.hasOwn(kept, t.id)) { const [x, z, out, id] = kept[t.id], [w, d] = [[4, t.w0, 24], [5, t.d0, 18]].map(([i, own, low]) => { const n = kept[t.id][i]; return Number.isFinite(n) && n >= (ownTray(t) ? low : own) - 1e-6 && n <= 400 ? n : own; }), more = w !== t.w0 || d !== t.d0 || ownTray(t) ? [w, d, ...(ownTray(t) ? [String(kept[t.id][6] ?? '').slice(0, 24) || 'My tray'] : [])] : []; num(x, z); if (!out && (!(s.v >= 5) || (!(s.v >= 7) && id === HOME.get(t)?.id))) continue; const n = s.v >= 5 ? (s.things.drawers.find(d => d[0] === id)?.[2] ?? 0) * STRIDE : 0, r = drawerRoom(DRAWERS[0]), wide = BENCH.most * STRIDE; if (out ? !within(around(x, z, w, d), { ...grow(MAT_IN, 1), x0: MAT_IN.x0 - wide - 230, x1: MAT_IN.x1 + wide + 230 }) : !within(around(x, z, w, d), grow({ ...r, x0: BENCH.x - DRAWER.w / 2 + n, x1: BENCH.x + DRAWER.w / 2 + n }, 1))) { delete s.things.copies[t.id]; continue; } s.things.trays[t.id] = [x, z, out ? 1 : 0, id, ...more]; } }
     num(s.board.x0, s.board.x1, s.board.z0, s.board.z1, s.board.ox, s.board.oz, old ? s.things.trays : 0, s.things.box, s.things.paper, s.things.disk);
     if (s.board.holes) {
       if (!Array.isArray(s.board.holes) || s.board.holes.length > 60) throw Error('odd holes');
@@ -3796,6 +3979,9 @@ function openSave(str) { // puts a saved bench back; returns false, with nothing
     if (s.things.pi) { const q = s.things.pi; q.len ??= 5; num(q.x0, q.z0, q.len); own(PI_PORTS, q.model); const known = l => (Array.isArray(l) ? l.filter(n => PI_PORTS[q.model].some(o => o.name === n)) : []); if (q.len < 3 || q.len > 40) throw Error('odd Pi'); s.things.pi = { x0: q.x0, z0: q.z0, model: q.model, tied: q.tied === true, noHole: known(q.noHole), cables: known(q.cables), out: s.v >= 5 ? q.out === true : q.tied === true || ![-128, -184].includes(q.x0) || q.z0 !== -10 || (s.board.x0 < q.x0 + 85 && s.board.x1 > q.x0 && s.board.z0 < q.z0 + 56 && s.board.z1 > q.z0) }; // a Pi used to lie there whether you wanted it or not
       if (!(s.v >= 3) && s.things.mounts) for (const i of [0, 1, 2, 3]) s.things.mounts.push([q.x0, q.z0, q.len, UNDER_PI + i, 0]); // it used to stand on four of its own
       if (!s.things.pi.out && s.things.mounts) s.things.mounts = s.things.mounts.filter(m => m[3] < UNDER_PI); }
+    if (s.things.sbox) { const q = s.things.sbox; num(q.x, q.z, q.thick); own(SHEETS, q.mat); if (!(q.thick >= 0.1 && q.thick <= 0.4)) throw Error('odd stencil'); s.things.sbox = { x: q.x, z: q.z, mat: q.mat, thick: q.thick, rim: q.rim !== false }; }
+    if (s.things.stencils) { const q = s.things.stencils; if (!Array.isArray(q) || q.length > 2 || q.some(o => ![0, 3].includes(o[0])) || new Set(q.map(o => o[0])).size !== q.length) throw Error('odd stencils'); num(q); }
+    if (s.things.tiny) { if (!Array.isArray(s.things.tiny) || s.things.tiny.length !== 3) throw Error('odd ruler'); num(s.things.tiny); }
     if (s.things.case) s.things.case.open = s.things.case.open === true;
     if (!(s.v >= 2)) { // trays used to hold the only copy of each part. What was still in one is there anyway
       s.parts = s.parts.filter(a => a[6] || !s.things.trays.some(([x, z], i) => Math.abs(a[3] - x) < OLD_TRAYS[i][0] / 2 && Math.abs(a[4] - z) < OLD_TRAYS[i][1] / 2));
@@ -3928,13 +4114,13 @@ function notReady() { // what to know before sending files off
 }
 function picture() { drawScene(); canvas.toBlob(b => b && download(`${fileName()}.png`, b, 'image/png')); }
 
-const thing = h => THINGS.find(t => t.kind === h.kind && t.tray === h.tray);
+const thing = h => THINGS.find(t => t.kind === h.kind && t.tray === h.tray && t.R === h.R && t.S === h.S);
 const touching = (a, b, gap) => a.x0 < b.x1 + gap && a.x1 > b.x0 - gap && a.z0 < b.z1 + gap && a.z1 > b.z0 - gap;
 const moveTo = (t, x0, z0) => { const r = t.rect(); if (Math.abs(r.x0 - x0) + Math.abs(r.z0 - z0) > 1e-6) t.move(x0 - r.x0, z0 - r.z0); };
 const clear = (a, r, b, gap) => !touching(r, b.rect(), gap) || (a.kind === 'board' && b.kind === 'case' && !LID.on && within(r, grow(caseRoom(), -1))) || (a.kind === 'pi' && b.kind === 'case' && !LID.on && within(r, grow(caseRoom(), -1))) || (a.kind === 'case' && ['board', 'pi'].includes(b.kind) && within(b.rect(), grow(r, -CASE.t - 1))) || (a.kind === 'board' && b.kind === 'pi' && PI.out && seated(r, PI)) || (a.kind === 'pi' && b.kind === 'board' && seated(b.rect(), r)); // the board and the Pi may sit inside the project box, and the board on the Pi
-const zoneOf = t => (t.kind === 'tray' && !t.tray.out ? t.tray.drawer : null), roomOf = t => { if (zoneOf(t)) return drawerRoom(zoneOf(t)); const r = t.rect(); return matAt((r.x0 + r.x1) / 2); }; // what's in a drawer only has to fit with the rest of that drawer
+const zoneOf = t => (t.kind === 'tray' && !t.tray.out ? t.tray.drawer : t.S?.on ? t.S : null), roomOf = t => { if (zoneOf(t) && !t.S) return drawerRoom(zoneOf(t)); const r = t.rect(); return matAt((r.x0 + r.x1) / 2); }; // what's in a drawer only has to fit with the rest of that drawer
 function settle(t, gap, over = []) { // if it's on top of something, slide it to the nearest clear spot
-  const r = t.rect(), w = r.x1 - r.x0, d = r.z1 - r.z0, IN = roomOf(t), rests = THINGS.filter(o => o !== t && zoneOf(o) === zoneOf(t) && !over.includes(o.kind) && (t.kind === 'ruler' ? o.kind === 'box' : o.kind !== 'ruler') && !(t.kind === 'case' && (o.kind === 'board' || o.kind === 'pi') && (t.cargo ?? insideBox()).some(c => c === o || (c.kind === 'pi' && hatOn()))) && !(t.kind === 'pi' && o.kind === 'board' && (t.cargo ?? cargoOf(t)).length));
+  const r = t.rect(), w = r.x1 - r.x0, d = r.z1 - r.z0, IN = roomOf(t), rests = THINGS.filter(o => o !== t && zoneOf(o) === zoneOf(t) && !over.includes(o.kind) && (t.kind === 'ruler' ? o.kind === 'box' || o.kind === 'stencilbox' : o.kind !== 'ruler') && !(t.kind === 'case' && (o.kind === 'board' || o.kind === 'pi') && (t.cargo ?? insideBox()).some(c => c === o || (c.kind === 'pi' && hatOn()))) && !(t.kind === 'pi' && o.kind === 'board' && (t.cargo ?? cargoOf(t)).length));
   const room = grow(caseRoom(), -1), others = [...rests.map(o => o.rect()), ...(t.kind === 'board' || t.kind === 'pi' ? [{ x0: room.x1 + gap, x1: room.x0 - gap, z0: room.z1 + gap, z1: room.z0 - gap }] : [])]; // the last one lines up with the inside of the box
   const all = q => { const boxed = (t.kind === 'board' || t.kind === 'pi') && !LID.on && within(q, room); return rests.every(o => (boxed && !['board', 'pi'].includes(o.kind)) || clear(t, q, o, gap - 1e-6)); }; // in the box, only what else is in there matters
   const ok = (x, z) => x >= IN.x0 && x + w <= IN.x1 && z >= IN.z0 && z + d <= IN.z1 && all({ x0: x, x1: x + w, z0: z, z1: z + d });
@@ -3950,13 +4136,13 @@ function makeRoom(t, gap = 5) { // everything else gets out of the way, except t
   if (t !== board && t.kind !== 'ruler' && !clear(t, t.rect(), board, 1)) settle(t, gap);
   for (const o of THINGS) if (o !== t && o !== board && o.kind !== 'ruler' && zoneOf(o) === zoneOf(t) && !clear(o, o.rect(), t, gap - 1e-6)) {
     settle(o, gap); if (clear(o, o.rect(), t, gap - 1e-6)) continue;
-    const small = THINGS.filter(q => q !== t && q !== o && (q.kind === 'box' || q.kind === 'disk')); settle(o, gap, small.map(q => q.kind)); // no space left: the cardboard box and the disk move over too
+    const small = THINGS.filter(q => q !== t && q !== o && ['box', 'disk', 'stencilbox', 'stencil'].includes(q.kind) && !zoneOf(q)); settle(o, gap, small.map(q => q.kind)); // no space left: the cardboard box and the disk move over too
     for (const q of small) if (!clear(q, q.rect(), o, gap - 1e-6)) settle(q, gap);
   }
 }
 function tidyLoose() { // nothing is left lying under the board, the paper, a tray or the box
-  const solid = THINGS.filter(t => t.kind !== 'ruler').map(t => [t.rect(), zoneOf(t)]);
-  const lost = p => { const f = p.spec ? foot(p) : { w: 6, d: 6 }, r = around(p.x, p.z, f.w, f.d); return solid.some(([o, D]) => D === (p.drawer ?? null) && touching(r, o, -0.01)); };
+  seat(); const solid = THINGS.filter(t => t.kind !== 'ruler').map(t => [t.rect(), zoneOf(t), t.tray]);
+  const lost = p => { const f = p.spec ? foot(p) : { w: 6, d: 6 }, r = around(p.x, p.z, f.w, f.d); return solid.some(([o, D, t]) => !(t && t === p.tray) && D === (p.drawer ?? null) && touching(r, o, -0.01)); };
   for (const p of yours()) if (!p.onBoard && lost(p)) setAside(mates(p).filter(q => !q.onBoard));
   for (const m of [...MOUNTS]) if (!m.stock && m.hole < 0 && lost(m)) placeMount(m);
 }
@@ -3965,6 +4151,7 @@ function dragTray(a, at) { // on a bench or in an open drawer, whichever you're 
   putTray(t, Math.max(IN.x0 + t.w / 2, Math.min(IN.x1 - t.w / 2, x)), Math.max(IN.z0 + t.d / 2, Math.min(IN.z1 - t.d / 2, z)), !a.D, a.D ?? t.drawer); arrange();
 }
 function dragThing(a, at) {
+  if (a.what.S && !a.more.length) return dragStencil(a, at);
   const { what: t, from: r } = a, IN = zoneOf(t) ? roomOf(t) : matAt((r.x0 + r.x1) / 2 + at.x - a.at.x), dx = Math.round(at.x - a.at.x), dz = Math.round(at.z - a.at.z);
   if (a.more.length) { // several highlighted things keep their arrangement
     const all = [r, ...a.more.map(m => m.from)], X = Math.max(IN.x0 - Math.min(...all.map(q => q.x0)), Math.min(IN.x1 - Math.max(...all.map(q => q.x1)), dx)), Z = Math.max(IN.z0 - Math.min(...all.map(q => q.z0)), Math.min(IN.z1 - Math.max(...all.map(q => q.z1)), dz));
@@ -3992,11 +4179,11 @@ function showStock() { // and whatever you highlighted in a tray
 }
 const bigRings = {};
 function showBig() { // whatever you highlighted gets a blue outline
-  for (const kind of new Set([...Object.keys(bigRings), ...picked.big])) { if (kind.startsWith('drawer') || kind === 'lamp') continue; // those glow instead
+  for (const kind of new Set([...Object.keys(bigRings), ...picked.big])) { if (kind.startsWith('drawer') || kind === 'lamp') continue; if (kind.startsWith('stencil') && kind !== 'stencilbox' && !STENCILS.some(s => 'stencil' + s.side === kind)) { if (bigRings[kind]) bigRings[kind].visible = false; continue; } // those glow instead
     const on = picked.big.has(kind), m = bigRings[kind] ??= new THREE.Mesh(new THREE.BufferGeometry(), flatMat(PICK));
     m.visible = on; if (!on) continue;
     const mount = kind.startsWith('mount') && MOUNTS.find(q => 'mount' + q.id === kind), hole = kind.startsWith('hole') && holeAt(+kind.slice(4)), spot = mount && (mount.hole >= UNDER_PI ? spotOf(mount.hole) : mount.hole >= 0 ? face(holeAt(mount.hole)) : mount), r = hole ? around(face(hole).x, hole.z, hole.pad, hole.pad) : mount ? around(spot.x, spot.z, 6, 6) : kind === 'lid' ? lidRect() : THINGS.find(t => bigKey(t) === kind).rect(), g = mount || hole ? 0.4 : 1.2, wide = mount || hole ? 0.5 : 1.2, x0 = r.x0 - g, x1 = r.x1 + g, z0 = r.z0 - g, z1 = r.z1 + g;
-    m.geometry.dispose(); m.geometry = inkGeometry([[x0, z0, x1, z0], [x1, z0, x1, z1], [x1, z1, x0, z1], [x0, z1, x0, z0]], wide); m.position.y = kind === 'board' ? boardTop() - BOARD.t + 0.3 : mount?.hole >= UNDER_PI ? piNow + PI_T + 0.15 : hole || mount?.hole >= 0 ? boardTop() + 0.15 : kind === 'lid' ? lidBody.position.y + 0.3 : kind === 'pi' ? piNow + 0.3 : kind === 'ruler' ? ruler.position.y + 0.3 : kind.startsWith('tray') ? trayY(TRAYS[kind.slice(4)]) + 0.3 : 0.3; if (kind.startsWith('tray') && !ready(TRAYS[kind.slice(4)])) m.visible = false; m.frustumCulled = false; scene.add(m);
+    m.geometry.dispose(); m.geometry = inkGeometry([[x0, z0, x1, z0], [x1, z0, x1, z1], [x1, z1, x0, z1], [x0, z1, x0, z0]], wide); m.position.y = kind === 'board' ? boardTop() - BOARD.t + 0.3 : mount?.hole >= UNDER_PI ? piNow + PI_T + 0.15 : hole || mount?.hole >= 0 ? boardTop() + 0.15 : kind === 'lid' ? lidBody.position.y + 0.3 : kind === 'pi' ? piNow + 0.3 : kind === 'ruler' ? ruler.position.y + 0.3 : kind === 'tiny' ? TINY.group.position.y + 0.2 : STENCILS.some(s => s.on && 'stencil' + s.side === kind) ? boardTop() + 0.3 : kind.startsWith('tray') ? trayY(TRAYS[kind.slice(4)]) + 0.3 : 0.3; if (kind.startsWith('tray') && !ready(TRAYS[kind.slice(4)])) m.visible = false; m.frustumCulled = false; scene.add(m);
   }
 }
 
@@ -4045,7 +4232,7 @@ function dropDrawer(D) { DRAWERS.splice(DRAWERS.indexOf(D), 1); D.group.visible 
 function restack(D, table, slot) { // to another place in a stack, or under another bench, with everything in it
   const dx = (table - D.table) * STRIDE; D.table = table; const mine = stackOf(table).filter(o => o !== D); mine.splice(slot, 0, D);
   DRAWERS.splice(0, Infinity, ...DRAWERS.filter(o => !mine.includes(o)), ...mine);
-  if (dx) { for (const t of TRAYS) if (!t.out && t.drawer === D) putTray(t, t.x + dx, t.z, 0); for (const p of parts) if (p.drawer === D) { p.x += dx; p.group.position.x += dx; } }
+  if (dx) { for (const t of TRAYS) if (!t.out && t.drawer === D) putTray(t, t.x + dx, t.z, 0); for (const p of parts) if (p.drawer === D && !p.tray) { p.x += dx; p.group.position.x += dx; } }
   showBenches();
 }
 function frontSpot() { aim(); const o = ray.ray.origin, d = ray.ray.direction, k = (FRONT_Z + 12 - o.z) / d.z; return k > 0 ? { x: o.x + d.x * k, y: o.y + d.y * k } : null; } // where the mouse is on the fronts of the drawers
@@ -4055,16 +4242,57 @@ function dragDrawer(a) {
 }
 DRAWERS.forEach(buildDrawer); showBenches(); DRAWERS.forEach(D => { D.at = stackOf(D.table).indexOf(D); }); TRAYS.forEach(t => putTray(t, t.x, t.z, t.out));
 function copyTray(of, taken = [], id = null) { // another tray with the same things in it. One you removed earlier is used again
-  const known = TRAYS.find(t => (id ? t.id === id : t.of === of && !inUse(t) && !taken.includes(t.id))); if (known) return known;
-  let k = 1; while (TRAYS.some(t => t.id === 'copy' + k)) k++; const from = TRAYS.find(t => t.id === of), i = TRAYS.indexOf(from), n = TRAYS.length;
+  const known = TRAYS.find(t => (id ? t.id === id : t.of === of && !inUse(t) && !taken.includes(t.id))); if (known) { sizeTray(known, known.w0, known.d0); return known; }
+  let k = 1; while (TRAYS.some(t => t.id === 'copy' + k)) k++; const from = of === 'own' ? { name: 'My tray', w: 90, d: 60, words: [], x: BENCH.x, z: 0, nook: [BENCH.x, 0] } : TRAYS.find(t => t.id === of), i = TRAYS.indexOf(from), n = TRAYS.length;
   const t = { id: id ?? 'copy' + k, of, name: from.name, w: from.w, d: from.d, words: from.words, x: from.x, z: from.z, nook: from.nook, drawer: AWAY, out: false }; TRAYS.push(t); buildTray(t); dressTray(t); THINGS.push(trayThing(t));
   const set = SPECS.filter(s => s.tray === i).map(s => newStock({ ...s, tray: n })); for (const p of set) { stock.push(p); dressStock(p); addSymbol(p); drawNames(p); lookPart(p); } if (from === KIT_TRAY) buildKit(n);
   if (from === MOUNT_TRAY) stockMounts(t); for (const q of shelf.filter(q => q.tray === from)) shelve(q.model, t);
   putTray(t, t.x, t.z, 0, AWAY); return t;
 }
 const freeCopy = (of, taken) => TRAYS.find(t => t.of === of && !taken.includes(t.id)) ?? copyTray(of, TRAYS.map(t => t.id)); // for a save being opened: what's out now doesn't matter
-function dropTray(t) { for (const o of picked.stock) if (trayOf(o) === t) picked.stock.delete(o); picked.big.delete('tray' + TRAYS.indexOf(t)); putTray(t, t.x, t.z, 0, AWAY); }
-function putTray(t, x, z, out, D = t.drawer) { // with everything on it
+function newTray(spot, D = null) { // an empty one, where you clicked or as close as it fits
+  const t = copyTray('own'), names = TRAYS.filter(o => o !== t && inUse(o)).map(o => o.name), R = D ? drawerRoom(D) : matAt(spot.x); let n = 1; while (names.includes(n > 1 ? `My tray ${n}` : 'My tray')) n++; sizeTray(t, t.w0, t.d0, n > 1 ? `My tray ${n}` : 'My tray');
+  const me = THINGS.find(o => o.tray === t), fit = (v, lo, hi) => Math.round(Math.max(lo, Math.min(hi, v))); putTray(t, fit(spot.x, R.x0 + t.w / 2 + 1, R.x1 - t.w / 2 - 1), fit(spot.z, R.z0 + t.d / 2 + 1, R.z1 - t.d / 2 - 1), !D, D ?? AWAY); settle(me, D ? 1 : 5);
+  if (THINGS.some(o => o !== me && o.kind !== 'ruler' && zoneOf(o) === zoneOf(me) && touching(o.rect(), me.rect(), 0))) { dropTray(t); nudge(D ? 'There’s no room for it in this drawer' : 'There’s no room for it on the bench'); return null; }
+  clearPicked(); picked.big.add('tray' + TRAYS.indexOf(t)); arrange(); tidyLoose(); wake(); return t; // highlighted, so you can size it right away
+}
+function sizeTray(t, w, d, name = t.name) {
+  if (w !== t.w || d !== t.d) { t.w = w; t.d = d; shapeTray(t); t.shade.scale.set(w * 128 / 72, d * 128 / 72, 1); }
+  if (name !== t.name) { t.name = name; const old = t.sign; t.group.remove(old); old.geometry.dispose(); signTray(t); }
+  t.sign.position.z = d / 2 - 6; t.sign.scale.setScalar(Math.min(1, (w - 8) / t.sign.geometry.parameters.width)); wake();
+}
+function signTray(t) { t.sign = text(t.name, 4.2, 0, t.d / 2 - 6, 0, '#3b4348'); t.sign.position.y = TRAY_FLOOR + 0.04; t.group.add(t.sign); }
+function trayEdge() { // a side or corner of a highlighted tray
+  let best = null, bd = 8 * blunt(); const P = pointer; if (picked.big.size) aim(); else return null;
+  for (const t of TRAYS) if (picked.big.has('tray' + TRAYS.indexOf(t)) && ready(t)) {
+    const y = trayY(t) + 4.5, c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz]) => ({ sx, sz, ...toScreen(t.x + sx * t.w / 2, y, t.z + sz * t.d / 2) })), hit = o => ({ kind: 'tray', tray: t, rim: true, ...o }), on = level(y), tight = on && Math.abs(on.x - t.x) < t.w / 2 && Math.abs(on.z - t.z) < t.d / 2 ? 0.5 : 1; // from the inside you have to be closer, so there's room to grab it and move it
+    bd = Math.min(bd, 8 * blunt() * tight);
+    for (const q of c) if (Math.hypot(q.x - P.x, q.y - P.y) < 13 * blunt() * tight) return hit({ sx: q.sx, sz: q.sz });
+    c.forEach((a, i) => { const b = c[(i + 1) % 4], d = segPoint(a.x, a.y, b.x, b.y, P.x, P.y); if (d < bd) { bd = d; best = hit({ sx: a.sx === b.sx ? a.sx : 0, sz: a.sz === b.sz ? a.sz : 0 }); } });
+  }
+  return best;
+}
+function sizeStart(h, at) { // how far each side can go: a tray with parts of ours keeps its size at least, yours keeps what's in it, and both stop at whatever is next to them
+  const t = h.tray, me = THINGS.find(o => o.tray === t), s = me.rect(), R = roomOf(me), own = ownTray(t), least = own ? [24, 18] : [t.w0, t.d0], lim = { x0: Math.max(R.x0, s.x1 - 400), x1: Math.min(R.x1, s.x0 + 400), z0: Math.max(R.z0, s.z1 - 400), z1: Math.min(R.z1, s.z0 + 400) }, load = { x0: s.x1 - least[0], x1: s.x0 + least[0], z0: s.z1 - least[1], z1: s.z0 + least[1] };
+  for (const o of THINGS) if (o !== me && o.kind !== 'ruler' && zoneOf(o) === zoneOf(me)) { const q = o.rect(); if (q.z0 < s.z1 && q.z1 > s.z0) { if (q.x0 >= s.x1) lim.x1 = Math.min(lim.x1, q.x0 - 1); if (q.x1 <= s.x0) lim.x0 = Math.max(lim.x0, q.x1 + 1); } if (q.x0 < s.x1 && q.x1 > s.x0) { if (q.z0 >= s.z1) lim.z1 = Math.min(lim.z1, q.z0 - 1); if (q.z1 <= s.z0) lim.z0 = Math.max(lim.z0, q.z1 + 1); } }
+  if (own) for (const p of parts) if (p.tray === t) { const f = foot(p), g = TRAY_RIM + 0.5; load.x0 = Math.min(load.x0, p.x - f.w / 2 - g); load.x1 = Math.max(load.x1, p.x + f.w / 2 + g); load.z0 = Math.min(load.z0, p.z - f.d / 2 - g); load.z1 = Math.max(load.z1, p.z + f.d / 2 + g); }
+  return { type: 'size', tray: t, me, sx: h.sx, sz: h.sz, at, y: trayY(t) + 4.5, start: s, lim, load };
+}
+function dragSize(a, at) {
+  const { tray: t, me, sx, sz, start: s, lim: L, load: M } = a, r = { ...s }, dx = at.x - a.at.x, dz = at.z - a.at.z;
+  if (sx > 0) r.x1 = Math.max(Math.min(s.x1, M.x1), Math.min(Math.max(L.x1, s.x1), Math.round(s.x1 + dx))); if (sx < 0) r.x0 = Math.min(Math.max(s.x0, M.x0), Math.max(Math.min(L.x0, s.x0), Math.round(s.x0 + dx)));
+  if (sz > 0) r.z1 = Math.max(Math.min(s.z1, M.z1), Math.min(Math.max(L.z1, s.z1), Math.round(s.z1 + dz))); if (sz < 0) r.z0 = Math.min(Math.max(s.z0, M.z0), Math.max(Math.min(L.z0, s.z0), Math.round(s.z0 + dz)));
+  if (THINGS.some(o => o !== me && o.kind !== 'ruler' && zoneOf(o) === zoneOf(me) && touching(r, o.rect(), 0))) return; // a corner about to run into something
+  sizeTray(t, r.x1 - r.x0, r.z1 - r.z0); putTray(t, (r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2, t.out, t.drawer, false); arrange();
+}
+function tuck(list, t) { // dropped on your own tray: wholly inside its rim, if it fits
+  if (!t) return; const rs = list.map(p => { const f = foot(p); return around(p.x, p.z, f.w, f.d); }), r = { x0: Math.min(...rs.map(o => o.x0)), x1: Math.max(...rs.map(o => o.x1)), z0: Math.min(...rs.map(o => o.z0)), z1: Math.max(...rs.map(o => o.z1)) }, g = TRAY_RIM + 0.5, by = (a, b, lo, hi) => (b - a > hi - lo ? (lo + hi - a - b) / 2 : a < lo ? lo - a : b > hi ? hi - b : 0);
+  slide3(list, by(r.x0, r.x1, t.x - t.w / 2 + g, t.x + t.w / 2 - g), by(r.z0, r.z1, t.z - t.d / 2 + g, t.z + t.d / 2 - g));
+}
+function dropTray(t) { for (const p of parts) if (p.tray === t) p.tray = null; // what was in it stays where it is
+ for (const o of picked.stock) if (trayOf(o) === t) picked.stock.delete(o); picked.big.delete('tray' + TRAYS.indexOf(t)); putTray(t, t.x, t.z, 0, AWAY); }
+function putTray(t, x, z, out, D = t.drawer, carry = true) { // with everything on it
+  if (carry && ownTray(t)) { const load = parts.filter(p => p.tray === t); if (load.length) { moveParts(load, x - t.x, z - t.z); for (const p of load) p.drawer = out ? null : D; } }
   t.out = !!out; t.x = x; t.z = z; t.drawer = D; const to = out ? scene : D.load; if (t.group.parent !== to) to.add(t.group); t.group.position.set(x, trayY(t), z);
   for (const p of stock) if (p.spec.tray === TRAYS.indexOf(t)) [p.x, p.z] = homeOf(p);
   for (const m of MOUNTS) if (m.tray === t) { const [a, b] = mountSlot(m.slot); m.x = x + a; m.z = z + b; }
@@ -4132,12 +4360,13 @@ const boardShade = contact(1, 1, 0.03); boardShade.renderOrder = -2;
 const wallShade = contact(BENCH.w, 40, BENCH.top + 0.05, 0.45);
 function dressTray(t) {
   t.shade = contact(t.w, t.d, 0.02, 0.5); t.group.add(t.shade);
-  for (const [str, h, x, z, al] of [...(t.words ?? []), [t.name, 4.2, 0, t.d / 2 - 6, 0]]) { const w = text(str, h, x, z, al, '#3b4348'); w.position.y = TRAY_FLOOR + 0.04; t.group.add(w); }
+  signTray(t); for (const [str, h, x, z, al] of t.words ?? []) { const w = text(str, h, x, z, al, '#3b4348'); w.position.y = TRAY_FLOOR + 0.04; t.group.add(w); }
 }
 TRAYS.forEach(dressTray);
 wallShade.position.x = BENCH.x; wallShade.position.z = BENCH.back + 14;
 function arrange() { // put everything that's drawn where it now belongs
   carton.position.set(CARTON.x, 0, CARTON.z); cartonShade.position.set(CARTON.x, 0.025, CARTON.z);
+  stencilCarton.position.set(SBOX.x, 0, SBOX.z); sboxShade.position.set(SBOX.x, 0.025, SBOX.z); drawStencils(); paintSlip();
   disk.position.set(DISK.x, 0, DISK.z); diskShade.position.set(DISK.x, 0.025, DISK.z);
   sheet.position.x = SHEET.shift; sheet.position.z = SHEET.shiftZ;
   const c = THINGS[1].rect(); clipShade.position.set((c.x0 + c.x1) / 2, 0.025, (c.z0 + c.z1) / 2); clipShade.scale.set((c.x1 - c.x0) * 128 / 72, (c.z1 - c.z0) * 128 / 72, 1);
@@ -4204,7 +4433,7 @@ function pickEdge() { // the side or corner under the mouse, or null
   return best;
 }
 function edgeCursor(e) {
-  const o = (e.type ?? e.kind) === 'case' ? CASE : BOARD, x = (o.x0 + o.x1) / 2, z = (o.z0 + o.z1) / 2, y = o === CASE ? CASE.h : topY(), a = toScreen(x, y, z), b = toScreen(x + e.sx * (o.x1 - o.x0) / 2, y, z + e.sz * (o.z1 - o.z0) / 2);
+  const tr = e.tray, o = tr ? around(tr.x, tr.z, tr.w, tr.d) : (e.type ?? e.kind) === 'case' ? CASE : BOARD, x = (o.x0 + o.x1) / 2, z = (o.z0 + o.z1) / 2, y = tr ? trayY(tr) + 4.5 : o === CASE ? CASE.h : topY(), a = toScreen(x, y, z), b = toScreen(x + e.sx * (o.x1 - o.x0) / 2, y, z + e.sz * (o.z1 - o.z0) / 2);
   const t = ((Math.atan2(b.y - a.y, b.x - a.x) * 4 / Math.PI) % 4 + 4.5) % 4 | 0;
   return ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'][t];
 }
@@ -4212,8 +4441,8 @@ const edgeGlow = new THREE.Mesh(new THREE.BufferGeometry(), flatMat(0xffd34d)); 
 function showEdge(e) {
   edgeGlow.visible = !!e;
   if (!e) return;
-  const box = (e.type ?? e.kind) === 'case', { x0, x1, z0, z1 } = box ? grow(CASE, -CASE.t / 2) : BOARD, L = [];
-  edgeGlow.position.y = box ? (LID.on ? lidOnY() + LID_T : CASE.h) + 0.1 : topY() + 0.07;
+  const tr = e.tray, box = (e.type ?? e.kind) === 'case', { x0, x1, z0, z1 } = tr ? grow(around(tr.x, tr.z, tr.w, tr.d), -TRAY_RIM / 2) : box ? grow(CASE, -CASE.t / 2) : BOARD, L = [];
+  edgeGlow.position.y = tr ? trayY(tr) + 4.85 : box ? (LID.on ? lidOnY() + LID_T : CASE.h) + 0.1 : topY() + 0.07;
   if (e.sx) { const x = e.sx > 0 ? x1 : x0; L.push([x, z0 + 2, x, z1 - 2]); }
   if (e.sz) { const z = e.sz > 0 ? z1 : z0; L.push([x0 + 2, z, x1 - 2, z]); }
   edgeGlow.geometry.dispose(); edgeGlow.geometry = inkGeometry(L, box ? CASE.t : 0.6);
@@ -4358,7 +4587,7 @@ function applyLook() {
   Object.assign(alu, on ? { metalness: 1, roughness: 0.85, roughnessMap: surface.metal } : { metalness: 0.6, roughness: 0.45, roughnessMap: null }); alu.needsUpdate = true;
   inRoom.value = on ? Math.min(1, look.lamp.room) : 1; anyLight.value = on ? Math.min(1, Math.max(look.lamp.room, look.lamp.light * 3)) : 1;
   scene.environmentIntensity = on ? 0.3 * look.lamp.room : 0.42; sun.intensity = on ? 0.62 * look.lamp.room : 1.9; bulb.intensity = 9000 * look.lamp.light; bulb.visible = on; bulb.color.set(TONES[look.lamp.tone] ?? TONES.Warm); if (on) lampGlow.color.copy(bulb.color).multiplyScalar(Math.min(1, look.lamp.light * 6) * 0.35 + 0.9 * Math.min(1, look.lamp.light)); else lampGlow.color.set(0xb9b6ae); // off in the simple look
-  boardShade.visible = diskShade.visible = cartonShade.visible = wallShade.visible = clipShade.visible = rulerShade.visible = caseShade.visible = lidShade.visible = on; for (const m of MOUNTS) m.shade.visible = on;
+  boardShade.visible = diskShade.visible = sboxShade.visible = cartonShade.visible = wallShade.visible = clipShade.visible = RULER.shade.visible = TINY.shade.visible = caseShade.visible = lidShade.visible = on; for (const m of MOUNTS) m.shade.visible = on;
   set(hardboard, { color: 0x8a5f3c, map: on ? surface.clip : null, roughness: on ? 0.7 : 0.8 }); for (const t of TRAYS) t.shade.visible = on;
   for (const p of [...stock, ...parts]) lookPart(p);
   paintBoard();
@@ -4416,7 +4645,7 @@ renderer.setAnimationLoop(() => {
   update();
   hover = act || looking ? null : pick();
   const name = act?.type === 'label' ? act : hover?.kind === 'label' ? hover : null;
-  const rim = h => !!h && (h.type ? h.type === 'edge' || h.type === 'case' : (h.kind === 'edge' || !!h.rim) && loose(h));
+  const rim = h => !!h && (h.type ? ['edge', 'case', 'size'].includes(h.type) : (h.kind === 'edge' || !!h.rim) && loose(h));
   showEdge(rim(act) ? act : rim(hover) ? hover : null);
   { const e = act?.type === 'pull' ? act : hover?.kind === 'rim' ? hover : null; rimGlow.visible = !!e; if (e) rimGlow.position.set(rimX(e.side), BENCH.top + 0.6, BENCH.back + BENCH.d / 2); }
   upright.visible = camera.position.z > BENCH.back; // never block the view from behind
@@ -4494,7 +4723,7 @@ renderer.setAnimationLoop(() => {
   if (!shown) { shown = true; window.splash?.done(); }
 });
 
-window.bench = { KITS, shelfSpot: m => { const q = shelf.find(q => q.model === m), V = DEVICES[m], b = new THREE.Box3().setFromObject(q.body), g = q.body.getWorldPosition(new THREE.Vector3()); return [g.x + V.w * 0.5, g.y + PI_T, g.z + V.d * 0.5]; }, drawerMid: D => D.box.getWorldPosition(new THREE.Vector3()).y - DRAWER.front / 2, LENS, LAMP, bulb, sun, eye, lamp, drawScene, DEVICES, SOCKETS, piThing, stowDevice, get cutouts() { return cutouts; }, boardLoops, blocks, zoomTo, pages, flags, get page() { return page; }, get tabSpots() { return tabSpots; }, get bomSpots() { return bomSpots; }, bomFile, get openEnds() { return openEnds; }, TAB, hid, flipSide, resizeStrip, spotOf, freePi, stock, DRAWERS, DRAWER, toggleDrawer, moveTray, trayY, ready, litNow, SIDE, BENCH, tableX, matAt, addBench, isOut, drawerFloor, FRONT_Z, startView, get openDrawer() { return DRAWERS.find(D => D.open); }, get gliding() { return !!glide; }, controls, get piLegs() { return piLegs(); }, facing, topSpot, face, len, boardTop, addHole,  get nudged() { return performance.now() < nudged ? nudgeText : ''; }, get clip() { return clip; }, loose, pick, get parts() { return [...stock, ...parts]; }, toScreen, camera, padRect, symPin, SHEET, get links() { return links; }, paper, look, renderer, get resting() { return resting; }, get eased() { return eased; }, BOARD, TRAYS, THINGS, clashes, problems, runs, drills, viaSize, deck, get flipped() { return flipped; }, get glass() { return glass; }, DISK, MOUNTS, RULER, CASE, LID, lidBody, holes, boardIn, level, get riseNow() { return riseNow; }, boardFiles, zip, packSave, openSave, notReady, rulesOf, FABS, history, picked, CARTON, lid, get issues() { return issues; }, labelBox, get act() { return act; }, PI, piBody, get piNow() { return piNow; }, hatOn, portsNow, cutsNow, get bumps() { return bumps; }, caseWalls, lidLip, recessOf, get solid() { return solid; }, loadSolid, printFiles, printNotes, contents, clear }; // for poking at from the browser console
+window.bench = { KITS, shelfSpot: m => { const q = shelf.find(q => q.model === m), V = DEVICES[m], b = new THREE.Box3().setFromObject(q.body), g = q.body.getWorldPosition(new THREE.Vector3()); return [g.x + V.w * 0.5, g.y + PI_T, g.z + V.d * 0.5]; }, drawerMid: D => D.box.getWorldPosition(new THREE.Vector3()).y - DRAWER.front / 2, LENS, LAMP, bulb, sun, eye, lamp, drawScene, DEVICES, SOCKETS, piThing, stowDevice, get cutouts() { return cutouts; }, boardLoops, blocks, zoomTo, pages, flags, get page() { return page; }, get tabSpots() { return tabSpots; }, get bomSpots() { return bomSpots; }, bomFile, get openEnds() { return openEnds; }, TAB, hid, flipSide, resizeStrip, spotOf, freePi, stock, DRAWERS, DRAWER, toggleDrawer, moveTray, trayY, ready, litNow, SIDE, BENCH, tableX, matAt, addBench, isOut, drawerFloor, FRONT_Z, startView, get openDrawer() { return DRAWERS.find(D => D.open); }, get gliding() { return !!glide; }, controls, get piLegs() { return piLegs(); }, facing, topSpot, face, len, boardTop, addHole,  get nudged() { return performance.now() < nudged ? nudgeText : ''; }, get clip() { return clip; }, loose, pick, get parts() { return [...stock, ...parts]; }, toScreen, camera, padRect, symPin, SHEET, get links() { return links; }, paper, look, renderer, get resting() { return resting; }, get eased() { return eased; }, BOARD, TRAYS, THINGS, clashes, problems, runs, drills, viaSize, deck, get flipped() { return flipped; }, get glass() { return glass; }, DISK, MOUNTS, RULER, TINY, SBOX, STENCILS, pasteOf, stencilFiles, stencilPrint, lineSet, get drilled() { return drilled(); }, unseenAt, CASE, LID, lidBody, holes, boardIn, level, get riseNow() { return riseNow; }, boardFiles, zip, packSave, openSave, notReady, rulesOf, FABS, history, picked, CARTON, lid, get issues() { return issues; }, labelBox, get act() { return act; }, PI, piBody, get piNow() { return piNow; }, hatOn, portsNow, cutsNow, get bumps() { return bumps; }, caseWalls, lidLip, recessOf, get solid() { return solid; }, loadSolid, printFiles, printNotes, contents, clear }; // for poking at from the browser console
 </script>
 </body>
 </html>

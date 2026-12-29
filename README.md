@@ -16,7 +16,7 @@ There are no separate editors to switch between. Parts sit in trays inside the b
 | Put a part away | Highlight it, then drop it on a tray | Highlight it, then drop it on a tray |
 | Draw a trace | Drag from pad to pad | Drag from pad to pad |
 | Turn what you're holding | Right-click | Tap with a second finger |
-| Resize the board or the project box | Double-click it, then drag a side or corner | Double-tap it, then drag a side or corner |
+| Resize the board, a tray or the project box | Double-click it, then drag a side or corner | Double-tap it, then drag a side or corner |
 | Add another bench | Drag the left or right edge of the bench outwards | Drag the edge outwards |
 | Slide the view | Drag anything that isn't highlighted | Drag anything that isn't highlighted |
 | Turn to another page | Click its tab | Tap its tab |
@@ -29,17 +29,18 @@ The blue question mark tab on the clipboard lists the controls. Nothing else cov
 - **More room:** a new bench comes with an empty drawer of its own. Drag parts and trays between benches and drawers. While you hold something, stay at the edge of the screen to slide the view that way, or over a closed drawer to open it.
 - **Keep a tray handy:** a tray of common parts starts out on the left of the bench. Right-click any other tray to move it to the bench or to add a copy there, or highlight it and drag it.
 - **The lamp:** it lights the bench, and the shadows follow it. Double-click it, then drag to move it. Right-click it to open the cover and magnify what's under it 2, 3 or 5 times, or to change the lamp and room light, all the way down to pitch black. If it's too dark to find the lamp, right-click anywhere to turn the room light up. You can drag parts and draw traces through the glass.
+- **Trays of your own:** right-click the mat, or the inside of a drawer, to add an empty tray and name it. Parts you drop in it stay, and dragging one out again gives a copy. Any highlighted tray can be resized by a side or corner.
 - **Trays never run out:** dragging a highlighted part out takes a copy. Highlight several to take them all.
 - **Surface mount and through-hole:** the trays hold both, including resistors, capacitors, LEDs, diodes, transistors, regulators, DIP chips, buttons, trimmers and crystals.
 - **Both sides of the board:** right-click a part to place it on the bottom, or flip the board and drop parts on the side you see.
 - **Traces find their way:** a trace goes around what's in the way, and gets thinner if it has to squeeze between pins. Right-click it to choose the thickness yourself.
-- **See what you need:** right-click the board to hide parts, silkscreen, solder mask, solder or traces, or to switch between mm and mil.
+- **See what you need:** right-click the board to hide parts, silkscreen, solder mask, solder or traces, or to switch between mm and mil. Hidden parts can still be highlighted and dragged.
 - **More pages on the clipboard:** the tabs hold the schematic, a BOM of everything on the board, and any schematics or notes you add with the green tab. Right-click a part on a schematic to move it to another one.
 - **Power, ground and ports:** right-click a pin or an empty spot on a schematic to add one, and name it anything, such as PI-5V, AGND or D0. The same name is one connection on every schematic, in the same color. Thin lines on the board show what still needs a trace.
 - **Move the wires:** double-click a wire on a schematic, then drag it. Right-click it to tidy it again.
 - **Light the LEDs:** right-click an LED to switch it on, or to make it blink steadily or at random, like network activity.
 - **Mounting holes:** right-click the board to add or remove them, and right-click a hole for M2, M2.5, M3 or M4. With the board highlighted, dragging a corner hole moves that corner, and it clicks onto the hole of the controller below.
-- **Line things up:** highlight a part or a pad, and whatever you drag next snaps level with it. With a pad highlighted, grab another part by its pad to line up pad to pad.
+- **Line things up:** highlight a part or a pad, and whatever you drag next snaps level with it. With a pad highlighted, grab another part by its pad to line up pad to pad. Or highlight several things, such as parts, pads, mounting holes, labels or trays, and right-click one to put the rest in a row or column with it.
 - **Ready-made circuits:** one tray holds eight, already laid out and traced. Double-click one, drag the whole thing onto your board, and it gets a schematic page of its own.
   - 3.3 V buck converter, 3 A
   - 3.3 V supply from USB, up to 6 V in and 600 mA out
@@ -50,6 +51,7 @@ The blue question mark tab on the clipboard lists the controls. Nothing else cov
   - LED blinker, about once a second
   - Push button that doesn't bounce
 - **Pick a manufacturer:** right-click the cardboard box to choose OSH Park, JLCPCB or PCBWay. Anything they can't make turns red, usually with a fix.
+- **Make a stencil:** right-click the Stencils box and choose Generate. A stencil comes out next to it, with an opening for every surface pad, and it changes along with the board. Drag it onto the board to see if it all lines up. The box also exports the files [OSH Stencils](https://www.oshstencils.com/) needs, or an STL file to print one yourself, with a rim that fits around the board.
 - **Use more layers:** right-click a trace to insert a via. Add a second one, then right-click the stretch between them to send it to another layer. Boards can have 2 or 4 copper layers, which you set on the cardboard box. Right-click the board to flip it over, or slide See through to look inside it.
 - **Stand the board up:** drag a screw or snap mount onto one of the board's corner holes and the board rises to its height. Right-click a mount to change its length or fill the other holes.
 - **Connectors:** one tray holds USB-C, USB-A, USB-B, DC power, audio, Ethernet, serial, BNC and JST connectors, all through-hole. They snap to the edge of the board and stick out far enough to sit flush with the outside of the project box. Right-click one to change how far. Double-click one to see through it and reach its pins.
@@ -60,7 +62,7 @@ The blue question mark tab on the clipboard lists the controls. Nothing else cov
 - **Controllers and hats:** the controllers drawer has a Raspberry Pi 5 or 4, a Raspberry Pi Zero 2 W, a Raspberry Pi Pico and an Adafruit Feather, each next to its socket. Double-click one and drag it out, then right-click it and choose Make my board a hat: the board takes the right size, gets the socket and sits on top. Or build it yourself and drag your board on. Add mounts to its holes, and both go in the project box together.
 - **ESP32-S3:** a surface mount module, so it solders straight to your board. The board is cut away under its antenna, and the opening is in the files for manufacturing.
 - **3D print the box:** right-click the project box or the floppy disk to export the box and lid as STL files, with the holes cut and the mounts printed as posts.
-- **Measure:** the ruler lies on top of whatever you drag it over, millimetres on one edge and inches on the other.
+- **Measure:** the ruler lies on top of whatever you drag it over, millimetres on one edge and inches on the other. A tiny one, in millimetres and mils, is there for pads and pins.
 - **Save and export:** right-click the floppy disk to save in your browser or as a file, open a saved board, or export files for manufacturing (Gerber, drill, parts list and placement).
 - **Lock it:** right-click the board to lock it together with its schematic.
 
@@ -69,9 +71,10 @@ The blue question mark tab on the clipboard lists the controls. Nothing else cov
 This is an early prototype.
 
 - **Nothing saves by itself.** Use the floppy disk before you close or reload the page.
-- No board has been made from the exported files yet. Check the manufacturer's preview carefully before you order.
+- No board has been made from the exported files yet. OSH Park’s upload page reads them correctly for the two test boards tried so far, with 2 and 4 layers. Check the manufacturer's preview carefully before you order.
 - There are no copper pours or ground planes.
 - No project box has been printed from the exported files yet. Print one and test the fit before you rely on it.
+- No stencil has been made from the exported files yet. Large pads under chips get one full opening, which can be too much paste.
 - One controller can be out on the bench at a time.
 - The Feather's mounting holes and the Pico's and Feather's connectors are approximate. Check them against your own board before you order.
 - Connector and through-hole part sizes come from KiCad's footprints and the makers' drawings. Plug sizes are typical ones, and your cable may be bigger.
