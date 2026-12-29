@@ -1854,7 +1854,7 @@ const save = () => JSON.stringify({
   v: 8, parts: yours().map(p => [p.id, p.lab, p.sym.lab, p.x, p.z, p.turn, p.onBoard, p.snapped, p.sym.x, p.sym.z, p.sym.turn, p.sym.placed, p.spec.ref, p.value, p.tint, p.team, { under: p.under, page: p.sym.page, ...(p.drawer ? { drawer: p.drawer.id } : {}), ...(p.light !== 'off' ? { light: p.light } : {}), ...(p.slot ? {} : { slot: false }), ...(p.spec.port ? { over: p.over, cable: p.cable, cut: p.cut } : {}) }]),
   links: links.filter(l => !l.a.part.stock).map(l => ({ a: [l.a.part.id, l.a.part.pins.indexOf(l.a)], b: [l.b.part.id, l.b.part.pins.indexOf(l.b)], routed: l.routed, vias: l.vias, on: l.on, w: l.w, round: l.round, color: l.color, path: l.path, wire: l.wire, hand: l.hand, key: l.key, auto: l.auto, sig: l.sig, wsig: l.wsig, stay: l.stay, kit: l.kit, quiet: !!l.quiet })),
   pages, flags: flags.map(f => ({ id: f.id, kind: f.flag, name: f.spec.ref, page: f.sym.page, x: f.sym.x, z: f.sym.z, turn: f.sym.turn, placed: f.sym.placed })),
-  things: { trays: Object.fromEntries(TRAYS.filter(inUse).map(t => [t.id, [t.x, t.z, t.out ? 1 : 0, t.drawer.id, ...(ownTray(t) ? [t.w, t.d, t.name] : t.w !== t.w0 || t.d !== t.d0 ? [t.w, t.d] : [])]])), copies: Object.fromEntries(TRAYS.filter(t => t.of && inUse(t)).map(t => [t.id, t.of])), drawers: DRAWERS.map(D => [D.id, D.name, D.table, D.color]), benches: [SIDE.l, SIDE.r], box: [CARTON.x, CARTON.z], paper: [SHEET.shift, SHEET.shiftZ], disk: [DISK.x, DISK.z], ruler: [RULER.x, RULER.z, RULER.turn], tiny: [TINY.x, TINY.z, TINY.turn], sbox: { ...SBOX }, stencils: STENCILS.map(s => [s.side, s.x, s.z, s.on ? 1 : 0]), case: { x0: CASE.x0, x1: CASE.x1, z0: CASE.z0, z1: CASE.z1, h: CASE.h, color: CASE.color, open: CASE.open }, mounts: MOUNTS.filter(m => !m.stock).map(m => [m.x, m.z, m.len, m.hole, m.kind === 'snap' ? 1 : 0]), lid: { ...LID }, pi: { ...PI, noHole: [...PI.noHole], cables: [...PI.cables] } },
+  things: { trays: Object.fromEntries(TRAYS.filter(inUse).map(t => [t.id, [t.x, t.z, t.out ? 1 : 0, t.drawer.id, ...(ownTray(t) ? [t.w, t.d, t.name] : t.w !== t.w0 || t.d !== t.d0 ? [t.w, t.d] : [])]])), copies: Object.fromEntries(TRAYS.filter(t => t.of && inUse(t)).map(t => [t.id, t.of])), drawers: DRAWERS.map(D => [D.id, D.name, D.table, D.color]), benches: [SIDE.l, SIDE.r], box: [CARTON.x, CARTON.z], paper: [SHEET.shift, SHEET.shiftZ], disk: [DISK.x, DISK.z], ruler: [RULER.x, RULER.z, RULER.turn], tiny: [TINY.x, TINY.z, TINY.turn], sbox: { ...SBOX }, stencils: STENCILS.map(s => [s.side, s.x, s.z, s.on ? 1 : 0]), case: { x0: CASE.x0, x1: CASE.x1, z0: CASE.z0, z1: CASE.z1, h: CASE.h, color: CASE.color, open: CASE.open, own: CASE.own, ownH: CASE.ownH }, mounts: MOUNTS.filter(m => !m.stock).map(m => [m.x, m.z, m.len, m.hole, m.kind === 'snap' ? 1 : 0]), lid: { ...LID }, pi: { ...PI, noHole: [...PI.noHole], cables: [...PI.cables] } },
   paper, board: { x0: BOARD.x0, x1: BOARD.x1, z0: BOARD.z0, z1: BOARD.z1, color: BOARD.color, showColors: BOARD.showColors, fab: BOARD.fab, layers: BOARD.layers, finish: BOARD.finish, holes: BOARD.holes, locked: BOARD.locked, ox: BOARD.ox, oz: BOARD.oz },
 });
 function shareColors() { // one connection has one color, on every page. Where two meet, the one on more wires wins
@@ -1864,7 +1864,7 @@ function shareColors() { // one connection has one color, on every page. Where t
   for (const l of all) l.color = best.get(of(l)) ?? l.color;
   for (const f of flags) f.tint = best.get(nets.find(f.pins[0])) ?? null;
 }
-function commit() { seat(); circuitPages(); for (const f of flags) f.net = f.spec.ref; update(); shareColors(); freeSpots(); const s = save(); if (s !== history[hist]) history.splice(++hist, Infinity, s); paintDisk(); }
+function commit() { seat(); boxFollows(); circuitPages(); for (const f of flags) f.net = f.spec.ref; update(); shareColors(); freeSpots(); const s = save(); if (s !== history[hist]) history.splice(++hist, Infinity, s); paintDisk(); }
 function restore(s) {
   const d = JSON.parse(s);
   links.forEach(forget); worldSig = checkSig = ''; // recheck every trace
@@ -1878,7 +1878,7 @@ function restore(s) {
   Object.assign(BOARD, d.board); BOARD.holes ??= [0, 1, 2, 3].map(c => ({ id: c, c, s: 'M2.5' })); shapeBoard();
   const older = !d.things.mounts, lidless = !d.things.lid, piless = !d.things.pi; // saved before there were mounts, a ruler and a project box
   d.things = { ...START, ...d.things };
-  [SIDE.l, SIDE.r] = d.things.benches; setDrawers(d.things.drawers); for (const [id, of] of Object.entries(d.things.copies)) copyTray(of, [], id); for (const t of TRAYS) { if (t.of && !d.things.copies[t.id]) { if (inUse(t)) dropTray(t); continue; } const [x, z, out, id, w, deep, name] = (d.v >= 4 && d.things.trays[t.id]) || START.trays[t.id]; sizeTray(t, w ?? t.w0, deep ?? t.d0, name ?? t.name); const D = DRAWERS.find(D => D.id === id); if (D || out) putTray(t, x, z, out, D ?? HOME.get(t) ?? AWAY); else sendHome(t); } [RULER.x, RULER.z, RULER.turn] = d.things.ruler; [TINY.x, TINY.z, TINY.turn] = d.things.tiny; Object.assign(SBOX, d.things.sbox); setStencils(d.things.stencils); Object.assign(CASE, { open: false }, d.things.case); Object.assign(PI, d.things.pi, { noHole: [...d.things.pi.noHole], cables: [...d.things.pi.cables] }); Object.assign(LID, d.things.lid); syncPi(); setLid(LID.on); setMounts(d.things.mounts); [CARTON.x, CARTON.z] = d.things.box; [SHEET.shift, SHEET.shiftZ] = d.things.paper; [DISK.x, DISK.z] = d.things.disk;
+  [SIDE.l, SIDE.r] = d.things.benches; setDrawers(d.things.drawers); for (const [id, of] of Object.entries(d.things.copies)) copyTray(of, [], id); for (const t of TRAYS) { if (t.of && !d.things.copies[t.id]) { if (inUse(t)) dropTray(t); continue; } const [x, z, out, id, w, deep, name] = (d.v >= 4 && d.things.trays[t.id]) || START.trays[t.id]; sizeTray(t, w ?? t.w0, deep ?? t.d0, name ?? t.name); const D = DRAWERS.find(D => D.id === id); if (D || out) putTray(t, x, z, out, D ?? HOME.get(t) ?? AWAY); else sendHome(t); } [RULER.x, RULER.z, RULER.turn] = d.things.ruler; [TINY.x, TINY.z, TINY.turn] = d.things.tiny; Object.assign(SBOX, d.things.sbox); setStencils(d.things.stencils); { const c = d.things.case; Object.assign(CASE, { open: false, own: !(c.x1 - c.x0 === 70 && c.z1 - c.z0 === 50), ownH: c.h !== 25 }, c); } Object.assign(PI, d.things.pi, { noHole: [...d.things.pi.noHole], cables: [...d.things.pi.cables] }); Object.assign(LID, d.things.lid); syncPi(); setLid(LID.on); setMounts(d.things.mounts); [CARTON.x, CARTON.z] = d.things.box; [SHEET.shift, SHEET.shiftZ] = d.things.paper; [DISK.x, DISK.z] = d.things.disk;
   back.forEach((p, i) => {
     let turnTo, more;
     [, p.lab, p.sym.lab, p.x, p.z, turnTo, p.onBoard, p.snapped, p.sym.x, p.sym.z, p.sym.turn, p.sym.placed, p.spec.ref, p.value, p.tint, p.team, more] = d.parts[i]; const { page: on = 1, ...rest } = more ?? {}; p.sym.page = on; Object.assign(p, { under: false, light: 'off', drawer: null, slot: true }, p.spec.port && { over: p.spec.over, cable: false, cut: true }, rest); if (p.drawer) p.drawer = DRAWERS.find(D => D.id === p.drawer) ?? null;
@@ -1896,7 +1896,7 @@ function restore(s) {
     if (!(d.v >= 6)) if (!d.things.trays[COMMON.id] || d.things.trays === START.trays) { settle(THINGS.find(t => t.tray === COMMON), 5); if (crowded(COMMON)) sendHome(COMMON); }
   }
   if (!(d.v >= 8)) settle(THINGS.find(t => t.kind === 'stencilbox'), 3); // it came later, so it takes a free spot
-  seat(); arrange(); applyLook(); update(); shareColors();
+  seat(); arrange(); applyLook(); update(); shareColors(); noteFit();
 }
 function fitOntoMat() { // the bench used to be wider. Whatever was past its new edges comes in
   for (const t of THINGS) if (!zoneOf(t)) { const r = t.rect(), IN = matAt((r.x0 + r.x1) / 2); if (!within(r, grow(IN, 0.5))) { moveTo(t, Math.max(IN.x0, Math.min(IN.x1 - r.x1 + r.x0, r.x0)), Math.max(IN.z0, Math.min(IN.z1 - r.z1 + r.z0, r.z0))); settle(t, 3); } }
@@ -2075,8 +2075,8 @@ function begin(h) {
   if (h.kind === 'sym') return { type: 'sym', p: h.p, at: h.at, group: groupOf(h.p, true), ox: h.p.sym.x - h.at.x, oz: h.p.sym.z - h.at.z };
   if ((h.kind === 'pad' || h.kind === 'pin') && (gripMoves(h.pin) || (h.pin.part.flag && picked.parts.has(h.pin.part)))) { const p = h.pin.part, a = begin(h.kind === 'pad' ? { kind: 'part', p } : { kind: 'sym', p, at: under('sheet') }); return a && Object.assign(a, { grip: h.pin }); }
   if (h.kind === 'pad' || h.kind === 'pin') return { type: 'draw', from: h.pin, board: h.kind === 'pad', to: null };
-  if (h.kind === 'hole') { const at = under('board'), q = holeAt(h.i); return at && !flipped ? { type: 'hole', i: h.i, ox: q.x - at.x, oz: q.z - at.z, limit: edgeLimits(), room: boardIn() ? grow(caseRoom(), -1) : matAt(BOARD.cx), homes: homesNow(), loose: (piThing.cargo = []) } : null; }
-  if (h.kind === 'edge') { const at = under('board'); return at && { type: 'edge', sx: h.sx, sz: h.sz, at, start: { x0: BOARD.x0, x1: BOARD.x1, z0: BOARD.z0, z1: BOARD.z1 }, limit: edgeLimits(), room: boardIn() ? grow(caseRoom(), -1) : matAt(BOARD.cx), homes: homesNow(), loose: (piThing.cargo = []) }; }
+  if (h.kind === 'hole') { const at = under('board'), q = holeAt(h.i); return at && !flipped ? { type: 'hole', i: h.i, ox: q.x - at.x, oz: q.z - at.z, limit: edgeLimits(), room: boardIn() ? besideWalls() : matAt(BOARD.cx), boxed: boardIn(), box: { ...CASE }, homes: homesNow(), loose: (piThing.cargo = []) } : null; }
+  if (h.kind === 'edge') { const at = under('board'); return at && { type: 'edge', sx: h.sx, sz: h.sz, at, start: { x0: BOARD.x0, x1: BOARD.x1, z0: BOARD.z0, z1: BOARD.z1 }, limit: edgeLimits(), room: boardIn() ? besideWalls() : matAt(BOARD.cx), boxed: boardIn(), box: { ...CASE }, homes: homesNow(), loose: (piThing.cargo = []) }; }
   if (h.kind === 'wire') { const base = h.l.wire.map(q => ({ ...q })), d = base.slice(1).map((q, i) => segPoint(base[i].x, base[i].z, q.x, q.z, h.at.x, h.at.z)); const k = d.indexOf(Math.min(...d)); return { type: 'wire', l: h.l, at: h.at, all: [{ l: h.l, base, k }, ...alongside(h.l, base, k)] }; }
   if (h.kind === 'trace' || h.kind === 'via') return { type: 'trace', l: h.l, i: h.i, layer: h.l.on[h.run ?? 0], at: h.at, via: null };
   return null;
@@ -2743,9 +2743,9 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
   } else if (h.kind === 'case') {
     const size = m.appendChild(document.createElement('h2')), l = document.createElement('label'), i = document.createElement('input'), tell = document.createElement('p');
     const say = () => { size.textContent = `Project box, ${caseSize()} inside`; tell.textContent = caseFit(); tell.hidden = !tell.textContent; };
-    l.className = 'slide'; i.type = 'range'; i.min = CASE_H[0]; i.max = CASE_H[1]; i.value = CASE.h; i.oninput = () => { CASE.h = +i.value; arrange(); say(); };
+    l.className = 'slide'; i.type = 'range'; i.min = CASE_H[0]; i.max = CASE_H[1]; i.value = CASE.h; i.oninput = () => { CASE.h = +i.value; CASE.ownH = true; arrange(); say(); };
     l.append('Height', i); m.append(l, tell); say();
-    row('', [[contents() ? 'Fit it to what’s inside' : 'Fit it to the board', null, again(fitCase)], lidButton()]);
+    row('', [...(CASE.own || CASE.ownH ? [[boardIn() || !contents() ? 'Fit it to the board again' : 'Fit it to what’s inside', null, again(() => { CASE.own = CASE.ownH = false; })]] : []), lidButton()]);
     row('Holes for connectors', [['Closed', !CASE.open, again(() => { CASE.open = false; })], ['Open at the top', CASE.open, again(() => { CASE.open = true; })]]);
     row('3D printing', [['Export box and lid', null, () => exportPrint(t => openMenu({ kind: 'case', print: t }, at))]]); if (h.print) note(h.print);
     row('Color', Object.entries(CASE_COLORS).map(([t, c]) => [t, CASE.color === t, again(() => { CASE.color = t; arrange(); }), c]));
@@ -3403,7 +3403,7 @@ function dragMount(a, at) {
 }
 
 // ---------- the project box ----------
-const CASE = { x0: -20, x1: 50, z0: -104, z1: -54, h: 25, t: 2, r: 5, color: 'Clear', open: false }, CASE_COLORS = { Clear: 0xcfe0e6, Gray: 0x7d8488, Black: 0x26282a, White: 0xe6e6e1 };
+const CASE = { x0: -20, x1: 50, z0: -104, z1: -54, h: 25, t: 2, r: 5, color: 'Clear', open: false, own: false, ownH: false }, CASE_COLORS = { Clear: 0xcfe0e6, Gray: 0x7d8488, Black: 0x26282a, White: 0xe6e6e1 };
 const CASE_MIN = 24, CASE_MAX = 260, CASE_H = [10, 60];
 const caseRoom = () => grow(CASE, -CASE.t); // the space inside its walls
 const boardIn = () => within(THINGS[0].rect(), grow(caseRoom(), -1));
@@ -3504,24 +3504,43 @@ function pickCase(first, busy) { // a side or corner of the box: its top edge, o
   return { kind: 'case', sx: hit.object.userData.sx, sz: hit.object.userData.sz, dist: hit.distance };
 }
 function dragCase(a, at) {
-  const { sx, sz, start: s, full } = a, was = { ...CASE }, dx = at.x - a.at.x, dz = at.z - a.at.z, m = CASE.t + 1, lim = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(v)));
-  if (sx > 0) CASE.x1 = lim(s.x1 + dx, Math.max(s.x0 + CASE_MIN, full ? Math.ceil(full.x1 + m) : -1e9), Math.min(s.x0 + CASE_MAX, matAt(s.x0).x1));
-  if (sx < 0) CASE.x0 = lim(s.x0 + dx, Math.max(s.x1 - CASE_MAX, matAt(s.x1).x0), Math.min(s.x1 - CASE_MIN, full ? Math.floor(full.x0 - m) : 1e9));
-  if (sz > 0) CASE.z1 = lim(s.z1 + dz, Math.max(s.z0 + CASE_MIN, full ? Math.ceil(full.z1 + m) : -1e9), Math.min(s.z0 + CASE_MAX, MAT_IN.z1));
-  if (sz < 0) CASE.z0 = lim(s.z0 + dz, Math.max(s.z1 - CASE_MAX, MAT_IN.z0), Math.min(s.z1 - CASE_MIN, full ? Math.floor(full.z0 - m) : 1e9));
+  const { sx, sz, start: s, full } = a, was = { ...CASE }, dx = at.x - a.at.x, dz = at.z - a.at.z, m = CASE.t + 1, [s0, s1, s2, s3] = sidesFor(boardRect(), false, m), lw = full ? CASE_MIN : Math.max(CASE_MIN, Math.ceil(BOARD.w + s1 + s3)), ld = full ? CASE_MIN : Math.max(CASE_MIN, Math.ceil(BOARD.d + s0 + s2)), lim = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(v)));
+  if (sx > 0) CASE.x1 = lim(s.x1 + dx, Math.max(s.x0 + lw, full ? Math.ceil(full.x1 + m) : -1e9), Math.min(s.x0 + CASE_MAX, matAt(s.x0).x1));
+  if (sx < 0) CASE.x0 = lim(s.x0 + dx, Math.max(s.x1 - CASE_MAX, matAt(s.x1).x0), Math.min(s.x1 - lw, full ? Math.floor(full.x0 - m) : 1e9));
+  if (sz > 0) CASE.z1 = lim(s.z1 + dz, Math.max(s.z0 + ld, full ? Math.ceil(full.z1 + m) : -1e9), Math.min(s.z0 + CASE_MAX, MAT_IN.z1));
+  if (sz < 0) CASE.z0 = lim(s.z0 + dz, Math.max(s.z1 - CASE_MAX, MAT_IN.z0), Math.min(s.z1 - ld, full ? Math.floor(full.z0 - m) : 1e9));
   const t = THINGS.find(q => q.kind === 'case');
   if (!clear(t, t.rect(), THINGS[0], 0.9)) { Object.assign(CASE, was); return; } // the board isn't pushed around: stop next to it
+  if (['x0', 'x1', 'z0', 'z1'].some(k => CASE[k] !== s[k])) CASE.own = true;
   THINGS.forEach((q, i) => { if (i && q !== t) moveTo(q, ...a.homes[i]); }); makeRoom(t); lidFollows(); arrange();
 }
-function fitCase() { // connectors end up flush with the outside; elsewhere there's 3 mm of space, and 3 mm above the tallest part
-  const t = THINGS.find(q => q.kind === 'case'), full = contents(), r = full ?? boardRect(), need = [0, 0, 0, 0]; // how far things stick out on each side
-  for (const q of portsNow()) if (q.cut && (full ? q.boxed : !!q.p)) { const out = [q.z - r.z1, q.x - r.x1, r.z0 - q.z, r.x0 - q.x][q.t] - (q.port.poke ?? 0); if (out > 0) need[q.t] = Math.max(need[q.t], CASE.t + 1, Math.ceil(out - 1e-6)); }
-  const [s0, s1, s2, s3] = need.map(n => n || CASE.t + 3), snug = { x0: r.x0 - s3, x1: r.x1 + s1, z0: r.z0 - s2, z1: r.z1 + s0 }, w = Math.max(CASE_MIN, snug.x1 - snug.x0), d = Math.max(CASE_MIN, snug.z1 - snug.z0);
-  if (full) Object.assign(CASE, { x0: Math.max(matAt(snug.x0 + w / 2).x0, snug.x0), z0: Math.max(MAT_IN.z0, snug.z0) });
-  CASE.x1 = Math.min(matAt(CASE.x0 + w / 2).x1, CASE.x0 + w); CASE.z1 = Math.min(MAT_IN.z1, CASE.z0 + d);
-  CASE.h = Math.max(CASE_H[0], Math.min(CASE_H[1], Math.ceil(CASE.t + tallest() + 3)));
-  makeRoom(t); lidFollows(); arrange(); tidyLoose();
+// The box is as large as the board needs, all by itself. Drag its sides (own) or set its height (ownH) and it stays that size, growing only if something no longer fits, until the board is resized.
+let fitFor = '', wasBoxed = false, wasTall = 0;
+const boardSize = () => `${BOARD.w.toFixed(2)}x${BOARD.d.toFixed(2)}`, caseRoomFor = () => CASE.t + 3; // 3 mm of space around the board
+function sidesFor(r, pi, room = caseRoomFor()) { // how far each wall is from what's inside, in the order connectors face. Those end up flush with the outside
+  const need = [0, 0, 0, 0];
+  for (const q of portsNow()) if (q.cut && (q.p || pi)) { const out = [q.z - r.z1, q.x - r.x1, r.z0 - q.z, r.x0 - q.x][q.t] - (q.port.poke ?? 0); if (out > 0) need[q.t] = Math.max(need[q.t], CASE.t + 1, Math.ceil(out - 1e-6)); }
+  return need.map(n => n || room);
 }
+function fitCase(exact = !CASE.own, inside = boardIn()) { // inside: the board is in the box, even if it has just outgrown it
+  const t = THINGS.find(q => q.kind === 'case'), was = { ...CASE }, pi = piIn(), b = boardRect(), p = piRect(), r = inside && pi ? { x0: Math.min(b.x0, p.x0), x1: Math.max(b.x1, p.x1), z0: Math.min(b.z0, p.z0), z1: Math.max(b.z1, p.z1) } : b;
+  const [s0, s1, s2, s3] = sidesFor(r, inside && pi, exact ? undefined : CASE.t + 1), x0 = r.x0 - s3, z0 = r.z0 - s2, w = Math.max(CASE_MIN, r.x1 + s1 - x0), d = Math.max(CASE_MIN, r.z1 + s0 - z0);
+  if (!inside && pi) exact = false; // only the controller is in there: leave it the room it has
+  if (inside && exact) Object.assign(CASE, { x0, z0, x1: x0 + w, z1: z0 + d });
+  else if (inside) Object.assign(CASE, { x0: Math.min(was.x0, x0), z0: Math.min(was.z0, z0), x1: Math.max(was.x1, x0 + w), z1: Math.max(was.z1, z0 + d) });
+  else Object.assign(CASE, { x1: exact ? was.x0 + w : Math.max(was.x1, was.x0 + w), z1: exact ? was.z0 + d : Math.max(was.z1, was.z0 + d) });
+  const IN = matAt((CASE.x0 + CASE.x1) / 2), dx = Math.max(IN.x0 - CASE.x0, Math.min(0, IN.x1 - CASE.x1)), dz = Math.max(IN.z0 - CASE.z0, Math.min(0, IN.z1 - CASE.z1)); if (dx || dz) t.move(dx, dz);
+  const tall = tallest(), h = Math.max(CASE_H[0], Math.min(CASE_H[1], Math.ceil(CASE.t + tall + 3))); CASE.h = !CASE.ownH ? h : tall > wasTall + 0.01 ? Math.max(CASE.h, h) : CASE.h; wasTall = tall;
+  if (['x0', 'x1', 'z0', 'z1', 'h'].every(k => Math.abs(CASE[k] - was[k]) < 1e-6)) return false;
+  makeRoom(t); lidFollows(); return true;
+}
+function boxFollows() { // after every change
+  const size = boardSize(), resized = size !== fitFor, inside = boardIn() || (resized && wasBoxed && within(around(BOARD.cx, BOARD.cz, 0, 0), CASE)); if (resized && fitFor) CASE.own = false;
+  if (fitCase(!CASE.own, inside)) { arrange(); tidyLoose(); } noteFit();
+}
+function noteFit() { fitFor = boardSize(); wasBoxed = boardIn(); wasTall = tallest(); }
+function boxAlong(a) { CASE.own = false; fitCase(true, a.boxed); } // while the board is being resized
+const besideWalls = () => { const IN = matAt(BOARD.cx), [s0, s1, s2, s3] = sidesFor(boardRect(), false); return { x0: IN.x0 + s3, x1: IN.x1 - s1, z0: IN.z0 + s2, z1: IN.z1 - s0 }; }; // how far the board can grow with its box around it
 THINGS.push({ kind: 'case', rect: () => ({ x0: CASE.x0, x1: CASE.x1, z0: CASE.z0, z1: CASE.z1 }), move(dx, dz) { const load = this.cargo ?? insideBox(); CASE.x0 += dx; CASE.x1 += dx; CASE.z0 += dz; CASE.z1 += dz; for (const t of load) t.move(dx, dz); } });
 
 THINGS.push(lidThing);
@@ -3982,7 +4001,7 @@ function openSave(str) { // puts a saved bench back; returns false, with nothing
     if (s.things.sbox) { const q = s.things.sbox; num(q.x, q.z, q.thick); own(SHEETS, q.mat); if (!(q.thick >= 0.1 && q.thick <= 0.4)) throw Error('odd stencil'); s.things.sbox = { x: q.x, z: q.z, mat: q.mat, thick: q.thick, rim: q.rim !== false }; }
     if (s.things.stencils) { const q = s.things.stencils; if (!Array.isArray(q) || q.length > 2 || q.some(o => ![0, 3].includes(o[0])) || new Set(q.map(o => o[0])).size !== q.length) throw Error('odd stencils'); num(q); }
     if (s.things.tiny) { if (!Array.isArray(s.things.tiny) || s.things.tiny.length !== 3) throw Error('odd ruler'); num(s.things.tiny); }
-    if (s.things.case) s.things.case.open = s.things.case.open === true;
+    if (s.things.case) { const c = s.things.case; c.open = c.open === true; for (const k of ['own', 'ownH']) if (k in c) c[k] = c[k] === true; }
     if (!(s.v >= 2)) { // trays used to hold the only copy of each part. What was still in one is there anyway
       s.parts = s.parts.filter(a => a[6] || !s.things.trays.some(([x, z], i) => Math.abs(a[3] - x) < OLD_TRAYS[i][0] / 2 && Math.abs(a[4] - z) < OLD_TRAYS[i][1] / 2));
       const left = new Set(s.parts.map(a => a[0])); s.links = s.links.filter(l => left.has(l.a[0]) && left.has(l.b[0]));
@@ -4161,7 +4180,9 @@ function dragThing(a, at) {
   const pi = piThing;
   if (t === THINGS[0] && !(LID.on && piIn())) { const s = piSpot(); if (s && Math.hypot(BOARD.x0 - s.x0, BOARD.z0 - s.z0) < 7) moveTo(t, s.x0, s.z0); } // it clicks onto the Pi
   if (t === pi && !t.cargo?.length && !boardIn()) { const s = piSpot(), x = s && PI.x0 + BOARD.x0 - s.x0, z = s && PI.z0 + BOARD.z0 - s.z0; if (s && Math.hypot(PI.x0 - x, PI.z0 - z) < 7) moveTo(t, x, z); }
-  if ((t === pi ? piIn() : t === THINGS[0] && boardIn() && !hatOn()) && !LID.on) { // inside the box, sides with connectors go right up to the wall
+  const spot = t === THINGS[0] && !LID.on && !CASE.own && !hatOn() && !piIn() && sidesFor(boardRect(), false), sx = CASE.x0 + spot?.[3], sz = CASE.z0 + spot?.[2];
+  if (spot && Math.hypot(BOARD.x0 - sx, BOARD.z0 - sz) < 12) moveTo(t, sx, sz); // the box is made for it, so it clicks into place
+  else if ((t === pi ? piIn() : t === THINGS[0] && boardIn() && !hatOn()) && !LID.on) { // inside the box, sides with connectors go right up to the wall
     const r = t.rect(), room = grow(caseRoom(), -1), side = new Set(portsNow().filter(q => q.cut && (t === pi ? q.pi : q.p)).map(q => q.t)), gap = [room.z1 - r.z1, room.x1 - r.x1, r.z0 - room.z0, r.x0 - room.x0], near = i => side.has(i) && gap[i] < 3; // sides in the order connectors face
     moveTo(t, r.x0 + (near(1) ? gap[1] : near(3) ? -gap[3] : 0), r.z0 + (near(0) ? gap[0] : near(2) ? -gap[2] : 0));
   }
@@ -4399,7 +4420,7 @@ function dragHole(a, at) {
     if (q.c > 1) BOARD.x1 = Math.min(BOARD.x0 + MAX_BOARD, Math.floor(a.room.x1), Math.max(m.x1, whole(x + i))); else BOARD.x0 = Math.max(BOARD.x1 - MAX_BOARD, Math.ceil(a.room.x0), Math.min(m.x0, whole(x - i)));
     if (q.c % 2) BOARD.z1 = Math.min(BOARD.z0 + MAX_BOARD, Math.floor(a.room.z1), Math.max(m.z1, whole(z + i))); else BOARD.z0 = Math.max(BOARD.z1 - MAX_BOARD, Math.ceil(a.room.z0), Math.min(m.z0, whole(z - i)));
   }
-  if (was !== [BOARD.x0, BOARD.x1, BOARD.z0, BOARD.z1, q.x, q.z].join()) { shapeBoard(); THINGS.forEach((t, k) => { if (k) moveTo(t, ...a.homes[k]); }); makeRoom(THINGS[0]); arrange(); }
+  if (was !== [BOARD.x0, BOARD.x1, BOARD.z0, BOARD.z1, q.x, q.z].join()) { shapeBoard(); Object.assign(CASE, a.box); THINGS.forEach((t, k) => { if (k) moveTo(t, ...a.homes[k]); }); if (boardSize() !== fitFor) boxAlong(a); makeRoom(THINGS[0]); arrange(); }
   const now = holeAt(a.i); a.lined = PI.out && PI_HOLES.some(([u, v]) => Math.hypot(PI.x0 + u - now.x, PI.z0 + v - now.z) < 0.01);
 }
 function removeHoles(ids) { BOARD.holes = BOARD.holes.filter(h => !ids.includes(h.id)); for (const m of MOUNTS.filter(m => ids.includes(m.hole))) dropMount(m); for (const i of ids) picked.big.delete('hole' + i); shapeBoard(); }
@@ -4414,7 +4435,7 @@ function dragEdge(a, at) {
   if (sx < 0) BOARD.x0 = Math.max(BOARD.x1 - MAX_BOARD, Math.ceil(a.room.x0), Math.min(Math.floor(m.x0), Math.round(start.x0 + dx)));
   if (sz > 0) BOARD.z1 = Math.min(BOARD.z0 + MAX_BOARD, Math.floor(a.room.z1), Math.max(Math.ceil(m.z1), Math.round(start.z1 + dz)));
   if (sz < 0) BOARD.z0 = Math.max(BOARD.z1 - MAX_BOARD, Math.ceil(a.room.z0), Math.min(Math.floor(m.z0), Math.round(start.z0 + dz)));
-  if (was !== [BOARD.x0, BOARD.x1, BOARD.z0, BOARD.z1].join()) { shapeBoard(); THINGS.forEach((t, i) => { if (i) moveTo(t, ...a.homes[i]); }); makeRoom(THINGS[0]); arrange(); }
+  if (was !== [BOARD.x0, BOARD.x1, BOARD.z0, BOARD.z1].join()) { shapeBoard(); Object.assign(CASE, a.box); THINGS.forEach((t, i) => { if (i) moveTo(t, ...a.homes[i]); }); if (boardSize() !== fitFor) boxAlong(a); makeRoom(THINGS[0]); arrange(); }
 }
 function pickEdge() { // the side or corner under the mouse, or null
   const near = 8 * blunt(), S = (x, z, y) => toScreen(x, y, z), P = pointer, dist = (a, b) => segPoint(a.x, a.y, b.x, b.y, P.x, P.y);
