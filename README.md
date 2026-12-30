@@ -36,22 +36,23 @@ The blue question mark tab on the clipboard lists the controls. Nothing else cov
 - **Traces find their way:** a trace goes around what's in the way, and gets thinner if it has to squeeze between pins. Right-click it to choose the thickness yourself.
 - **See what you need:** right-click the board to hide parts, silkscreen, solder mask, solder or traces, or to switch between mm and mil. Hidden parts can still be highlighted and dragged.
 - **More pages on the clipboard:** the tabs hold the schematic, a BOM of everything on the board, and any schematics or notes you add with the green tab. Right-click a part on a schematic to move it to another one.
-- **Power, ground and ports:** right-click a pin or an empty spot on a schematic to add one, and name it anything, such as PI-5V, AGND or D0. The same name is one connection on every schematic, in the same color. Thin lines on the board show what still needs a trace.
+- **Power, ground and ports:** right-click a pin or an empty spot on a schematic to add one, and type any name, such as PI-5V, AGND or D0. The same name is one connection on every schematic, in the same color. Thin lines on the board show what still needs a trace.
 - **Move the wires:** double-click a wire on a schematic, then drag it. Right-click it to tidy it again.
 - **Light the LEDs:** right-click an LED to switch it on, or to make it blink steadily or at random, like network activity.
 - **Mounting holes:** right-click the board to add or remove them, and right-click a hole for M2, M2.5, M3 or M4. With the board highlighted, dragging a corner hole moves that corner, and it clicks onto the hole of the controller below.
 - **Line things up:** highlight a part or a pad, and whatever you drag next snaps level with it. With a pad highlighted, grab another part by its pad to line up pad to pad. Or highlight several things, such as parts, pads, mounting holes, labels or trays, and right-click one to put the rest in a row or column with it.
-- **Ready-made circuits:** one tray holds eight, already laid out and traced. Double-click one, drag the whole thing onto your board, and it gets a schematic page of its own.
-  - 3.3 V buck converter, 3 A
-  - 3.3 V supply from USB, up to 6 V in and 600 mA out
-  - Battery charger for one lithium cell, 500 mA
-  - Protection from a backwards supply, 5 to 20 V
-  - Switch for a motor or LED strip, up to 12 V and 1 A
-  - Level shifter, two signals between 3.3 V and 5 V
-  - LED blinker, about once a second
-  - Push button that doesn't bounce
-- **Pick a manufacturer:** right-click the cardboard box to choose OSH Park, JLCPCB or PCBWay. Anything they can't make turns red, usually with a fix.
-- **Make a stencil:** right-click the Stencils box and choose Generate. A stencil comes out next to it, with an opening for every surface pad, and it changes along with the board. Drag it onto the board to see if it all lines up. The box also exports the files [OSH Stencils](https://www.oshstencils.com/) needs, or an STL file to print one yourself, with a rim that fits around the board.
+- **Ready-made circuits:** a drawer of 45, already laid out and traced. Double-click one, drag the whole thing onto your board, and it gets a schematic page of its own, with its power and ground symbols in the same group.
+  - **Power:** 3.3 V buck converter, 3.3 V supply from USB, lithium charger, lithium charger that runs your board while it charges, coin cell supply, USB-C input with a fuse, ferrite bead, choke and protection, protection from a backwards supply, switch for a motor or LED strip, relay
+  - **Signals:** level shifter, 3.3 V to 5 V buffer, voltage translator, CAN bus, USB to serial (FTDI), STEMMA QT and Qwiic socket, LED blinker, NeoPixels, buzzer
+  - **Sensors:** temperature and humidity, air pressure, motion and tilt, people (PIR), sonar distance, vibration, plug-in thermometer, thermocouple, microphone
+  - **Radio:** GPS, LoRa, 433 MHz packet radio, 2.4 GHz radio, 13.56 MHz RFID with its antenna drawn on the board, infrared sender and receiver
+  - **Buttons and touch:** controller buttons, thumbstick, keyboard keys, number keypad, vibration motor, push button that doesn't bounce
+  - **Screens:** 0.96 inch OLED, 1.54, 2.8 and 3.5 inch color, 16 × 2 characters
+- **Product pages and datasheets:** right-click a part, or its line in the BOM, to open its product page or datasheet, or to use links of your own.
+- **Datasheets on the clipboard:** add one from the same menu, or a PDF of your own with the green tab. Each gets one tab, with arrows on the page to turn it. Some makers' sites only show their datasheets in a browser tab. For those, open it, save it and choose the file once.
+- **Find a word:** right-click a datasheet, the BOM or a notes page. In a datasheet it looks through every page.
+- **Pick a fab house:** right-click the cardboard box to choose OSH Park, JLCPCB or PCBWay. Anything they can't make turns red, usually with a fix.
+- **Make a stencil:** right-click the stencil box and choose Generate. A stencil comes out next to it, with an opening for every surface pad, and it changes along with the board. Drag it onto the board to see if it all lines up. The box also exports the files [OSH Stencils](https://www.oshstencils.com/) needs, or an STL file to print one yourself, with a rim that fits around the board.
 - **Use more layers:** right-click a trace to insert a via. Add a second one, then right-click the stretch between them to send it to another layer. Boards can have 2 or 4 copper layers, which you set on the cardboard box. Right-click the board to flip it over, or slide See through to look inside it.
 - **Stand the board up:** drag a screw or snap mount onto one of the board's corner holes and the board rises to its height. Right-click a mount to change its length or fill the other holes.
 - **Connectors:** one tray holds USB-C, USB-A, USB-B, DC power, audio, Ethernet, serial, BNC and JST connectors, all through-hole. They snap to the edge of the board and stick out far enough to sit flush with the outside of the project box. Right-click one to change how far. Double-click one to see through it and reach its pins.
@@ -79,7 +80,9 @@ This is an early prototype.
 - The Feather's mounting holes and the Pico's and Feather's connectors are approximate. Check them against your own board before you order.
 - Connector and through-hole part sizes come from KiCad's footprints and the makers' drawings. Plug sizes are typical ones, and your cable may be bigger.
 - Manufacturer limits were copied by hand from their websites and can go out of date. Check them before you order.
-- The ready-made circuits use values from the makers' datasheets, but none of these layouts has been built, simulated or measured. Take extra care with the battery charger: it has no temperature sensor, and the cell needs its own protection.
+- The ready-made circuits use values from the makers' datasheets, but none of these layouts has been built, simulated or measured. Take extra care with the battery chargers: they have no temperature sensor, and the cell needs its own protection. Keep mains voltage away from the relay circuit.
+- The RFID antenna has to be tuned. Its capacitor values are a starting point, and need adjusting on the real board.
+- Datasheets are kept in your browser. A saved board remembers where each one came from, but not the file itself.
 - Traces to antenna connectors aren't matched to 50 ohms. Work out the width for your board yourself.
 - The heights of the upright antenna connectors are approximate.
 
@@ -91,7 +94,7 @@ Everything is in `index.html`. Serve the folder with any web server, for example
 npx serve
 ```
 
-It uses [Three.js](https://threejs.org), and [Manifold](https://github.com/elalish/manifold) to cut the holes. Both are loaded from a CDN, so you need an internet connection.
+It uses [Three.js](https://threejs.org), and [Manifold](https://github.com/elalish/manifold) to cut the holes and [PDF.js](https://mozilla.github.io/pdf.js/) to show datasheets. All are loaded from a CDN, so you need an internet connection.
 
 ## License
 
