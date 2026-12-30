@@ -41,14 +41,14 @@ The blue question mark tab on the clipboard lists the controls. Nothing else cov
 - **Light the LEDs:** right-click an LED to switch it on, or to make it blink steadily or at random, like network activity.
 - **Mounting holes:** right-click the board to add or remove them, and right-click a hole for M2, M2.5, M3 or M4. With the board highlighted, dragging a corner hole moves that corner, and it clicks onto the hole of the controller below.
 - **Line things up:** highlight a part or a pad, and whatever you drag next snaps level with it. With a pad highlighted, grab another part by its pad to line up pad to pad. Or highlight several things, such as parts, pads, mounting holes, labels or trays, and right-click one to put the rest in a row or column with it.
-- **Ready-made circuits:** a drawer of 45, already laid out and traced. Double-click one, drag the whole thing onto your board, and it gets a schematic page of its own, with its power and ground symbols in the same group.
-  - **Power:** 3.3 V buck converter, 3.3 V supply from USB, lithium charger, lithium charger that runs your board while it charges, coin cell supply, USB-C input with a fuse, ferrite bead, choke and protection, protection from a backwards supply, switch for a motor or LED strip, relay
-  - **Signals:** level shifter, 3.3 V to 5 V buffer, voltage translator, CAN bus, USB to serial (FTDI), STEMMA QT and Qwiic socket, LED blinker, NeoPixels, buzzer
-  - **Sensors:** temperature and humidity, air pressure, motion and tilt, people (PIR), sonar distance, vibration, plug-in thermometer, thermocouple, microphone
+- **Ready-made circuits:** a drawer of 53, already laid out and traced. Double-click one, drag the whole thing onto your board, and it gets a schematic page of its own, with its power and ground symbols in the same group.
+  - **Power:** 3.3 V buck converter, 3.3 V supply from USB, lithium charger, lithium charger that runs your board while it charges, coin cell supply, USB-C input with a fuse, ferrite bead, choke and protection, protection from a backwards supply, switch for a motor or LED strip, driver for two motors, current sensor, relay
+  - **Signals:** level shifter, 3.3 V to 5 V buffer, voltage translator, CAN bus, USB to serial (FTDI), STEMMA QT and Qwiic socket, LED blinker, NeoPixels, buzzer, speaker amplifier, clock with a backup battery, microSD card
+  - **Sensors:** temperature and humidity, air pressure, motion and tilt, people (PIR), sonar distance, laser distance, weight (load cell), vibration, plug-in thermometer, thermocouple, microphone
   - **Radio:** GPS, LoRa, 433 MHz packet radio, 2.4 GHz radio, 13.56 MHz RFID with its antenna drawn on the board, infrared sender and receiver
-  - **Buttons and touch:** controller buttons, thumbstick, keyboard keys, number keypad, vibration motor, push button that doesn't bounce
+  - **Buttons and touch:** controller buttons, thumbstick, knob that turns and clicks, keyboard keys, number keypad, vibration motor, push button that doesn't bounce
   - **Screens:** 0.96 inch OLED, 1.54, 2.8 and 3.5 inch color, 16 × 2 characters
-- **Product pages and datasheets:** right-click a part, or its line in the BOM, to open its product page or datasheet, or to use links of your own.
+- **Product pages and datasheets:** right-click a part, or its line in the BOM, to open its product page or datasheet, or to use links of your own. Every part in the trays is a real one with a datasheet, down to the resistors, and its part number goes in the exported BOM.
 - **Datasheets on the clipboard:** add one from the same menu, or a PDF of your own with the green tab. Each gets one tab, with arrows on the page to turn it. Some makers' sites only show their datasheets in a browser tab. For those, open it, save it and choose the file once.
 - **Find a word:** right-click a datasheet, the BOM or a notes page. In a datasheet it looks through every page.
 - **Pick a fab house:** right-click the cardboard box to choose OSH Park, JLCPCB or PCBWay. Anything they can't make turns red, usually with a fix.
