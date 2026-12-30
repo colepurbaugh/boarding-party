@@ -1477,13 +1477,19 @@ function addTrace(l) { Object.assign(l, { routed: true, auto: true, w: newLink(l
 const plainPoints = l => { l.vias = []; l.on = [0]; }, sideways = l => l.on.length === 2 && padLayer(l.a) !== null && padLayer(l.b) !== null && padLayer(l.a) !== padLayer(l.b); // its only via can't go
 
 // ---------- 45-degree trace routing ----------
+let known = null; // while every trace is being checked: what's on each layer, and what's in the way of each connection, worked out once
 function obstacles(l, layer) { // everything on one layer that isn't connected to this trace; no layer means all of them
-  const mine = q => sameNet(q, l.a) || (l.b && sameNet(q, l.b));
+  const a = nets.find(l.a), b = l.b ? nets.find(l.b) : a;
+  let all = known?.get(layer); if (!all) { all = onLayer(layer); all.by = new Map(); known?.set(layer, all); } const got = all.by.get(a)?.get(b); if (got) return { ...got };
+  const free = o => o.net !== a && o.net !== b, ob = { rects: all.rects.filter(o => o.pin && free(o)).map(o => o.r), segs: all.segs.filter(o => o.l !== l && free(o)).map(o => o.s) };
+  if (!all.by.has(a)) all.by.set(a, new Map()); all.by.get(a).set(b, ob); return { ...ob };
+}
+function onLayer(layer) {
   const rects = [], segs = [];
-  for (const p of parts) if (p.onBoard) { for (const q of p.pins) if ((layer === undefined || q.hole || layer === padLayer(q)) && !mine(q)) rects.push(padRect(q)); for (const g of p.spec.pegs ?? []) { const [x, z] = loc(p, g.x, g.z), v = { x: p.x + x, z: p.z + z }; segs.push([v, v, g.d / 2]); } } // surface pads are on their part's side, the rest go right through
-  for (const k of links) if (k !== l && k.routed && k.path && live(k) && !mine(k.a)) {
-    for (const { pts, layer: on } of runs(k)) if (layer === undefined || on === layer) for (let i = 1; i < pts.length; i++) segs.push([pts[i - 1], pts[i], k.w / 2]);
-    for (const v of drills(k)) segs.push([v, v, viaSize(k, v).d / 2]); // a via goes through every layer
+  for (const p of parts) if (p.onBoard) { for (const q of p.pins) if (layer === undefined || q.hole || layer === padLayer(q)) rects.push({ pin: q, net: nets.find(q), r: padRect(q) }); for (const g of p.spec.pegs ?? []) { const [x, z] = loc(p, g.x, g.z), v = { x: p.x + x, z: p.z + z }; segs.push({ s: [v, v, g.d / 2] }); } } // surface pads are on their part's side, the rest go right through
+  for (const k of links) if (k.routed && k.path && live(k)) { const net = nets.find(k.a);
+    for (const { pts, layer: on } of runs(k)) if (layer === undefined || on === layer) for (let i = 1; i < pts.length; i++) segs.push({ l: k, net, s: [pts[i - 1], pts[i], k.w / 2] });
+    for (const v of drills(k)) segs.push({ l: k, net, s: [v, v, viaSize(k, v).d / 2] }); // a via goes through every layer
   }
   return { rects, segs };
 }
@@ -1496,7 +1502,7 @@ function clash(pts, w, ob, stopAtFirst) { // 0 = clear
     const a = pts[i - 1], b = pts[i];
     const x0 = Math.min(a.x, b.x) - need, x1 = Math.max(a.x, b.x) + need, z0 = Math.min(a.z, b.z) - need, z1 = Math.max(a.z, b.z) + need;
     for (const r of ob.rects) if (r.x + r.hw > x0 && r.x - r.hw < x1 && r.z + r.hd > z0 && r.z - r.hd < z1 && bad(segRect(a, b, r), need)) return n;
-    for (const [c, d, hw] of ob.segs) if (bad(segSeg(a, b, c, d), need + hw)) return n;
+    for (const [c, d, hw] of ob.segs) if ((c.x < d.x ? d.x : c.x) + hw > x0 && (c.x < d.x ? c.x : d.x) - hw < x1 && (c.z < d.z ? d.z : c.z) + hw > z0 && (c.z < d.z ? c.z : d.z) - hw < z1 && bad(segSeg(a, b, c, d), need + hw)) return n;
     for (const c of cutouts) if (bad(segRect(a, b, c), k)) return n;
     for (const h of holes) if (bad(segPoint(a.x, a.z, b.x, b.z, h.x, h.z), h.pad / 2 + need)) return n;
   }
@@ -1532,7 +1538,15 @@ function leads(l, k) { // ways to leave a pad: directly, or straight out a littl
   for (const [ux, uz, lens] of [[ox, oz, [0.75, 1.25, 2, 3.5, 6]], [oz, ox, [1, 2.5]], [-oz, -ox, [1, 2.5]]]) for (const n of lens) out.push([c, { x: c.x + ux * n, z: c.z + uz * n }]);
   return out;
 }
+function stretched(l) { // while a side of the board is dragged along with a connector: the same trace, longer or shorter, if that works. Letting go finds the best one
+  if (act?.type !== 'edge' || !l.b || !(l.path?.length > 1)) return null;
+  const pts = l.path.map(q => ({ ...q })), move = [[0, 1, 'a'], [pts.length - 1, pts.length - 2, 'b']].map(([i, j, k]) => { const e = boardEnd(l, k); return { i, j, e, dx: e.x - pts[i].x, dz: e.z - pts[i].z }; }), [m, n] = move;
+  if (!l.vias.length && Math.abs(m.dx - n.dx) + Math.abs(m.dz - n.dz) < 1e-6) for (const q of pts) { q.x += m.dx; q.z += m.dz; }
+  else for (const { i, j, e, dx, dz } of move) { if (Math.abs(dx) + Math.abs(dz) < 1e-6) continue; const ux = pts[j].x - pts[i].x, uz = pts[j].z - pts[i].z; if (Math.abs(ux * dz - uz * dx) > 1e-6 || ux * (pts[j].x - e.x) + uz * (pts[j].z - e.z) < 0.05) return null; pts[i].x = e.x; pts[i].z = e.z; }
+  return l.vias.every(v => pathPoint(pts, v.x, v.z).d < 0.01) && !blocked(l, pts) ? pts : null;
+}
 function routeTrace(l) {
+  const same = stretched(l); if (same) { l.rough = true; return same; }
   const ob = obstacles(l, l.on[0]), A = leads(l, 'a'), B = leads(l, 'b').map(p => [...p].reverse());
   if (!l.vias.length) {
     const all = [];
@@ -1588,6 +1602,9 @@ function mazeLeg(a, b, l, layer, w) {
   for (const c of cutouts) block(c.x - c.hw - rim, c.x + c.hw + rim, c.z - c.hd - rim, c.z + c.hd + rim, () => true);
   const start = cell(a), goal = cell(b); if (start < 0 || goal < 0) return null; if (start === goal) return [{ x: a.x, z: a.z }, { x: b.x, z: b.z }];
   wall[start] = wall[goal] = 0;
+  { const seen = Uint8Array.from(wall), line = new Int32Array(nx * nz); let n = 1; line[0] = goal; seen[goal] = 1; // closed in on all sides? Then there's no need to try every way out
+    for (let h = 0; h < n && !seen[start]; h++) { const c = line[h], i = c % nx, j = (c / nx) | 0; for (let v = Math.max(0, j - 1); v <= j + 1 && v < nz; v++) for (let u = Math.max(0, i - 1); u <= i + 1 && u < nx; u++) { const q = v * nx + u; if (!seen[q]) { seen[q] = 1; line[n++] = q; } } }
+    if (!seen[start]) return null; }
   const D = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]], bend = [0, 0.6 / s, 3 / s], gi = goal % nx, gj = (goal / nx) | 0, R2 = Math.SQRT2;
   const left = c => { const u = Math.abs(c % nx - gi), v = Math.abs(((c / nx) | 0) - gj); return Math.max(u, v) + (R2 - 1) * Math.min(u, v); };
   const cost = new Float32Array(nx * nz * 8).fill(1e9), from = new Int32Array(nx * nz * 8).fill(-1), heap = [];
@@ -2502,7 +2519,7 @@ function update() {
     const on = live(l), wireOn = (l === draft ? !l.routed : l.shown) && together(l);
     if (on && l.routed) {
       const sig = traceSig(l);
-      if (sig !== l.sig) { l.path = routeTrace(l); l.sig = sig; }
+      if (sig !== l.sig || (l.rough && !act)) { l.rough = false; l.path = routeTrace(l); l.sig = sig; }
       l.boxed = false; if (l.drawn !== l.path || l.drawnKey !== drawKey(l) || !l.copper) drawTrace(l);
     } else if (on && l !== draft && !onPaper(l) && copper.find(l.a) !== copper.find(l.b)) {
       rats.push({ l, a: l.a, b: l.b, ra: padRect(l.a), rb: padRect(l.b), key: linkKey(l) });
@@ -2533,16 +2550,16 @@ function update() {
   const ws = parts.map(p => p.onBoard + (p.onBoard ? rel(p) : xz(p)) + p.turn + p.under + p.slot).join() + all.map(l => l.path.map(rel) + ';' + l.w + l.round + l.on + drills(l).map(v => [v.d, v.hole])).join() + links.length + rel({ x: BOARD.x1, z: BOARD.z1 }) + (act && act.type !== 'draw' ? 'held' : '') + JSON.stringify(BOARD.holes.map(h => (h.c < 0 ? { ...h, x: +(h.x - ox).toFixed(3), z: +(h.z - oz).toFixed(3) } : h))) + flags.map(netKey);
   const fs = `${BOARD.fab}${BOARD.layers}`, moved = ws !== worldSig, rule = rulesOf(BOARD.fab);
   if (moved || fs !== fabSig) {
-    worldSig = ws; fabSig = fs;
-    for (const l of all) {
+    worldSig = ws; fabSig = fs; known = new Map();
+    try { for (const l of all) {
       l.bad = offBoardLayer(l) || blocked(l, l.path, rule ? { gap: rule.space, edge: rule.edge } : {});
       if (!l.bad) l.stay = false; else if (!moved) l.stay = true; // choosing a company points things out, it never moves them
       if (!l.bad || l.stay || act?.l === l) continue;
       const pts = routeTrace(l); // something is in the way: see if there's now a clear route
       if (offBoardLayer(l)) continue;
-      if (!blocked(l, pts)) { l.path = pts; l.bad = false; drawTrace(l); }
-      else if (l.b && (!act || l === draft)) { const way = squeeze(l); if (way) { l.path = way; l.sig = traceSig(l); l.bad = false; drawTrace(l); } } // too slow to do on every step of a drag
-    }
+      if (!blocked(l, pts)) { l.path = pts; l.bad = false; drawTrace(l); known.clear(); }
+      else if (l.b && (!act || l === draft)) { const way = squeeze(l); if (way) { l.path = way; l.sig = traceSig(l); l.bad = false; drawTrace(l); known.clear(); } } // too slow to do on every step of a drag
+    } } finally { known = null; }
   }
   const cs = ws + fs + parts.map(p => p.lab.size + p.lab.show + p.spec.ref).join();
   if (cs === checkSig) { const dx = ox - checkAt[0], dz = oz - checkAt[1]; if (dx || dz) { checkAt = [ox, oz]; woeStale = true; for (const i of issues) { i.x += dx; i.z += dz; } } return; } // the notes move along with it
@@ -2629,7 +2646,7 @@ const HELP_LIST = (() => { // what the page behind the question mark says
     ['The clipboard', [['Turn to another page', `${touch ? 'Tap' : 'Click'} its tab`], ['Add a schematic or notes', `${touch ? 'Tap' : 'Click'} the green tab`], ['Rename or remove a page', `${opt} its tab`], ['Move a part to another schematic', `${opt} it on the schematic`], ['Find parts from the BOM', `${dbl} a line`], ['Product page and datasheet', `${opt} a part, or its line in the BOM`], ['Find a word on a page', `${opt} the page`], ['See what needs fixing', 'A red cross on the tab means there are issues. A green check mark means there are none'], ['Units, light and colors', `${touch ? 'Tap' : 'Click'} the gear`]]],
     ['Drawers and benches', [['Open or close a drawer', `${touch ? 'Tap' : 'Click'} its front`], ['Keep a tray at hand', `${opt} it to move it to the bench, or to add a copy there`], ['Reorder drawers', `${dbl} the front of one, then drag it up or down`], ['Add, rename or paint a drawer', `${opt} it`], ['Keep a part in a drawer', `Drop it beside the trays. ${dbl} it and drag it out for a copy`], ['Move a tray to another drawer', `${dbl} it, then hold it over the drawer until it opens`], ['Add a tray of your own', `${opt} the mat or the inside of a drawer. Parts you drop in it stay`], ['Resize a tray', `${dbl} it, then drag a side or corner`], ['Get another bench', 'Pull the left or right edge of this one']]],
     ['The lamp', [['Move it', `${dbl} it, then drag`], ['Move its arm', `${dbl} the lamp, then drag its wall plate along the pegboard`], ['Magnify', `${opt} it to open the cover. You can work through the glass`], ['Make it brighter or warmer', `${opt} it`]]],
-    ['Everything else', [['Settings for anything', `${opt} it`], ['Undo', `${opt} the mat, or ${dbl.toLowerCase()} the board and use the arrows. Your browser’s Back and Forward work too`], ['Save, share or export', `${opt} the floppy disk. The address of this page always holds your board, so copying it works too`], ['Hang something up', `${dbl} the clipboard, the disk, a ruler, the multimeter, the power supply or a cardboard box, then drag it onto the pegboard`], ['Add a plant, a candle or a string of lights', `${opt} the bench or the pegboard, then Decorate`], ['Fit the project box', 'It fits itself to the board. Anything taller than the box comes through the lid'], ['Choose a fab house', `${opt} the cardboard box`]]],
+    ['Everything else', [['Settings for anything', `${opt} it`], ['Undo', `${opt} the mat, or ${dbl.toLowerCase()} the board and use the arrows. Your browser’s Back and Forward work too`], ['Save, share or export', `${opt} the floppy disk. The address of this page always holds your board and what you’re looking at, so copying it works too`], ['Hang something up', `${dbl} the clipboard, the disk, a ruler, the multimeter, the power supply or a cardboard box, then drag it onto the pegboard`], ['Add a plant, a candle or a string of lights', `${opt} the bench or the pegboard, then Decorate`], ['Fit the project box', 'It fits itself to the board. Anything taller than the box comes through the lid'], ['Choose a fab house', `${opt} the cardboard box`]]],
   ];
 })();
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(), v = new THREE.Vector3();
@@ -3059,7 +3076,7 @@ function boardGap(src, inner, from) { // the closest place on the board where a 
       && inner.every(l => !clash(l.path.map(q => ({ x: q.x + dx, z: q.z + dz })), Math.max(l.w, ...drills(l).map(v => viaSize(l, v).d)), ob, true));
     if (clear) return [dx, dz];
   }
-  return second;
+  return from && inner.length ? null : second; // a whole circuit is never put down across other traces
 }
 function matGap(src, moving = false) { // the closest clear spot on the mat. moving: where they are now is free too
   const D = src[0].drawer ?? null, IN = D ? drawerRoom(D) : matAt(src.reduce((n, p) => n + p.x, 0) / src.length), solid = THINGS.filter(t => zoneOf(t) === D).map(t => t.rect()), taken = parts.filter(p => !p.stock && (p.onBoard || p.drawer === D) && !(moving && src.includes(p))).map(p => { const f = foot(p); return around(p.x, p.z, f.w, f.d); }), mine = src.map(p => { const f = foot(p); return around(p.x, p.z, f.w, f.d); });
@@ -3111,7 +3128,7 @@ function copyParts(src, how = 'beside', inner = links.filter(l => src.includes(l
     links.push(n);
   }
   if (!here) { clearPicked(); for (const p of twin.values()) picked.parts.add(p); } // ready to drag where you want them
-  const off = [...twin.values()].filter(p => !p.onBoard); if (!shift || (on.length && off.length)) setAside(off);
+  const off = [...twin.values()].filter(p => !p.onBoard); if (!shift || (on.length && off.length)) { setAside(off); if (how === 'board') nudge(`There's no room for it on the board, so it's beside it. Make the board larger, then drag it on`); }
   if (how === 'board' && shift) { if (flipped) { const set = [...twin.values()]; flipSide(set); if (set.length < 2) spinBack(set[0]); } for (const p of twin.values()) if (p.spec.plug && !p.spec.kit) place(p, p.x, p.z); }
   for (const p of twin.values()) lookPart(p); paintBoard(); return twin;
 }
@@ -4632,7 +4649,8 @@ function flowSolve() {
   const amps = pinAmps(); for (const [q, i] of amps) { const was = FLOW.amps.get(q) ?? i; amps.set(q, Math.abs(i) < Math.abs(was) * 0.02 ? i : (was + i) / 2); } FLOW.amps = amps; let moving = false;
   for (const where of ['sheet', 'deck']) for (const { roads, pins, doors } of FLOW[where]) {
     const n = pins.length + 1, A = Array.from({ length: n }, () => new Float64Array(n + 1)); for (const r of roads) { A[r.x][r.x] += r.g; A[r.y][r.y] += r.g; A[r.x][r.y] -= r.g; A[r.y][r.x] -= r.g; } for (const d of doors) { A[d][d] += 1e3; A[n - 1][n - 1] += 1e3; A[d][n - 1] -= 1e3; A[n - 1][d] -= 1e3; } A[n - 1][n - 1] += 1;
-    const named = where === 'sheet' && doors.some(d => pins[d].part.flag); pins.forEach((q, i) => { A[i][n] = -(amps.get(q) ?? 0) - (named ? 0 : FLOW.feed.get(q) ?? 0); }); // on paper the supply comes in through the power symbols for (let c = 0; c < n; c++) { const d = A[c][c]; if (d < 1e-12) continue; for (let r = c + 1; r < n; r++) { const f = A[r][c] / d; if (f) for (let k = c; k <= n; k++) A[r][k] -= f * A[c][k]; } }
+    const named = where === 'sheet' && doors.some(d => pins[d].part.flag); pins.forEach((q, i) => { A[i][n] = -(amps.get(q) ?? 0) - (named ? 0 : FLOW.feed.get(q) ?? 0); }); // on paper the supply comes in through the power symbols
+    for (let c = 0; c < n; c++) { const d = A[c][c]; if (d < 1e-12) continue; for (let r = c + 1; r < n; r++) { const f = A[r][c] / d; if (f) for (let k = c; k <= n; k++) A[r][k] -= f * A[c][k]; } }
     const x = new Float64Array(n); for (let r = n - 1; r >= 0; r--) { let s = A[r][n]; for (let k = r + 1; k < n; k++) s -= A[r][k] * x[k]; x[r] = A[r][r] < 1e-12 ? 0 : s / A[r][r]; } for (const r of roads) { r.i = r.g * (x[r.x] - x[r.y]); if (Math.abs(r.i) > 5e-6) moving = true; }
   } FLOW.moving = moving;
 }
@@ -4641,7 +4659,7 @@ function flowDots(gap) {
   for (const where of ['sheet', 'deck']) {
     const mesh = FLOW[where + 'Dots'], paper = where === 'sheet', step = paper ? 5 : 1.7, k = paper ? 1 : 0.34, y = 0.24; let n = 0; mesh.visible = flowOn(); if (!mesh.visible) continue;
     const lay = (pts, at, y) => { let s = ((at % step) + step) % step; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], len = Math.hypot(b.x - a.x, b.z - a.z); for (; s < len && n < FLOW.most; s += step) mesh.setMatrixAt(n++, dotAt.makeTranslation(a.x + (b.x - a.x) * s / len, y, a.z + (b.z - a.z) * s / len)); s -= len; } };
-    for (const { roads } of FLOW[where]) for (const r of roads) { const v = pace(r.i); if (!v || !r.l) continue; r.at = (r.at + v * k * gap) % step; if (paper) { if (r.l.inkLine?.visible && r.l.wire) lay(r.l.wire, r.at, y); } else if (r.l.copper?.visible && r.l.path.length > 1) { let done = 0; for (const q of runs(r.l)) { if (q.layer === (flipped ? 3 : 0)) lay(r.l.round ? soften(q.pts) : q.pts, r.at - done, layerY(q.layer, 0.07)); done += q.pts.slice(1).reduce((s, b, i) => s + Math.hypot(b.x - q.pts[i].x, b.z - q.pts[i].z), 0); } } }
+    for (const { roads } of FLOW[where]) for (const r of roads) { const v = pace(r.i); if (!v || !r.l) continue; r.at = (r.at + v * k * gap) % step; if (paper) { if (r.l.inkLine?.visible && r.l.wire) lay(r.l.wire, r.at, y); } else if (r.l.copper?.visible && r.l.path.length > 1) { let done = 0; for (const q of runs(r.l)) { if (q.layer === (flipped ? 3 : 0) || seesIn()) lay(r.l.round ? soften(q.pts) : q.pts, r.at - done, layerY(q.layer) + (flipped ? -0.07 : 0.07)); done += q.pts.slice(1).reduce((s, b, i) => s + Math.hypot(b.x - q.pts[i].x, b.z - q.pts[i].z), 0); } } }
     if (paper) for (const p of symbols()) if (p.onBoard && p.pins.length === 2 && onPage(p)) { const v = pace(FLOW.amps.get(p.pins[0]) ?? 0); if (v) { p.flowAt = ((p.flowAt ?? 0) + v * gap) % step; lay([symPin(p.pins[0]), symPin(p.pins[1])], p.flowAt, y); } }
     mesh.count = n; mesh.instanceMatrix.needsUpdate = true;
   }
@@ -5536,8 +5554,14 @@ function lengthen(text) {
   const f = JSON.parse(text), s = f.state; s.links = s.links.map(l => ({ ...structuredClone(L_LINK), ...l })); for (const l of s.links) l.path = unflat(l.path);
   s.flags = s.flags.map(o => ({ ...L_FLAG, ...o })); for (const a of s.parts) { a[1] = { ...L_LAB, ...a[1] }; a[2] = { ...L_SYM, ...a[2] }; } s.things.trays ??= {}; s.things.drawers ??= structuredClone(START.drawers); return JSON.stringify(f);
 }
+const viewNow = () => [...(glide?.target ?? controls.target).toArray(), ...(glide?.pos ?? camera.position).toArray()].map(n => Math.round(n * 10) / 10).concat(Math.round(camera.aspect * 100) / 100, page, flipped ? 1 : 0); // what you're looking at: where from, which page is on the clipboard, and which side of the board
+function lookAsLinked(v) {
+  if (!Array.isArray(v) || v.length !== 9 || !v.every(n => Number.isFinite(n) && Math.abs(n) < 2e4)) return; const to = new THREE.Vector3(v[0], v[1], v[2]), from = new THREE.Vector3(v[3], v[4], v[5]).sub(to), far = from.length(); if (far < 1 || from.y < 0) return;
+  glide = null; cameraTouched = true; controls.target.copy(to); camera.position.copy(to).addScaledVector(from, Math.min(controls.maxDistance, Math.max(controls.minDistance, far * Math.max(1, v[6] / camera.aspect))) / far); // from further away on a narrower screen, so the same things are in the picture
+  if ([HELP, SETUP, WOES, ...pages].some(q => q.id === v[7])) showPage(v[7]); flipped = v[8] === 1; wake();
+}
 async function linkCode() {
-  const b = await zipThrough(new TextEncoder().encode(shorten(JSON.parse(packSave()))), CompressionStream); let t = ''; for (let i = 0; i < b.length; i += 8192) t += String.fromCharCode(...b.subarray(i, i + 8192));
+  const b = await zipThrough(new TextEncoder().encode(shorten({ ...JSON.parse(packSave()), view: viewNow() })), CompressionStream); let t = ''; for (let i = 0; i < b.length; i += 8192) t += String.fromCharCode(...b.subarray(i, i + 8192));
   return '#b1.' + btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 const linkFor = code => location.href.split('#')[0] + code;
@@ -5560,7 +5584,7 @@ addEventListener('popstate', e => {
 async function openLink() {
   if (LINK.ready && window.history.state?.bp === LINK.id) return; const past = !!window.history.state?.bp;
   const m = /^#b1\.([\w-]+)$/.exec(location.hash); if (!m && LINK.ready && past && !location.hash) { closeMenu(); hist = 0; restore(history[0]); paintDisk(); markEntry(); return; } if (!m) return;
-  let ok = false; try { const t = atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), b = await zipThrough(Uint8Array.from(t, c => c.charCodeAt(0)), DecompressionStream, 2e7); LINK.hold = true; ok = openSave(lengthen(new TextDecoder().decode(b))); } catch (e) { console.warn('Could not open that link:', e.message); }
+  let ok = false; try { const t = atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), b = await zipThrough(Uint8Array.from(t, c => c.charCodeAt(0)), DecompressionStream, 2e7); LINK.hold = true; const f = lengthen(new TextDecoder().decode(b)); ok = openSave(f); if (ok) lookAsLinked(JSON.parse(f).view); } catch (e) { console.warn('Could not open that link:', e.message); }
   LINK.hold = false; if (ok) LINK.last = location.hash; else { const say = () => { nudged = performance.now() + 9000; nudgeText = 'That link is incomplete or damaged, so nothing was opened'; wake(9100); }; if (LINK.ready) say(); else addEventListener('click', say, { once: true }); } // the first click is the one on ACCEPT
 }
 addEventListener('hashchange', openLink); // another link pasted into the same tab
@@ -6450,6 +6474,7 @@ function frame() {
     if (camera.position.distanceTo(glide.pos) < 0.1) glide = null;
   }
   if (controls.update()) wake();
+  { const v = viewNow().join(); if (v !== LINK.view) { if (LINK.view) linkSoon(); LINK.view = v; } }
   slideDrawers(dt); camera.updateMatrixWorld(); edgeSlide(dt); moveLamp(dt);
   for (const k of picked.big) if (!stillThere(k)) picked.big.delete(k);
   if (act) drag();
