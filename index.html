@@ -116,6 +116,32 @@ const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// Light from LEDs. Three.js builds every material again when a light comes or goes, which freezes the page for seconds. So this is part of every solid material from the start:
+// a loop over the LEDs that are lit, which costs next to nothing without any. Three.js still draws their shadows, for lights that aren't in the scene.
+const LED_MOST = 16, LED_SHADES = 4, LED_FAR = 170, sparkle = { value: Array.from({ length: LED_MOST }, () => new THREE.Vector4()) }, ledTint = { value: Array.from({ length: LED_MOST }, () => new THREE.Color(0, 0, 0)) }, ledCount = { value: 0 }, ledShaded = { value: 0 }, ledMaps = [0, 1, 2, 3].map(() => ({ value: null })), ledLights = [];
+THREE.ShaderChunk.lights_physical_pars_fragment += `
+uniform vec4 sparkle[${LED_MOST}]; uniform vec3 ledTint[${LED_MOST}]; uniform int ledCount; uniform int ledShaded; uniform sampler2D ledMap0; uniform sampler2D ledMap1; uniform sampler2D ledMap2; uniform sampler2D ledMap3;
+vec2 ledUV(vec3 v) { const float texel = 1.0 / 1024.0; vec3 a = abs(v); float k = 1.0 / max(a.x, max(a.y, a.z)); a *= k; v *= k * (1.0 - 2.0 * texel); vec2 p = v.xy; float most = 1.0 - 1.5 * texel;
+  if (a.z >= most) { if (v.z > 0.0) p.x = 4.0 - v.x; } else if (a.x >= most) { float s = sign(v.x); p.x = v.z * s + 2.0 * s; } else if (a.y >= most) { float s = sign(v.y); p.x = v.x + 2.0 * s + 2.0; p.y = v.z * s - 2.0; }
+  return vec2(0.125, 0.25) * p + vec2(0.375, 0.75); }
+float ledDepth(int i, vec2 uv) { return unpackRGBAToDepth(i == 0 ? textureLod(ledMap0, uv, 0.0) : i == 1 ? textureLod(ledMap1, uv, 0.0) : i == 2 ? textureLod(ledMap2, uv, 0.0) : textureLod(ledMap3, uv, 0.0)); }
+float ledShade(int i, vec3 d) { float r = length(d), far = (r - 0.12 - r * 0.004 - 0.5) / ${(LED_FAR - 0.5).toFixed(1)}, sum = 0.0; vec3 n = d / r, u = normalize(abs(n.y) < 0.9 ? cross(n, vec3(0.0, 1.0, 0.0)) : cross(n, vec3(1.0, 0.0, 0.0))), v = cross(n, u);
+  for (int k = 0; k < 8; k++) { float a = float(k) * 2.4, b = 0.0042 * sqrt(float(k) + 0.5); sum += step(far, ledDepth(i, ledUV(n + (u * cos(a) + v * sin(a)) * b))); } return sum / 8.0; }
+`;
+THREE.ShaderChunk.lights_fragment_begin += `
+#if defined( STANDARD ) && defined( RE_Direct )
+for (int i = 0; i < ledCount; i++) {
+  if (ledTint[i] == vec3(0.0)) continue;
+  vec3 way = (viewMatrix * vec4(sparkle[i].xyz, 1.0)).xyz - geometryPosition; float r = length(way); if (r > ${LED_FAR}.0) continue;
+  IncidentLight fromLed; fromLed.direction = way / r; fromLed.visible = true; if (dot(geometryNormal, fromLed.direction) <= 0.0) continue;
+  float edge = 1.0 - pow(r / ${LED_FAR}.0, 4.0); fromLed.color = ledTint[i] * pow(max(r, 0.6), -1.7) * edge * edge;
+  if (i < ledShaded && receiveShadow) fromLed.color *= ledShade(i, (geometryNormal * 0.1 - way) * mat3(viewMatrix));
+  RE_Direct(fromLed, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+}
+#endif
+`;
+THREE.MeshStandardMaterial.prototype.onBeforeCompile = s => { Object.assign(s.uniforms, { sparkle, ledTint, ledCount, ledShaded, ledMap0: ledMaps[0], ledMap1: ledMaps[1], ledMap2: ledMaps[2], ledMap3: ledMaps[3] }); };
+{ const draw = renderer.shadowMap.render.bind(renderer.shadowMap); renderer.shadowMap.render = (list, ...rest) => { const mine = ledLights.filter(L => L.castShadow && L.visible); draw(mine.length ? [...list, ...mine] : list, ...rest); ledLights.forEach((L, i) => { if (i < LED_SHADES) ledMaps[i].value = L.shadow.map?.texture ?? null; }); }; }
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 document.body.prepend(renderer.domElement);
 const canvas = renderer.domElement;
@@ -180,9 +206,9 @@ function roundedRect(x0, x1, z0, z1, r, Type = THREE.Shape) { // seen from above
   return s;
 }
 // Ink, lettering and net lines don't take any light, so they're told how dark it is, or they'd shine in a black room.
-const inRoom = { value: 1 }, anyLight = { value: 1 }, wireLight = { value: 1 }, flames = { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, inDark = (mat, level = anyLight) => { mat.onBeforeCompile = s => { s.uniforms.lit = level; s.uniforms.flames = flames;
+const inRoom = { value: 1 }, anyLight = { value: 1 }, wireLight = { value: 1 }, flames = { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, inDark = (mat, level = anyLight) => { const solid = mat.isMeshStandardMaterial; mat.customProgramCacheKey = () => 'dark' + !!solid; mat.onBeforeCompile = s => { if (solid) THREE.MeshStandardMaterial.prototype.onBeforeCompile(s); s.uniforms.lit = level; s.uniforms.flames = flames; s.uniforms.sparkle = sparkle;
   s.vertexShader = 'varying vec3 vWhere;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvec4 here = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nhere = instanceMatrix * here;\n#endif\nvWhere = (modelMatrix * here).xyz;');
-  s.fragmentShader = 'uniform float lit; uniform vec4 flames[6]; varying vec3 vWhere;\n' + s.fragmentShader.replace(/}\s*$/, 'float near = lit; for (int i = 0; i < 6; i++) { vec3 d = vWhere - flames[i].xyz; near += flames[i].w / (1.0 + dot(d, d) / 16000.0); } gl_FragColor.rgb *= min(1.0, near); }'); }; return mat; };
+  s.fragmentShader = 'uniform float lit; uniform vec4 flames[6]; ' + (solid ? '' : 'uniform vec4 sparkle[' + LED_MOST + '];') + ' varying vec3 vWhere;\n' + s.fragmentShader.replace(/}\s*$/, 'float near = lit; for (int i = 0; i < 6; i++) { vec3 d = vWhere - flames[i].xyz; near += flames[i].w / (1.0 + dot(d, d) / 16000.0); } for (int i = 0; i < ' + LED_MOST + '; i++) { vec3 d = vWhere - sparkle[i].xyz; near += sparkle[i].w / (1.0 + dot(d, d) / 160.0); } gl_FragColor.rgb *= min(1.0, near); }'); }; return mat; };
 const std = o => new THREE.MeshStandardMaterial(o);
 const put = (parent, geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.receiveShadow = true; parent.add(m); return m; };
 const flatten = m => { m.rotation.x = -Math.PI / 2; return m; };
@@ -5082,6 +5108,9 @@ function makeHat() { // sizes the board to the controller, gives it the right so
   if (m.x1 > x1 + 1e-6 || m.z1 > z1 + 1e-6) return `Parts on the board are outside the size it needs (${w} × ${d} mm). Move them in from the edges first.`;
   const other = parts.filter(p => p.onBoard && p.spec.kind === 'pi40' && p.spec.fits !== V.fits), wired = other.find(p => links.some(l => l.a.part === p || l.b.part === p)); // made for another controller
   if (wired) return `${wired.spec.ref}, the ${wired.spec.label}, is wired up on this board. Remove it first.`; if (other.length) deleteParts(other);
+  for (const K of Object.values(DEVICES)) if (K.fits !== V.fits) for (const h of BOARD.holes.filter(h => h.c < 0)) { // the holes it got as a hat for another controller go, your own stay
+    const set = K.holes.map(([x, z]) => BOARD.holes.find(q => q.c < 0 && q.s === 'M2' && Math.hypot(q.x - h.x - x + K.holes[0][0], q.z - h.z - z + K.holes[0][1]) < 0.02)); if (set.length && set.every(Boolean)) removeHoles(set.map(q => q.id));
+  }
   BOARD.x1 = x1; BOARD.z1 = z1; const at = pi ? { x: BOARD.x0 + PI_PINS[0], z: BOARD.z0 + PI_PINS[1] } : { x: BOARD.x0 + w / 2, z: BOARD.z0 + d / 2 };
   if (!pi) { removeHoles(BOARD.holes.map(q => q.id)); PI_HOLES.forEach(([x, z], id) => BOARD.holes.push({ id, c: -1, x: at.x - PI_PINS[0] + x, z: at.z - PI_PINS[1] + z, s: 'M2' })); } // its own holes, so mounts line up
   shapeBoard();
@@ -5909,6 +5938,34 @@ function shine(p) {
   if (p.glow) p.glow.visible = on; if (!on) return;
   const much = SIM.on && p.onBoard && p.lumen ? Math.min(1.25, p.lumen) : 1; for (const m of p.glow.children) { m.material.color.set(LED_GLOW[p.tint]); m.material.opacity = Math.min(1, much); } p.matsByName.lens.emissive.set(LED_GLOW[p.tint]).multiplyScalar(1.4 * much);
 }
+// Lit LEDs give real light. Past sixteen, neighbours share one. Four of them cast shadows, drawn again only when something has moved, since a blink doesn't change a shadow's shape.
+let ledSig = '', ledPlan = [], shadeSig = '';
+const mayLight = p => p.spec.kind === 'led' && p.group.visible && !p.drawer && (p.light !== 'off' || (SIM.on && p.onBoard));
+function newLedLight(i) { const L = new THREE.PointLight(0xffffff, 0, LED_FAR, 1.7); L.castShadow = i < LED_SHADES; L.shadow.mapSize.set(512, 512); L.shadow.camera.near = 0.5; L.shadow.camera.far = LED_FAR; L.shadow.autoUpdate = false; L.shadow.needsUpdate = true; return L; }
+// An LED's own lens is clear, so it doesn't shade the light inside it
+const ownLight = new THREE.MeshDistanceMaterial(); ownLight.onBeforeCompile = s => { s.vertexShader = 'varying vec3 vOwn;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvOwn = modelMatrix[3].xyz;'); s.fragmentShader = 'varying vec3 vOwn;\n' + s.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (distance(vOwn.xz, referencePosition.xz) < 1.2) discard;'); };
+function shineAround() { // before each picture
+  const list = real() ? parts.filter(mayLight) : [], sig = list.map(p => `${p.id},${p.x.toFixed(1)},${p.z.toFixed(1)}`).join(' ');
+  if (sig !== ledSig) { // who gets which light
+    ledSig = sig; for (const p of list) if (!p.clearLens) { p.clearLens = true; p.group.traverse(o => { if (o.isMesh) o.customDistanceMaterial = ownLight; }); } const n = Math.min(LED_MOST, list.length), seeds = list.slice(0, 1), far = p => Math.min(...seeds.map(s => (s.x - p.x) ** 2 + (s.z - p.z) ** 2));
+    if (list.length <= LED_MOST) seeds.splice(0, 1, ...list); else while (seeds.length < n) seeds.push(list.reduce((a, b) => (far(b) > far(a) ? b : a)));
+    ledPlan = seeds.map(() => []); for (const p of list) { const d = seeds.map(s => (s === p ? -1 : (s.x - p.x) ** 2 + (s.z - p.z) ** 2)); ledPlan[d.indexOf(Math.min(...d))].push(p); } shadeSig = '';
+  }
+  if (ledPlan.length > LED_SHADES) { // the ones that cast shadows go to LEDs that are lit now
+    const lit = g => g.some(p => p.lit); for (let i = LED_SHADES; i < ledPlan.length; i++) if (lit(ledPlan[i])) { const j = ledPlan.findIndex((g, j) => j < LED_SHADES && !lit(g)); if (j < 0) break; [ledPlan[i], ledPlan[j]] = [ledPlan[j], ledPlan[i]]; }
+  }
+  const room = ledPlan.length ? ledPlan.length : 0; while (ledLights.length < room) ledLights.push(newLedLight(ledLights.length));
+  ledLights.forEach((L, i) => {
+    if (L.visible !== i < room) L.visible = i < room; let sum = 0; ledMix.setRGB(0, 0, 0); ledSpot.set(0, 0, 0);
+    for (const p of ledPlan[i] ?? []) { const k = p.lit && p.group.visible ? (SIM.on && p.onBoard && p.lumen ? Math.min(1.3, p.lumen) : 1) : 0, w = k || 1e-4, tall = p.spec.h > 3; ledAt.set(0, tall ? p.spec.h * 0.62 : p.spec.h + 1.1, 0); p.group.localToWorld(ledAt); ledSpot.addScaledVector(ledAt, w); sum += w; ledMix.add(ledTone.set(LED_GLOW[p.tint]).lerp(ledPale, 0.07).multiplyScalar(k)); }
+    if (sum) L.position.copy(ledSpot).divideScalar(sum); const bright = Math.max(ledMix.r, ledMix.g, ledMix.b); if (bright > 1e-3) L.color.copy(ledMix).multiplyScalar(1 / bright); L.intensity = i < room ? bright * LED_POWER : 0; sparkle.value[i].set(L.position.x, L.position.y, L.position.z, i < room ? 0.55 * Math.min(1.6, bright) : 0);
+  });
+  ledCount.value = room; ledShaded.value = eased ? 0 : Math.min(room, LED_SHADES); ledLights.forEach((L, i) => { L.updateMatrixWorld(); ledTint.value[i].copy(L.color).multiplyScalar(L.intensity); });
+  if (!room || eased) return; const n = v => v.toFixed(2); let s = [riseNow, flipNow, caseBody.position.x, caseBody.position.z, lidBody.position.x, lidBody.position.y, lidBody.position.z, lidPlate.castShadow, noParts(), boardParts.board.castShadow, BOARD.x0, BOARD.x1, BOARD.z0, BOARD.z1].map(v => (typeof v === 'number' ? n(v) : v)).join() + LEADS.map(C => C.sig).join();
+  for (const p of parts) if (p.onBoard || p === act?.p || act?.was?.has?.(p)) { const g = p.group.position; s += p.id + n(g.x) + n(g.y) + n(g.z) + p.turn; } for (const L of ledLights) s += n(L.position.x) + n(L.position.y) + n(L.position.z);
+  if (s !== shadeSig) { shadeSig = s; for (const L of ledLights) if (L.visible && L.castShadow) L.shadow.needsUpdate = true; }
+}
+const LED_POWER = 480, ledPale = new THREE.Color(0xffffff), ledMix = new THREE.Color(), ledTone = new THREE.Color(), ledAt = new THREE.Vector3(), ledSpot = new THREE.Vector3();
 const LED_GLOW = { White: 0xfff1d0, Red: 0xff0a0a, Amber: 0xff9a10, Green: 0x30ff50, Blue: 0x3a70ff };
 const TRACE_COLORS = { Red: 0xd8332a, Orange: 0xf08a24, Yellow: 0xf2cf3a, Green: 0x35b558, Blue: 0x3b82e6, Purple: 0x9a5ae0, Pink: 0xee6fae, White: 0xeeeeee };
 const swap = (parent, old, fresh) => { if (old) { old.parent?.remove(old); old.geometry.dispose(); } parent.add(fresh); return fresh; };
@@ -5980,6 +6037,7 @@ const lampAt = () => { // the mouse on the lamp itself. Its glass only counts wh
   if (overGlass()) return picked.big.has('lamp'); mouse.set(pointer.x / innerWidth * 2 - 1, 1 - pointer.y / innerHeight * 2); ray.setFromCamera(mouse, camera); return ray.intersectObjects(lampSolid, false).length > 0;
 };
 function drawScene() {
+  shineAround();
   glassMat.uniforms.on.value = LENS.on ? 1 : 0;
   if (LENS.on) { // the larger picture first, into a corner, and from there onto the glass. It's drawn at full sharpness, not stretched
     const dpr = renderer.getPixelRatio(), S = Math.max(128, Math.min(Math.ceil(2 * LENS.r * dpr / 64) * 64, canvas.width, canvas.height)), span = 2 * LENS.r * 1.25 / look.lamp.power;
@@ -6245,7 +6303,7 @@ function frame() {
   if (!shown) { shown = true; window.splash?.done(); }
 }
 
-window.bench = { get woes() { return woes; }, get tabs() { return tabSpots; }, voltTag, FLOW, PUFFS, SPARKS, voltHue, shorted, flowSolve, flowGraphs, SIM, PSU, METER, LEADS, powerUp, clipOn, volt, troubles, simulates, simRun, simSync, applyLook, step, DECOR, DECOR_KINDS, jackOf, plugIn, giving, shortSpot, addDecor, dropDecor, flameLights, flames, connect, get rats() { return rats; }, inkOf, HUES, ratFor, withoutCorner, blocked, KITS, copyFlags, justParts, FIND, findText, readAt, addDatasheet, webOf, turnPage, get DOC() { return DOC; }, get pageSpots() { return pageSpots; }, get history() { return history; }, joints, commit, copyParts, mates, update, showPage, deleteParts, shelfSpot: m => { const q = shelf.find(q => q.model === m), V = DEVICES[m], b = new THREE.Box3().setFromObject(q.body), g = q.body.getWorldPosition(new THREE.Vector3()); return [g.x + V.w * 0.5, g.y + PI_T, g.z + V.d * 0.5]; }, drawerMid: D => D.box.getWorldPosition(new THREE.Vector3()).y - DRAWER.front / 2, LENS, LAMP, bulb, sun, eye, lamp, drawScene, DEVICES, SOCKETS, piThing, stowDevice, get cutouts() { return cutouts; }, lidHoles, makeHat, takeDevice, setLid, moveTo, settle, arrange, piIn, comesThrough, lowest, lidPlate, decal, toFit, tallest, stillThere, CTRL, ctrlFor, showLayer, standOut, get stand() { return stand; }, get glass() { return glass; }, get flipped() { return flipped; }, linkCode, linkFor, LINK, clearPicked, HUNG, METER, meter, hangUp, sheet, paperSpot, zoneOf, roomOf, boardLoops, blocks, zoomTo, pages, flags, get page() { return page; }, get tabSpots() { return tabSpots; }, get bomSpots() { return bomSpots; }, bomFile, get openEnds() { return openEnds; }, TAB, hid, flipSide, resizeStrip, spotOf, freePi, stock, DRAWERS, DRAWER, toggleDrawer, moveTray, trayY, ready, litNow, SIDE, BENCH, tableX, matAt, addBench, isOut, drawerFloor, FRONT_Z, startView, get openDrawer() { return DRAWERS.find(D => D.open); }, get gliding() { return !!glide; }, controls, get piLegs() { return piLegs(); }, facing, topSpot, face, len, boardTop, addHole,  get nudged() { return performance.now() < nudged ? nudgeText : ''; }, get clip() { return clip; }, loose, pick, get parts() { return [...stock, ...parts]; }, toScreen, camera, padRect, symPin, SHEET, get links() { return links; }, paper, look, renderer, get resting() { return resting; }, get eased() { return eased; }, BOARD, TRAYS, THINGS, clashes, problems, runs, drills, viaSize, deck, get flipped() { return flipped; }, get glass() { return glass; }, DISK, MOUNTS, RULER, TINY, SBOX, STENCILS, pasteOf, stencilFiles, stencilPrint, lineSet, get drilled() { return drilled(); }, unseenAt, CASE, LID, lidBody, holes, boardIn, level, get riseNow() { return riseNow; }, boardFiles, zip, packSave, openSave, notReady, rulesOf, FABS, history, picked, CARTON, lid, get issues() { return issues; }, labelBox, get act() { return act; }, PI, piBody, get piNow() { return piNow; }, hatOn, portsNow, cutsNow, get bumps() { return bumps; }, caseWalls, lidLip, recessOf, get solid() { return solid; }, loadSolid, printFiles, printNotes, contents, clear }; // for poking at from the browser console
+window.bench = { get woes() { return woes; }, get tabs() { return tabSpots; }, voltTag, FLOW, PUFFS, SPARKS, voltHue, shorted, flowSolve, flowGraphs, SIM, PSU, METER, LEADS, powerUp, clipOn, volt, troubles, simulates, simRun, simSync, applyLook, step, DECOR, DECOR_KINDS, jackOf, plugIn, giving, shortSpot, addDecor, dropDecor, ledLights, sparkle, renderer, flameLights, flames, connect, get rats() { return rats; }, inkOf, HUES, ratFor, withoutCorner, blocked, KITS, copyFlags, justParts, FIND, findText, readAt, addDatasheet, webOf, turnPage, get DOC() { return DOC; }, get pageSpots() { return pageSpots; }, get history() { return history; }, joints, commit, copyParts, mates, update, showPage, deleteParts, shelfSpot: m => { const q = shelf.find(q => q.model === m), V = DEVICES[m], b = new THREE.Box3().setFromObject(q.body), g = q.body.getWorldPosition(new THREE.Vector3()); return [g.x + V.w * 0.5, g.y + PI_T, g.z + V.d * 0.5]; }, drawerMid: D => D.box.getWorldPosition(new THREE.Vector3()).y - DRAWER.front / 2, LENS, LAMP, bulb, sun, eye, lamp, drawScene, DEVICES, SOCKETS, piThing, stowDevice, get cutouts() { return cutouts; }, lidHoles, makeHat, takeDevice, setLid, moveTo, settle, arrange, piIn, comesThrough, lowest, lidPlate, decal, toFit, tallest, stillThere, CTRL, ctrlFor, showLayer, standOut, get stand() { return stand; }, get glass() { return glass; }, get flipped() { return flipped; }, linkCode, linkFor, LINK, clearPicked, HUNG, METER, meter, hangUp, sheet, paperSpot, zoneOf, roomOf, boardLoops, blocks, zoomTo, pages, flags, get page() { return page; }, get tabSpots() { return tabSpots; }, get bomSpots() { return bomSpots; }, bomFile, get openEnds() { return openEnds; }, TAB, hid, flipSide, resizeStrip, spotOf, freePi, stock, DRAWERS, DRAWER, toggleDrawer, moveTray, trayY, ready, litNow, SIDE, BENCH, tableX, matAt, addBench, isOut, drawerFloor, FRONT_Z, startView, get openDrawer() { return DRAWERS.find(D => D.open); }, get gliding() { return !!glide; }, controls, get piLegs() { return piLegs(); }, facing, topSpot, face, len, boardTop, addHole,  get nudged() { return performance.now() < nudged ? nudgeText : ''; }, get clip() { return clip; }, loose, pick, get parts() { return [...stock, ...parts]; }, toScreen, camera, padRect, symPin, SHEET, get links() { return links; }, paper, look, renderer, get resting() { return resting; }, get eased() { return eased; }, BOARD, TRAYS, THINGS, clashes, problems, runs, drills, viaSize, deck, get flipped() { return flipped; }, get glass() { return glass; }, DISK, MOUNTS, RULER, TINY, SBOX, STENCILS, pasteOf, stencilFiles, stencilPrint, lineSet, get drilled() { return drilled(); }, unseenAt, CASE, LID, lidBody, holes, boardIn, level, get riseNow() { return riseNow; }, boardFiles, zip, packSave, openSave, notReady, rulesOf, FABS, history, picked, CARTON, lid, get issues() { return issues; }, labelBox, get act() { return act; }, PI, piBody, get piNow() { return piNow; }, hatOn, portsNow, cutsNow, get bumps() { return bumps; }, caseWalls, lidLip, recessOf, get solid() { return solid; }, loadSolid, printFiles, printNotes, contents, clear }; // for poking at from the browser console
 </script>
 </body>
 </html>
