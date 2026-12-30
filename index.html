@@ -375,9 +375,13 @@ function shapeBoard() {
     cut.push(q); (cutouts.length ? inside(q.x, q.z) : shapes[0])?.holes.push(pillPath(q.w + 0.06, q.d + 0.06, q.x, -q.z)); // a hair wider than the copper in it
   }
   boardParts.board.geometry.dispose();
-  boardParts.board.geometry = new THREE.ExtrudeGeometry(shapes, { depth: BOARD.t, bevelEnabled: false, curveSegments: 24 });
+  const g = boardParts.board.geometry = new THREE.ExtrudeGeometry(shapes, { depth: BOARD.t, bevelEnabled: false, curveSegments: 24 }), uv = g.attributes.uv; boardParts.board.position.x = boardParts.board.position.z = 0; for (let i = 0; i < g.groups[0]?.count; i++) uv.setXY(i, uv.getX(i) - (BOARD.ox || 0), uv.getY(i) + (BOARD.oz || 0)); // its scratches belong to the board, not to the bench
 }
 shapeBoard();
+function slideBoard(dx, dz) { // the whole board moved: the same as shaping it again, without the work
+  boardParts.board.position.x += dx; boardParts.board.position.z += dz;
+  for (const m of boardParts.rings) { m.position.x += dx; m.position.z += dz; } for (const h of holes) { h.x += dx; h.z += dz; } for (const c of cutouts) { c.x += dx; c.z += dz; } drillSig = holesSig();
+}
 const overBoard = (x, z, mx = 0, mz = mx) => x > BOARD.x0 - mx && x < BOARD.x1 + mx && z > BOARD.z0 - mz && z < BOARD.z1 + mz;
 const inX = (x, m) => Math.max(BOARD.x0 + m, Math.min(BOARD.x1 - m, x)), inZ = (z, m) => Math.max(BOARD.z0 + m, Math.min(BOARD.z1 - m, z));
 
@@ -1406,7 +1410,11 @@ const LAYERS = ['Top', 'Inner 1', 'Inner 2', 'Bottom'];
 const layerY = (n, out = 0) => (n === 0 ? BOARD.t + out : n === 3 ? -out : BOARD.t * (1 - n / 3)); // out = how far off the surface
 const layerChoices = () => (BOARD.layers === 4 ? [0, 1, 2, 3] : [0, 3]);
 const drills = l => l.vias.filter(q => q.via);
+const viaRulesFor = new Map();
 function viaRules() { // undecided: big enough for every company in the box
+  const k = BOARD.fab + '/' + BOARD.layers; let r = viaRulesFor.get(k); if (!r) viaRulesFor.set(k, r = findViaRules()); return r;
+}
+function findViaRules() {
   const all = Object.keys(FABS).map(f => rulesOf(f)), r = rulesOf(BOARD.fab);
   return r ?? { drill: Math.max(...all.map(a => a.drill)), ring: Math.max(...all.map(a => a.ring)) };
 }
@@ -2371,7 +2379,14 @@ function drawVias(l) { // on both sides: copper under the mask, a bright rim and
   if (!l.rings) l.rings = new THREE.Mesh(new THREE.BufferGeometry(), [new THREE.MeshStandardMaterial(), new THREE.MeshStandardMaterial({ metalness: 0.9, roughness: 0.3 }), flatMat(0x0c0d0e)]);
   l.rings.geometry.dispose(); l.rings.geometry = joinGeometry(list);
 }
+function slideTrace(l) { // the same shape somewhere else: move what's drawn instead of making it again. True if that was enough
+  const B = l.built; if (!B || !l.copper || l.a.part.stock || l.drawnKey !== drawKey(l) || B.path.length !== l.path.length || !l.path.length) return false; const D = drills(l); if (B.holes.length !== D.length) return false;
+  const dx = l.path[0].x - B.path[0].x, dz = l.path[0].z - B.path[0].z, same = (p, q) => Math.abs(q.x - p.x - dx) < 1e-3 && Math.abs(q.z - p.z - dz) < 1e-3 && !!p.via === !!q.via; if (!l.path.every((q, i) => same(B.path[i], q)) || !D.every((q, i) => same(B.holes[i], q))) return false;
+  l.off = { x: dx, z: dz }; l.drawn = l.path; for (const m of [l.copper, l.rings]) if (m) { m.position.x = dx; m.position.z = dz; } for (const m of [l.aura, l.halo, l.band]) if (m) slidTo(l, m); return true;
+}
+const slidTo = (l, m, now = false) => { const o = l.off ?? { x: 0, z: 0 }; if (now) m.userData.off = o; const f = m.userData.off ?? o; m.position.x = o.x - f.x; m.position.z = o.z - f.z; }; // glows are made where the trace is now, and slide along with it from there
 function drawTrace(l) {
+  if (slideTrace(l)) return; l.off = null; for (const m of [l.copper, l.rings]) if (m) { m.position.x = m.position.z = 0; } l.built = { path: l.path.map(q => ({ x: q.x, z: q.z, via: q.via })), holes: drills(l).map(q => ({ x: q.x, z: q.z, via: q.via })) };
   if (!l.copper) { l.copper = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: 0xcf8a4a, metalness: 0.75, roughness: 0.38, side: THREE.DoubleSide })); l.copper.receiveShadow = true; }
   l.copper.geometry.dispose();
   l.copper.geometry = joinGeometry((l.path.length > 1 ? runs(l) : []).filter(q => q.pts.length > 1 && !(l.boxed && q.layer === 3 && l.a.part.stock)).map(q => {
@@ -2446,7 +2461,7 @@ function ratAt(reach) { // the nearest one to the mouse, in pixels
   return best && { d: bd, rat: best };
 }
 guide.frustumCulled = false; guide.renderOrder = 4; deck.add(guide);
-let worldSig = '', fabSig = '', checkSig = '', openEnds = 0;
+let worldSig = '', fabSig = '', checkSig = '', checkAt = [0, 0], openEnds = 0;
 const offSheet = new THREE.Group(); let offSig = ''; sheet.add(offSheet);
 function drawOffSheet() { // a wire to another schematic is written out at each end instead
   const ends = new Map(), add = (q, o) => { if (onPage(q.part)) ends.set(q, [...(ends.get(q) ?? []), pinName(o)]); };
@@ -2483,6 +2498,7 @@ function update() {
   for (const p of symbols()) for (const [i, j] of p.sym.same ?? []) seen.join({ a: p.pins[i], b: p.pins[j] });
   seen.joinNames(); for (const l of links) if (l.quiet) l.shown = live(l) && seen.join(l);
   for (const l of draft ? [...links, draft] : links) {
+    if (l.a.part.stock && l.lies && l !== draft && l.copper) { const p = l.a.part, t = trayOf(p), k = l.lies; if (k[0] === t.x && k[1] === t.z && k[2] === p.group.position.y && k[3] === p.x && k[4] === p.z && k[5] === BOARD.fab && k[6] === BOARD.layers && l.copper.parent === t.group) continue; } // still in its tray, as it was
     const on = live(l), wireOn = (l === draft ? !l.routed : l.shown) && together(l);
     if (on && l.routed) {
       const sig = traceSig(l);
@@ -2494,7 +2510,7 @@ function update() {
     if (!on && l.kit != null && l.a.part.stock && !whole(l)) kitPath(l); // its tray moved
     l.boxed = !on && whole(l);
     if (l.boxed) { l.bad = false; if (l.drawn !== l.path || l.drawnKey !== drawKey(l) || !l.copper) drawTrace(l); }
-    if (l.copper) { l.copper.visible = l.routed && ((on && !hid.has('traces')) || l.boxed); l.copper.position.y = l.boxed ? l.a.part.group.position.y - BOARD.t : 0; if (l.a.part.stock) { const t = trayOf(l.a.part); if (l.copper.parent !== t.group) t.group.add(l.copper); l.copper.position.x = -t.x; l.copper.position.z = -t.z; continue; } ride(l.copper, !l.boxed); if (l.rings) { l.rings.visible = l.copper.visible; l.rings.position.y = l.copper.position.y; ride(l.rings, !l.boxed); } }
+    if (l.copper) { l.copper.visible = l.routed && ((on && !hid.has('traces')) || l.boxed); l.copper.position.y = l.boxed ? l.a.part.group.position.y - BOARD.t : 0; if (l.a.part.stock) { const t = trayOf(l.a.part); if (l.copper.parent !== t.group) t.group.add(l.copper); l.copper.position.x = -t.x; l.copper.position.z = -t.z; l.lies = l.boxed && !on ? [t.x, t.z, l.a.part.group.position.y, l.a.part.x, l.a.part.z, BOARD.fab, BOARD.layers] : null; continue; } ride(l.copper, !l.boxed); if (l.rings) { l.rings.visible = l.copper.visible; l.rings.position.y = l.copper.position.y; ride(l.rings, !l.boxed); } }
     if (wireOn) {
       const sig = wireSig(l);
       if (sig !== l.wsig) { l.wire = (l.hand && l.b && fitHand(l)) || routeWire(l); l.wsig = sig; }
@@ -2513,7 +2529,8 @@ function update() {
   }
   if (openEnds !== rats.length) woeStale = true; openEnds = rats.length; drawOffSheet(); drawPage(); drawRats();
   const all = (draft ? [...links, draft] : links).filter(l => l.routed && live(l) && l.path);
-  const ws = parts.map(p => p.onBoard + xz(p) + p.turn + p.under + p.slot).join() + all.map(l => l.sig + l.on + drills(l).map(v => [v.d, v.hole])).join() + links.length + [BOARD.x0, BOARD.x1, BOARD.z0, BOARD.z1] + (act && act.type !== 'draw' ? 'held' : '') + JSON.stringify(BOARD.holes) + flags.map(netKey);
+  const ox = BOARD.x0, oz = BOARD.z0, rel = o => `${(o.x - ox).toFixed(3)},${(o.z - oz).toFixed(3)}`; // measured from the board's corner, so moving the whole board changes nothing here
+  const ws = parts.map(p => p.onBoard + (p.onBoard ? rel(p) : xz(p)) + p.turn + p.under + p.slot).join() + all.map(l => l.path.map(rel) + ';' + l.w + l.round + l.on + drills(l).map(v => [v.d, v.hole])).join() + links.length + rel({ x: BOARD.x1, z: BOARD.z1 }) + (act && act.type !== 'draw' ? 'held' : '') + JSON.stringify(BOARD.holes.map(h => (h.c < 0 ? { ...h, x: +(h.x - ox).toFixed(3), z: +(h.z - oz).toFixed(3) } : h))) + flags.map(netKey);
   const fs = `${BOARD.fab}${BOARD.layers}`, moved = ws !== worldSig, rule = rulesOf(BOARD.fab);
   if (moved || fs !== fabSig) {
     worldSig = ws; fabSig = fs;
@@ -2528,8 +2545,8 @@ function update() {
     }
   }
   const cs = ws + fs + parts.map(p => p.lab.size + p.lab.show + p.spec.ref).join();
-  if (cs === checkSig) return;
-  checkSig = cs; woeStale = true;
+  if (cs === checkSig) { const dx = ox - checkAt[0], dz = oz - checkAt[1]; if (dx || dz) { checkAt = [ox, oz]; woeStale = true; for (const i of issues) { i.x += dx; i.z += dz; } } return; } // the notes move along with it
+  checkSig = cs; checkAt = [ox, oz]; woeStale = true;
   issues = rule ? problems(rule) : [];
   flagged = new Set(issues.filter(i => i.p && !i.label).flatMap(i => [i.p, i.q]));
   for (const p of parts) { const bad = issues.some(i => i.label && i.p === p); if (bad !== !!p.labelBad) { p.labelBad = bad; drawLabel(p); } }
@@ -3213,7 +3230,7 @@ function glowLine(l, key, on, from, y, parent, shape) { // a soft band under a h
   if (on && l[key + 'For'] !== from) {
     l[key] ??= new THREE.Mesh(new THREE.BufferGeometry(), flatMat(PICK, { transparent: true, opacity: 0.6, depthWrite: false }));
     l[key].geometry.dispose(); l[key].geometry = shape();
-    l[key].position.y = y; parent.add(l[key]); l[key + 'For'] = from;
+    l[key].position.y = y; parent.add(l[key]); l[key + 'For'] = from; if (key === 'band') slidTo(l, l.band, true);
   }
   if (l[key]) l[key].visible = on;
 }
@@ -4055,7 +4072,7 @@ const cargoOf = t => (t.kind === 'case' ? (contents() ? insideBox() : null) : t.
 const homesNow = () => THINGS.map(t => { t.cargo = cargoOf(t); const r = t.rect(); return [r.x0, r.z0]; }); // where everything was before something started growing
 const grow = (r, n) => ({ x0: r.x0 - n, x1: r.x1 + n, z0: r.z0 - n, z1: r.z1 + n }), within = (a, b) => a.x0 >= b.x0 && a.x1 <= b.x1 && a.z0 >= b.z0 && a.z1 <= b.z1;
 THINGS.push(
-  { kind: 'board', rect: () => ({ x0: BOARD.x0, x1: BOARD.x1, z0: BOARD.z0, z1: BOARD.z1 }), move(dx, dz) { BOARD.x0 += dx; BOARD.x1 += dx; BOARD.z0 += dz; BOARD.z1 += dz; BOARD.ox += dx; BOARD.oz += dz; for (const h of BOARD.holes) if (h.c < 0) { h.x += dx; h.z += dz; } moveParts(parts.filter(p => p.onBoard), dx, dz); shapeBoard(); } },
+  { kind: 'board', rect: () => ({ x0: BOARD.x0, x1: BOARD.x1, z0: BOARD.z0, z1: BOARD.z1 }), move(dx, dz) { BOARD.x0 += dx; BOARD.x1 += dx; BOARD.z0 += dz; BOARD.z1 += dz; BOARD.ox += dx; BOARD.oz += dz; for (const h of BOARD.holes) if (h.c < 0) { h.x += dx; h.z += dz; } moveParts(parts.filter(p => p.onBoard), dx, dz); slideBoard(dx, dz); } },
   { kind: 'paper', rect: () => { const [w, d] = sheetSize(), x = SHEET.left + SHEET.shift, z = SHEET.z + SHEET.shiftZ; return { x0: x - CLIP.side, x1: x + w + CLIP.side + TAB.over, z0: z - d / 2 - CLIP.top, z1: z + d / 2 + CLIP.foot }; }, move(dx, dz) { SHEET.shift += dx; SHEET.shiftZ += dz; } },
   { kind: 'box', rect: () => around(CARTON.x, CARTON.z, CARTON.w + 1, HUNG.has('box') ? SHELF_H : CARTON.d + 1), move(dx, dz) { CARTON.x += dx; CARTON.z += dz; } },
   ...TRAYS.map(trayThing),
@@ -6030,7 +6047,7 @@ function shine(p) {
   const much = SIM.on && p.onBoard && p.lumen ? Math.min(1.25, p.lumen) : 1; for (const m of p.glow.children) { m.material.color.set(LED_GLOW[p.tint]); m.material.opacity = Math.min(1, much); } p.matsByName.lens.emissive.set(LED_GLOW[p.tint]).multiplyScalar(1.4 * much);
 }
 // Lit LEDs give real light. Past sixteen, neighbours share one. Four of them cast shadows, drawn again only when something has moved, since a blink doesn't change a shadow's shape.
-let ledSig = '', ledPlan = [], shadeSig = '';
+let ledSig = '', ledPlan = [], shadeSig = '', shadeTurn = 0;
 const mayLight = p => p.spec.kind === 'led' && p.group.visible && !p.drawer && (p.light !== 'off' || (SIM.on && p.onBoard));
 function newLedLight(i) { const L = new THREE.PointLight(0xffffff, 0, LED_FAR, 1.7); L.castShadow = i < LED_SHADES; L.shadow.mapSize.set(512, 512); L.shadow.camera.near = 0.5; L.shadow.camera.far = LED_FAR; L.shadow.autoUpdate = false; L.shadow.needsUpdate = true; return L; }
 // An LED's own lens is clear, so it doesn't shade the light inside it
@@ -6054,7 +6071,9 @@ function shineAround() { // before each picture
   ledCount.value = room; ledShaded.value = eased ? 0 : Math.min(room, LED_SHADES); ledLights.forEach((L, i) => { L.updateMatrixWorld(); ledTint.value[i].copy(L.color).multiplyScalar(L.intensity); });
   if (!room || eased) return; const n = v => v.toFixed(2); let s = [riseNow, flipNow, caseBody.position.x, caseBody.position.z, lidBody.position.x, lidBody.position.y, lidBody.position.z, lidPlate.castShadow, noParts(), boardParts.board.castShadow, BOARD.x0, BOARD.x1, BOARD.z0, BOARD.z1].map(v => (typeof v === 'number' ? n(v) : v)).join() + LEADS.map(C => C.sig).join() + ROPES.tick;
   for (const p of parts) if (p.onBoard || p === act?.p || act?.was?.has?.(p)) { const g = p.group.position; s += p.id + n(g.x) + n(g.y) + n(g.z) + p.turn; } for (const L of ledLights) s += n(L.position.x) + n(L.position.y) + n(L.position.z);
-  if (s !== shadeSig) { shadeSig = s; for (const L of ledLights) if (L.visible && L.castShadow) L.shadow.needsUpdate = true; }
+  if (s !== shadeSig) { shadeSig = s; for (const L of ledLights) if (L.visible && L.castShadow) L.stale = true; }
+  const late = ledLights.filter(L => L.stale && L.visible && L.castShadow), first = late.filter(L => !L.shadow.map); // while things move, one LED's shadows a frame, taking turns. They're measured from the LED, so on the board itself they stay right in between
+  for (const L of first.length ? late : late.sort((a, b) => (a.shaded ?? 0) - (b.shaded ?? 0)).slice(0, 1)) { L.stale = false; L.shaded = ++shadeTurn; L.shadow.needsUpdate = true; } if (late.length > 1 && !first.length) wake(60);
 }
 const LED_POWER = 480, ledPale = new THREE.Color(0xffffff), ledMix = new THREE.Color(), ledTone = new THREE.Color(), ledAt = new THREE.Vector3(), ledSpot = new THREE.Vector3();
 const LED_GLOW = { White: 0xfff1d0, Red: 0xff0a0a, Amber: 0xff9a10, Green: 0x30ff50, Blue: 0x3a70ff };
@@ -6375,14 +6394,14 @@ function frame() {
       const lamp = !!BOARD.glow && !!own && l.copper.visible && !l.boxed && l.path.length > 1; // soft light around a glowing trace
       if (lamp && l.auraFor !== l.copper.geometry) {
         l.aura ??= new THREE.Mesh(new THREE.BufferGeometry(), flatMat(0xffffff, { vertexColors: true, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor })); l.aura.raycast = () => {}; l.aura.geometry.dispose();
-        l.aura.geometry = auraGeometry(l, l.w / 2 + 2); deck.add(l.aura); l.auraFor = l.copper.geometry;
+        l.aura.geometry = auraGeometry(l, l.w / 2 + 2); deck.add(l.aura); l.auraFor = l.copper.geometry; slidTo(l, l.aura, true);
       }
       if (l.aura) { l.aura.visible = lamp; if (lamp) l.aura.material.color.set(own).multiplyScalar(hue === null ? 0.8 : 0.12 + 0.68 * Math.min(1, Math.abs(volt(l.a)) / (SIM.top ?? 5))); }
       const warn = !!l.bad && l.copper.visible && l.path.length > 1; // a red glow around the trace, whatever color it is
       if (warn && l.haloFor !== l.copper.geometry) {
         l.halo ??= new THREE.Mesh(new THREE.BufferGeometry(), flatMat(0xff2a1a, { transparent: true, opacity: 0.55, depthWrite: false }));
         l.halo.geometry.dispose(); l.halo.geometry = glowGeometry(l, l.w + 0.7, 0.016);
-        deck.add(l.halo); l.haloFor = l.copper.geometry;
+        deck.add(l.halo); l.haloFor = l.copper.geometry; slidTo(l, l.halo, true);
       }
       if (l.halo) l.halo.visible = warn;
     }
