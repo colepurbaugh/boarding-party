@@ -1133,7 +1133,7 @@ function newPart(spec) {
   boxes.forEach(b => add(b, group));
   if (!inTrays) scene.add(group, pads);
   const home = TRAYS[spec.tray], [lx, lz] = spec.lab ? rot(4 - (spec.turn ?? 0), ...spec.lab) : [null, null];
-  const p = { id: byId.size, lab: { x: lx, z: lz, size: 1, turn: 0, show: true }, spec, group, pads, mats: Object.values(mats), matsByName: mats, x: home.x + spec.at[0], z: home.z + spec.at[1], value: spec.value ?? '', tint: spec.tint ?? 'White', team: 0, turn: spec.turn ?? 0, onBoard: false, under: false, snapped: false, wobble: 0, angle: (spec.turn ?? 0) * Math.PI / 2, over: spec.over ?? OVERHANG, cable: false, cut: true, slot: true, light: 'off', drawer: null };
+  const p = { id: byId.size, lab: { x: lx, z: lz, size: 1, turn: 0, show: true }, spec, group, pads, mats: Object.values(mats), matsByName: mats, x: home.x + spec.at[0], z: home.z + spec.at[1], value: spec.value ?? '', tint: spec.tint ?? 'White', team: 0, turn: spec.turn ?? 0, onBoard: false, under: false, snapped: false, wobble: 0, angle: (spec.turn ?? 0) * Math.PI / 2, over: spec.over ?? OVERHANG, cable: false, cut: true, slot: true, drawer: null };
   p.pins = pinList.map(d => {
     const r = Math.min(d.w, d.d) / 2 - 0.001, face = d.hole && roundedRect(-d.w / 2, d.w / 2, -d.d / 2, d.d / 2, d.square ? 0.05 : r); if (face) face.holes.push(pillPath(...d.hole));
     const mesh = new THREE.Mesh(face ? new THREE.ExtrudeGeometry(face, { depth: 0.04, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -0.02).rotateX(-Math.PI / 2) : new THREE.BoxGeometry(d.w, 0.04, d.d), new THREE.MeshStandardMaterial({ ...COLORS.gold, side: d.hole ? THREE.DoubleSide : THREE.FrontSide }));
@@ -1959,7 +1959,7 @@ const SETUP_ROWS = () => { // everything here is about your bench and this brows
   const lamps = [['Off', 0], ['Low', 0.4], ['Normal', 1], ['Bright', 1.6]], rooms = [['Dark', 0], ['Dim', 0.4], ['Normal', 1], ['Bright', 1.8]], see = [['0%', 0], ['25%', 0.25], ['50%', 0.5], ['75%', 0.75]];
   return [
     ['Working', [['Measure in', ['mm', 'mil'].map(t => [t, look.units === t, set('units', t)])], ['Corners on new traces', [['45°', !roundCorners, false], ['Rounded', roundCorners, true]].map(([t, on, r]) => [t, on, say(() => { roundCorners = look.round = r; })])], ['Connection colors', [['Automatic', true], ['All blue', false]].map(([t, on]) => [t, (look.tints !== false) === on, say(() => { look.tints = on; shareColors(); })])], ['Transparency', see.map(([t, n]) => [t, near(look.glass, see) === n, say(() => { look.glass = n; setGlass(n); })])]]],
-    ['Light', [['Lamp', lamps.map(([t, n]) => [t, near(look.lamp.light, lamps) === n, light('light', n)]), !real()], ['Lamp color', Object.entries(TONES).map(([t, c]) => [t, look.lamp.tone === t, light('tone', t), c]), !real()], ['Room light', rooms.map(([t, n]) => [t, near(look.lamp.room, rooms) === n, light('room', n)]), !real()]]],
+    ['Light', [['Lamp', lamps.map(([t, n]) => [t, near(look.lamp.light, lamps) === n, light('light', n)]), !real()], ['Lamp color', Object.entries(TONES).map(([t, c]) => [t, look.lamp.tone === t, light('tone', t), c]), !real()], ['Room light', rooms.map(([t, n]) => [t, near(look.lamp.room, rooms) === n, light('room', n)]), !real()], ['Soft shading', [['On', true], ['Off', false]].map(([t, on]) => [t, (look.soft !== false) === on, set('soft', on)]), !real()]]],
     ['Bench', [['Look', ['Realistic', 'Simple'].map(t => [t, look.style === t, set('style', t)])], ['Bench', Object.entries(SURFACES.bench).map(([t, [c]]) => [t, look.bench === t, set('bench', t), c])], ['Mat', Object.entries(SURFACES.mat).map(([t, [c]]) => [t, look.mat === t, set('mat', t), c])], ['Pegboard', Object.entries(PEGS).map(([t, c]) => [t, look.peg === t, set('peg', t), c])]]],
   ];
 };
@@ -2557,10 +2557,10 @@ function update() {
 const history = []; let hist = -1;
 const yours = () => parts;
 const save = () => JSON.stringify({
-  v: 9, parts: yours().map(p => [p.id, p.lab, p.sym.lab, p.x, p.z, p.turn, p.onBoard, p.snapped, p.sym.x, p.sym.z, p.sym.turn, p.sym.placed, p.spec.ref, p.value, p.tint, p.team, { under: p.under, page: p.sym.page, ...(p.drawer ? { drawer: p.drawer.id } : {}), ...(p.light !== 'off' ? { light: p.light } : {}), ...(p.slot ? {} : { slot: false }), ...(p.dial !== undefined ? { dial: p.dial } : {}), ...(p.held ? { held: true } : {}), ...(p.blown ? { blown: true } : {}), ...(p.out ? { out: true } : {}), ...(p.live ? { live: { ...p.live } } : {}), ...(p.web ? { web: p.web } : {}), ...(p.spec.port ? { over: p.over, cable: p.cable, cut: p.cut } : {}) }]),
+  v: 9, parts: yours().map(p => [p.id, p.lab, p.sym.lab, p.x, p.z, p.turn, p.onBoard, p.snapped, p.sym.x, p.sym.z, p.sym.turn, p.sym.placed, p.spec.ref, p.value, p.tint, p.team, { under: p.under, page: p.sym.page, ...(p.drawer ? { drawer: p.drawer.id } : {}), ...(p.slot ? {} : { slot: false }), ...(p.dial !== undefined ? { dial: p.dial } : {}), ...(p.held ? { held: true } : {}), ...(p.blown ? { blown: true } : {}), ...(p.out ? { out: true } : {}), ...(p.live ? { live: { ...p.live } } : {}), ...(p.web ? { web: p.web } : {}), ...(p.spec.port ? { over: p.over, cable: p.cable, cut: p.cut } : {}) }]),
   links: links.filter(l => !l.a.part.stock).map(l => ({ a: [l.a.part.id, l.a.part.pins.indexOf(l.a)], b: [l.b.part.id, l.b.part.pins.indexOf(l.b)], routed: l.routed, vias: l.vias, on: l.on, w: l.w, round: l.round, color: l.color, tint: l.tint ?? null, path: l.path, wire: l.wire, hand: l.hand, key: l.key, auto: l.auto, sig: l.sig, wsig: l.wsig, stay: l.stay, kit: l.kit, quiet: !!l.quiet })),
   pages, flags: flags.map(f => ({ id: f.id, kind: f.flag, name: f.spec.ref, page: f.sym.page, x: f.sym.x, z: f.sym.z, turn: f.sym.turn, placed: f.sym.placed, ...(f.team ? { team: f.team } : {}), ...(f.kit !== undefined ? { kit: f.kit } : {}) })),
-  things: { trays: Object.fromEntries(TRAYS.filter(inUse).map(t => [t.id, [t.x, t.z, t.out ? 1 : 0, t.drawer.id, ...(ownTray(t) ? [t.w, t.d, t.name] : t.w !== t.w0 || t.d !== t.d0 ? [t.w, t.d] : [])]])), copies: Object.fromEntries(TRAYS.filter(t => t.of && inUse(t)).map(t => [t.id, t.of])), drawers: DRAWERS.map(D => [D.id, D.name, D.table, D.color]), benches: [SIDE.l, SIDE.r], box: [CARTON.x, CARTON.z], paper: [SHEET.shift, SHEET.shiftZ], disk: [DISK.x, DISK.z], ruler: [RULER.x, RULER.z, RULER.turn], tiny: [TINY.x, TINY.z, TINY.turn], meter: [METER.x, METER.z], psu: [PSU.x, PSU.z, PSU.v, PSU.i, PSU.on ? 1 : 0, PSU.own ? 1 : 0, refOf(PSU.red), refOf(PSU.black)], probe: [METER.mode, refOf(METER.red), refOf(METER.black)], hung: [...HUNG].filter(k => !k.startsWith('decor')).sort(), decor: DECOR.map(O => [O.id, O.kind, O.x, O.z, O.level, O.turn, HUNG.has('decor' + O.id) ? 1 : 0]), sbox: { ...SBOX }, stencils: STENCILS.map(s => [s.side, s.x, s.z, s.on ? 1 : 0]), case: { x0: CASE.x0, x1: CASE.x1, z0: CASE.z0, z1: CASE.z1, h: CASE.h, color: CASE.color, open: CASE.open, own: CASE.own, ownH: CASE.ownH }, mounts: MOUNTS.filter(m => !m.stock).map(m => [m.x, m.z, m.len, m.hole, m.kind === 'snap' ? 1 : 0]), lid: { ...LID }, pi: { ...PI, noHole: [...PI.noHole], cables: [...PI.cables] } },
+  things: { trays: Object.fromEntries(TRAYS.filter(inUse).map(t => [t.id, [t.x, t.z, t.out ? 1 : 0, t.drawer.id, ...(ownTray(t) ? [t.w, t.d, t.name] : t.w !== t.w0 || t.d !== t.d0 ? [t.w, t.d] : [])]])), copies: Object.fromEntries(TRAYS.filter(t => t.of && inUse(t)).map(t => [t.id, t.of])), drawers: DRAWERS.map(D => [D.id, D.name, D.table, D.color]), benches: [SIDE.l, SIDE.r], box: [CARTON.x, CARTON.z], paper: [SHEET.shift, SHEET.shiftZ], disk: [DISK.x, DISK.z], ruler: [RULER.x, RULER.z, RULER.turn], tiny: [TINY.x, TINY.z, TINY.turn], meter: [METER.x, METER.z, ...(METER.up ? [1] : [])], psu: [PSU.x, PSU.z, PSU.v, PSU.i, PSU.on ? 1 : 0, PSU.own ? 1 : 0, refOf(PSU.red), refOf(PSU.black)], probe: [METER.mode, refOf(METER.red), refOf(METER.black)], hung: [...HUNG].filter(k => !k.startsWith('decor')).sort(), decor: DECOR.map(O => [O.id, O.kind, O.x, O.z, O.level, O.turn, HUNG.has('decor' + O.id) ? 1 : 0]), sbox: { ...SBOX }, stencils: STENCILS.map(s => [s.side, s.x, s.z, s.on ? 1 : 0]), case: { x0: CASE.x0, x1: CASE.x1, z0: CASE.z0, z1: CASE.z1, h: CASE.h, color: CASE.color, open: CASE.open, own: CASE.own, ownH: CASE.ownH }, mounts: MOUNTS.filter(m => !m.stock).map(m => [m.x, m.z, m.len, m.hole, m.kind === 'snap' ? 1 : 0]), lid: { ...LID }, pi: { ...PI, noHole: [...PI.noHole], cables: [...PI.cables] } },
   paper, board: { x0: BOARD.x0, x1: BOARD.x1, z0: BOARD.z0, z1: BOARD.z1, color: BOARD.color, paint: BOARD.paint, ...(BOARD.glow ? { glow: true } : {}), fab: BOARD.fab, layers: BOARD.layers, finish: BOARD.finish, holes: BOARD.holes, locked: BOARD.locked, ox: BOARD.ox, oz: BOARD.oz },
 });
 function shareColors() { // one connection has one color, on every page. Where two meet, the one on more wires wins
@@ -2588,10 +2588,10 @@ function restore(s) {
   { const { showColors, ...b } = d.board; Object.assign(BOARD, b); BOARD.glow = b.glow === true; wireLight.value = BOARD.glow ? 1 : anyLight.value; BOARD.paint = b.paint ?? (showColors === false ? 'copper' : 'sim'); } BOARD.holes ??= [0, 1, 2, 3].map(c => ({ id: c, c, s: 'M2.5' })); shapeBoard();
   const older = !d.things.mounts, lidless = !d.things.lid, piless = !d.things.pi; // saved before there were mounts, a ruler and a project box
   const noPsu = !d.things.psu; d.things = { ...START, ...d.things };
-  [SIDE.l, SIDE.r] = d.things.benches; setDrawers(d.things.drawers); for (const [id, of] of Object.entries(d.things.copies)) copyTray(of, [], id); for (const t of TRAYS) { if (t.of && !d.things.copies[t.id]) { if (inUse(t)) dropTray(t); continue; } const [x, z, out, id, w, deep, name] = (d.v >= 4 && d.things.trays[t.id]) || START.trays[t.id]; sizeTray(t, w ?? t.w0, deep ?? t.d0, name ?? t.name); const D = DRAWERS.find(D => D.id === id); if (D || out) putTray(t, x, z, out, D ?? HOME.get(t) ?? AWAY); else sendHome(t); } [RULER.x, RULER.z, RULER.turn] = d.things.ruler; [TINY.x, TINY.z, TINY.turn] = d.things.tiny; [METER.x, METER.z] = d.things.meter; HUNG.clear(); for (const k of d.things.hung) HUNG.add(k); setDecor(d.things.decor); [PSU.x, PSU.z, PSU.v, PSU.i] = d.things.psu; PSU.on = !!d.things.psu[4]; PSU.own = !!d.things.psu[5]; if (noPsu) HUNG.add('psu'); Object.assign(SBOX, d.things.sbox); setStencils(d.things.stencils); { const c = d.things.case; Object.assign(CASE, { open: false, own: !(c.x1 - c.x0 === 70 && c.z1 - c.z0 === 50), ownH: c.h !== 25 }, c); } Object.assign(PI, d.things.pi, { noHole: [...d.things.pi.noHole], cables: [...d.things.pi.cables] }); Object.assign(LID, d.things.lid); syncPi(); setLid(LID.on); setMounts(d.things.mounts); [CARTON.x, CARTON.z] = d.things.box; [SHEET.shift, SHEET.shiftZ] = d.things.paper; [DISK.x, DISK.z] = d.things.disk;
+  [SIDE.l, SIDE.r] = d.things.benches; setDrawers(d.things.drawers); for (const [id, of] of Object.entries(d.things.copies)) copyTray(of, [], id); for (const t of TRAYS) { if (t.of && !d.things.copies[t.id]) { if (inUse(t)) dropTray(t); continue; } const [x, z, out, id, w, deep, name] = (d.v >= 4 && d.things.trays[t.id]) || START.trays[t.id]; sizeTray(t, w ?? t.w0, deep ?? t.d0, name ?? t.name); const D = DRAWERS.find(D => D.id === id); if (D || out) putTray(t, x, z, out, D ?? HOME.get(t) ?? AWAY); else sendHome(t); } [RULER.x, RULER.z, RULER.turn] = d.things.ruler; [TINY.x, TINY.z, TINY.turn] = d.things.tiny; [METER.x, METER.z] = d.things.meter; METER.up = !!d.things.meter[2]; HUNG.clear(); for (const k of d.things.hung) HUNG.add(k); setDecor(d.things.decor); [PSU.x, PSU.z, PSU.v, PSU.i] = d.things.psu; PSU.on = !!d.things.psu[4]; PSU.own = !!d.things.psu[5]; if (noPsu) HUNG.add('psu'); Object.assign(SBOX, d.things.sbox); setStencils(d.things.stencils); { const c = d.things.case; Object.assign(CASE, { open: false, own: !(c.x1 - c.x0 === 70 && c.z1 - c.z0 === 50), ownH: c.h !== 25 }, c); } Object.assign(PI, d.things.pi, { noHole: [...d.things.pi.noHole], cables: [...d.things.pi.cables] }); Object.assign(LID, d.things.lid); syncPi(); setLid(LID.on); setMounts(d.things.mounts); [CARTON.x, CARTON.z] = d.things.box; [SHEET.shift, SHEET.shiftZ] = d.things.paper; [DISK.x, DISK.z] = d.things.disk;
   back.forEach((p, i) => {
     let turnTo, more;
-    [, p.lab, p.sym.lab, p.x, p.z, turnTo, p.onBoard, p.snapped, p.sym.x, p.sym.z, p.sym.turn, p.sym.placed, p.spec.ref, p.value, p.tint, p.team, more] = d.parts[i]; const { page: on = 1, ...rest } = more ?? {}; p.sym.page = on; Object.assign(p, { under: false, light: 'off', drawer: null, web: null, slot: true, dial: undefined, held: false, blown: false, out: false, live: null }, p.spec.port && { over: p.spec.over, cable: false, cut: true }, rest); if (p.drawer) p.drawer = DRAWERS.find(D => D.id === p.drawer) ?? null;
+    [, p.lab, p.sym.lab, p.x, p.z, turnTo, p.onBoard, p.snapped, p.sym.x, p.sym.z, p.sym.turn, p.sym.placed, p.spec.ref, p.value, p.tint, p.team, more] = d.parts[i]; const { page: on = 1, ...rest } = more ?? {}; p.sym.page = on; Object.assign(p, { under: false, drawer: null, web: null, slot: true, dial: undefined, held: false, blown: false, out: false, live: null }, p.spec.port && { over: p.spec.over, cable: false, cut: true }, rest); if (p.drawer) p.drawer = DRAWERS.find(D => D.id === p.drawer) ?? null;
     p.turn = turnTo;
     drawNames(p);
   });
@@ -2624,11 +2624,11 @@ const HELP_LIST = (() => { // what the page behind the question mark says
     ['Look around', [['Slide the view', 'Drag any empty spot'], ['Turn the view', touch ? 'Two fingers' : 'Middle-drag'], ['Zoom', touch ? 'Pinch' : 'Scroll'], ['See the whole bench', `${opt} the mat`], ['Move on while you hold something', 'Take it to the edge of the screen']]],
     ['Move things', [['Move anything', `${dbl} it so it turns blue, then drag`], ['Add a part', `${dbl} one in a tray, then drag it to the board. The tray never runs out`], ['Move several', `${dbl} each one, then drag`], ['Let go of the blue', `${touch ? 'Tap' : 'Click'} an empty spot`], ['Turn a part', touch ? 'Tap with a second finger while you hold it' : 'Right-click while you hold it'], ['Put a part away', 'Drop it on a tray'], ['Resize the board or the box', `${dbl} it, then drag a side or corner`]]],
     ['Connect things', [['Draw a trace', 'Drag from pad to pad'], ['Draw a wire', 'Drag from pin to pin on the schematic'], ['Add power, ground or a port', `${opt} a pin or an empty spot on the schematic. The same name is one connection`], ['Bend a trace, or move a wire', `${dbl} it, then drag`], ['Color a connection', `${opt} a trace, a wire or a named symbol. Every page follows`], ['Line up with a pad', `${dbl} the pad and the part, then drag the part`], ['Make a stencil', `${opt} the Stencils box. ${dbl} the stencil, then drag it onto the board`], ['Line up anything', `${dbl} each one, then ${opt.toLowerCase()} one of them`]]],
-    ['The board', [['Use the other side', `${opt} a part to place it on the bottom, or the board to flip it`], ['Hide a layer, or make it stand out', `${dbl} the board, then use the list beside it. The eye hides, the name highlights`], ['See inside it', `${dbl} the board, then slide Transparency`], ['Move a mounting hole', `${dbl} the board, then drag the hole`], ['Change a trace or a hole', `${opt} it`], ['Take a corner out of a trace', `${opt} the corner`], ['Find a connection', `${dbl} a dashed line on the board or the schematic. Dashed means it still needs a trace, and the dashes move on both`], ['Light up an LED', `${opt} it`]]],
-    ['Power it up', [['Try the circuit', `Press Output on the power supply. Its probes find power and ground`], ['Turn a circuit on', 'Click its slide switch'], ['Use a battery', 'Put one on the board from the Batteries tray and connect it. No supply needed'], ['Power it through a connector', `${opt} a USB, power or battery connector`], ['Choose the voltage and the limit', `${opt} the power supply`], ['Put a probe somewhere else', `${opt} a pad, or ${dbl.toLowerCase()} the probe and drag it`], ['Measure volts or ohms', `${touch ? 'Tap' : 'Click'} the multimeter’s dial, then put its probes on`], ['Press a button', 'Hold it down while the power is on'], ['Trace colors', `${opt} the board: from the simulation, from the schematic, or plain copper. Glowing traces show in the dark`], ['Faded parts', 'Aren’t simulated yet'], ['Replace a blown fuse or capacitor', `${opt} it`]]],
+    ['The board', [['Use the other side', `${opt} a part to place it on the bottom, or the board to flip it`], ['Hide a layer, or make it stand out', `${dbl} the board, then use the list beside it. The eye hides, the name highlights`], ['See inside it', `${dbl} the board, then slide Transparency`], ['Move a mounting hole', `${dbl} the board, then drag the hole`], ['Change a trace or a hole', `${opt} it`], ['Take a corner out of a trace', `${opt} the corner`], ['Find a connection', `${dbl} a dashed line on the board or the schematic. Dashed means it still needs a trace, and the dashes move on both`], ['Light up an LED', 'Give its circuit power: see Power it up']]],
+    ['Power it up', [['Try the circuit', `Press Output on the power supply. Its probes find power and ground`], ['Turn a circuit on', 'Click its slide switch'], ['Use a battery', 'Put one on the board from the Batteries tray and connect it. No supply needed'], ['Power it through a connector', `${opt} a USB, power or battery connector`], ['Choose the voltage and the limit', `${opt} the power supply`], ['Use a probe', `Pull it out of its socket and drop it on a pad, or ${opt.toLowerCase()} the pad`], ['Move a probe', `${dbl} it, then drag`], ['Stand the multimeter up', `${opt} it while it’s on the bench`], ['Measure volts or ohms', `${touch ? 'Tap' : 'Click'} the multimeter’s dial, then put its probes on`], ['Press a button', 'Hold it down while the power is on'], ['Trace colors', `${opt} the board: from the simulation, from the schematic, or plain copper. Glowing traces show in the dark`], ['Faded parts', 'Aren’t simulated yet'], ['Replace a blown fuse or capacitor', `${opt} it`]]],
     ['The clipboard', [['Turn to another page', `${touch ? 'Tap' : 'Click'} its tab`], ['Add a schematic or notes', `${touch ? 'Tap' : 'Click'} the green tab`], ['Rename or remove a page', `${opt} its tab`], ['Move a part to another schematic', `${opt} it on the schematic`], ['Find parts from the BOM', `${dbl} a line`], ['Product page and datasheet', `${opt} a part, or its line in the BOM`], ['Find a word on a page', `${opt} the page`], ['See what needs fixing', 'A red cross on the tab means there are issues. A green check mark means there are none'], ['Units, light and colors', `${touch ? 'Tap' : 'Click'} the gear`]]],
     ['Drawers and benches', [['Open or close a drawer', `${touch ? 'Tap' : 'Click'} its front`], ['Keep a tray at hand', `${opt} it to move it to the bench, or to add a copy there`], ['Reorder drawers', `${dbl} the front of one, then drag it up or down`], ['Add, rename or paint a drawer', `${opt} it`], ['Keep a part in a drawer', `Drop it beside the trays. ${dbl} it and drag it out for a copy`], ['Move a tray to another drawer', `${dbl} it, then hold it over the drawer until it opens`], ['Add a tray of your own', `${opt} the mat or the inside of a drawer. Parts you drop in it stay`], ['Resize a tray', `${dbl} it, then drag a side or corner`], ['Get another bench', 'Pull the left or right edge of this one']]],
-    ['The lamp', [['Move it', `${dbl} it, then drag`], ['Magnify', `${opt} it to open the cover. You can work through the glass`], ['Make it brighter or warmer', `${opt} it`]]],
+    ['The lamp', [['Move it', `${dbl} it, then drag`], ['Move its arm', `${dbl} the lamp, then drag its wall plate along the pegboard`], ['Magnify', `${opt} it to open the cover. You can work through the glass`], ['Make it brighter or warmer', `${opt} it`]]],
     ['Everything else', [['Settings for anything', `${opt} it`], ['Undo', `${opt} the mat, or ${dbl.toLowerCase()} the board and use the arrows. Your browser’s Back and Forward work too`], ['Save, share or export', `${opt} the floppy disk. The address of this page always holds your board, so copying it works too`], ['Hang something up', `${dbl} the clipboard, the disk, a ruler, the multimeter, the power supply or a cardboard box, then drag it onto the pegboard`], ['Add a plant, a candle or a string of lights', `${opt} the bench or the pegboard, then Decorate`], ['Fit the project box', 'It fits itself to the board. Anything taller than the box comes through the lid'], ['Choose a fab house', `${opt} the cardboard box`]]],
   ];
 })();
@@ -2685,7 +2685,7 @@ const topSpot = p => (p.stock ? [p.x, trayY(TRAYS[p.spec.tray]) + TRAY_FLOOR + p
 const blunt = () => (pointer.touch ? 2 : 1);
 function pick() {
   if (pointer.x < 0) return null;
-  if (lampAt()) return { kind: 'lamp' };
+  if (lampAt()) return { kind: 'lamp', foot: lampHit };
   const ctrl = ctrlAt(); if (ctrl) return ctrl;
   const rim = rimAt() ?? trayEdge(); if (rim) return rim;
   const at = under('board'), onBoard = !!at && overBoard(at.x, at.z), on = at && face(at);
@@ -2697,7 +2697,7 @@ function pick() {
   if (rh && rh.distance < (hit?.distance ?? 1e9)) return { kind: 'ruler', R: RULERS.find(R => R.group === rh.object.parent) };
   if (STENCILS.length) { const st = stencilAt(Math.min(hit?.distance ?? 1e9, side?.dist ?? 1e9, bx?.distance ?? 1e9)); if (st) return st; }
   const ph = PI.out && ray.intersectObject(piBody, true)[0], dv = ray.intersectObjects(shelf.filter(q => ready(q.tray)).map(q => q.body), true)[0]; if (dv && dv.distance < (hit?.distance ?? 1e9)) { const q = shelf.find(q => q.id === dv.object.userData.device); return { kind: 'device', model: q.model, q }; }
-  { const s = ray.intersectObjects(LEADS.filter(leadShown).map(C => C.tip), true)[0]; if (s && s.distance < first + 30) return { kind: 'lead', C: s.object.userData.lead }; }
+  { const s = ray.intersectObjects(LEADS.flatMap(C => (leadShown(C) ? [C.tip, C.plug] : [C.plug])), true)[0]; if (s && s.distance < first + 30) return { kind: 'lead', C: s.object.userData.lead }; }
   const mh = ray.intersectObjects(MOUNTS.filter(reachable).map(m => m.group), true)[0];
   if (mh && mh.distance < Math.min(side?.dist ?? 1e9, ph?.distance ?? 1e9) && mh.distance < first + (seesIn() ? 1e3 : 0)) return { kind: 'mount', m: mh.object.userData.mount };
   if (ph && ph.distance < Math.min(first, side?.dist ?? 1e9)) return { kind: 'pi' };
@@ -2773,12 +2773,13 @@ const loose = h => !!(h && h.kind !== 'rat' && (h.kind === 'rim' || isPicked(h) 
 function begin(h) {
   if (h.kind === 'ctrl') { if (!h.spot?.slide) return null; const a = { type: 'ctrl', spot: h.spot, x0: h.P.x, s: h.P.s }; slideCtrl(a); return a; }
   if (fixedNow(h) || shutIn(h)) return null;
-  if (!h.pin && !loose(h)) return null;
+  if (!h.pin && !loose(h) && !(h.kind === 'lead' && !leadPin(h.C))) return null; // a plug can be pulled right out, like drawing a trace from a pad
   if (h.kind === 'label' && !isPicked(h)) { // its part is highlighted, so that's what moves
     if (h.sheetSide) h = { kind: 'sym', p: h.p, at: h.at }; else h = { kind: 'part', p: h.p };
   }
   if (h.kind === 'device') { if (PI.out && ((LID.on && piIn()) || (BOARD.locked && hatOn()))) { nudge(`The ${devName()} is in use. ${BOARD.locked ? 'Unlock the board' : 'Take the lid off'} first`); return null; } return level(BOARD.t) && { type: 'move', what: piThing, fresh: true, model: h.model, y: BOARD.t, more: [] }; }
   if (h.kind === 'lead') return { type: 'lead', C: h.C, over: null, pos: null };
+  if (h.kind === 'lamp' && h.foot) { const at = wallSpot(); return at && { type: 'lamp', foot: true, ox: look.lamp.mx - at.x, oz: look.lamp.my + at.z }; }
   if (h.kind === 'lamp') { const at = level(LAMP.h); return at && { type: 'lamp', ox: look.lamp.x - at.x, oz: look.lamp.z - at.z }; }
   if (h.kind === 'rim') { const at = level(BENCH.top); return at && { type: 'pull', side: h.side, from: at.x, d: 0 }; }
   if (h.kind === 'drawer') { const s = frontSpot(); return s && { type: 'drawer', D: h.D, oy: s.y + h.D.at * DRAWER.gap, lift: h.D.at }; }
@@ -2809,6 +2810,7 @@ function drag() {
   if (act.type === 'ctrl') { act.moved = true; return slideCtrl(act); }
   if (act.type === 'pull') { const s = level(BENCH.top); act.moved = true; if (s) pullBench(act, s.x); return; }
   if (act.type === 'drawer') { act.moved = true; return dragDrawer(act); }
+  if (act.type === 'lamp' && act.foot) { act.moved = true; const s = wallSpot(); if (s) { look.lamp.mx = Math.max(MAT_IN.x0 + 10, Math.min(MAT_IN.x1 - 10, s.x + act.ox)); look.lamp.my = Math.max(300, Math.min(520, act.oz - s.z)); holdLamp(true); wake(); } return; }
   if (act.type === 'lamp') { act.moved = true; const s = level(LAMP.h); if (s) { look.lamp.x = Math.max(MAT_IN.x0, Math.min(MAT_IN.x1, s.x + act.ox)); look.lamp.z = Math.max(LAMP_BACK, Math.min(MAT_IN.z1, s.z + act.oz)); wake(); } return; }
   if (act.type === 'lead') { // a probe: over the board or the schematic it looks for the nearest pin
     act.moved = true; const b = under('board'), on = b && overBoard(b.x, b.z), s = !on && under('sheet'), q = on ? nearestPad(b, 14 * blunt()) : s ? nearestPin(s, 14 * blunt()) : null; act.over = q && (q.part.onBoard || q.part.flag) ? q : null; const p = act.over && on ? padWorld(act.over) : null, m = p ?? level(BOARD.t); if (m) act.pos = p ?? new THREE.Vector3(m.x, BOARD.t + 3, m.z); wake(); return;
@@ -3091,7 +3093,7 @@ function copyParts(src, how = 'beside', inner = links.filter(l => src.includes(l
   for (const q of src) {
     const p = newPart({ ...q.spec, ref: nextRef(q.spec.ref) });
     addSymbol(p); addExtras(p); addRing(p); parts.push(p); twin.set(q, p);
-    Object.assign(p, { value: q.value, tint: q.tint, light: q.light, dial: q.dial, held: q.held, out: q.out, live: q.stock && q.spec.gives ? { v: q.spec.gives, flip: false } : q.live && { ...q.live }, web: q.web && { ...q.web }, lab: { ...q.lab }, over: q.over, cable: q.cable || !!(q.stock && q.spec.gives), cut: q.cut, slot: q.slot }); p.sym.lab = { ...q.sym.lab }; p.sym.turn = q.sym.turn; if (how === 'beside' && q.onBoard) p.sym.page = q.sym.page; if (own.has(q.team)) p.sym.page = own.get(q.team);
+    Object.assign(p, { value: q.value, tint: q.tint, dial: q.dial, held: q.held, out: q.out, live: q.stock && q.spec.gives ? { v: q.spec.gives, flip: false } : q.live && { ...q.live }, web: q.web && { ...q.web }, lab: { ...q.lab }, over: q.over, cable: q.cable || !!(q.stock && q.spec.gives), cut: q.cut, slot: q.slot }); p.sym.lab = { ...q.sym.lab }; p.sym.turn = q.sym.turn; if (how === 'beside' && q.onBoard) p.sym.page = q.sym.page; if (own.has(q.team)) p.sym.page = own.get(q.team);
     if (q.team) { if (!teams.has(q.team)) teams.set(q.team, ++team); p.team = teams.get(q.team); }
     if (q.stock) p.group.position.set(q.x, trayY(TRAYS[q.spec.tray]) + TRAY_FLOOR, q.z); else p.group.position.copy(q.group.position);
     Object.assign(p, { x: q.x, z: q.z, turn: q.turn, angle: q.angle, roll: q.roll });
@@ -3420,7 +3422,6 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
     l.append('Transparency', i);
     row('Show', Object.entries(HIDEABLE).map(([k, t]) => [t, !hid.has(k), () => { showLayer(k); openMenu(h, at); }, undefined, k === 'solder' && !real()]));
   };
-  const lights = list => row(list.length > 1 ? `${list.length} lights` : 'Light', Object.entries(LIGHTS).map(([k, t]) => [t, list.every(p => p.light === k), again(() => list.forEach(p => { p.light = k; }))]));
   const units = () => row('Measure in', ['mm', 'mil'].map(u => [u, look.units === u, again(() => { look.units = u; applyLook(); })]));
   const thickness = list => { // how wide these traces are. Automatic follows the pads, and goes thinner to fit through a gap
     const w = list[0].w, same = list.every(l => Math.abs(l.w - w) < 1e-6 && !l.auto), set = n => again(() => list.forEach(l => { l.auto = false; l.w = Math.round(n * 1e4) / 1e4; })), by = n => set(Math.max(0.1, Math.min(5, w + n)));
@@ -3485,7 +3486,7 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
     row('', [...(PSU.red || PSU.black ? [['Take its probes off', null, again(() => { PSU.red = PSU.black = null; PSU.on = false; })]] : [])]);
     everywhere();
   } else if (h.kind === 'lead') {
-    const q = leadPin(h.C); row(h.C.name, q ? [['Take it off', null, once(() => clipOn(h.C, null))]] : []); note(q ? `On ${pinName(q)}${voltTag(q)}.` : `${optWord(true)} a pad to put it there, or ${dblWord()} this and drag it.`); everywhere();
+    const q = leadPin(h.C); row(h.C.name, q ? [['Take it off', null, once(() => clipOn(h.C, null))]] : []); note(q ? `On ${pinName(q)}${voltTag(q)}.` : `Drag it onto a pad, or ${optWord()} a pad and choose it there.`); everywhere();
   } else if (h.kind === 'decorate') {
     const full = DECOR.length >= DECOR_MOST;
     row('Plants', Object.entries(DECOR_KINDS).filter(([, K]) => K.plant).map(([k, K]) => [K.name, null, once(() => addDecor(k, h.spot, h.up)), undefined, full]));
@@ -3501,6 +3502,7 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
     row('Multimeter', Object.entries(METER_MODES).map(([k, [t]]) => [t, METER.mode === k, again(() => { METER.mode = k; })]));
     if (METER.mode === 'V' && !METER.red) note(`Choose what to measure: ${optWord()} a pad, then Meter red. Without the black probe it measures against the supply’s −.`);
     if (METER.mode === 'R') note(SIM.on ? 'Switch the supply off to measure ohms.' : !METER.red || !METER.black ? `Put both probes on a pad: ${optWord()} one.` : 'Measured with everything around it still connected.');
+    if (!hung(thing(h))) row('On the bench', [['Lies flat', false], ['Stands up', true]].map(([t, up]) => [t, METER.up === up, again(() => { METER.up = up; settle(thing(h), 1); arrange(); })]));
     if (METER.red || METER.black) row('', [['Take its probes off', null, again(() => { METER.red = METER.black = null; })]]);
     everywhere();
   } else if (h.kind === 'ruler') {
@@ -3603,7 +3605,6 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
     if (all.length > 1 && !together) acts.push(['Group', null, again(() => { const n = newTeam(); all.forEach(p => { p.team = n; }); })]);
     if (all.some(p => p.team)) acts.push(['Ungroup', null, again(() => all.forEach(p => { p.team = 0; }))]);
     row([say(ps.length, 'part'), say(fs.length, 'symbol'), say(pickedLinks().length, 'trace')].filter(Boolean).join(' and ') + ' highlighted', acts);
-    if (ps.some(p => K(p) === 'led')) lights(ps.filter(p => K(p) === 'led'));
     if (h.sheetSide && all.length) sheets(all);
     if (ps.length) labelRow(ps, h.sheetSide);
     if (ls.length) {
@@ -3678,7 +3679,6 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
     field('Name', p.spec.ref, '', t => { if (!t || yours().some(q => q !== p && q.spec.ref.toLowerCase() === t.toLowerCase())) return false; p.spec.ref = t; drawNames(p); });
     field(['r', 'c', 'l', 'pot', 'xtal'].includes(kind) ? 'Value' : 'Part number', p.value, { r: '10k', c: '100nF', l: '10µH', pot: '10k', xtal: '16MHz' }[kind] ?? 'optional', t => { p.value = t; drawNames(p); });
     if (kind === 'led') row('Light color', Object.entries(LED_TINTS).map(([t, c]) => [t, p.tint === t, again(() => { p.tint = t; applyLook(); }), c]));
-    if (kind === 'led') lights([p]);
     if (p.spec.slot && p.onBoard && !h.sheetSide) { row('Board under the antenna', [['Cut away', p.slot, again(() => { p.slot = true; })], ['Leave it', !p.slot, again(() => { p.slot = false; })]]); if (!p.slot) note('Copper or board material under the antenna shortens its range.'); }
     web([p]);
     for (const b of bumpFor({ p })) note(b.text);
@@ -3831,7 +3831,7 @@ function labels() {
   if (performance.now() < nudged && el('menu').hidden && pointer.x >= 0) tag(n, nudgeText, pointer, -40);
   else if (!looking && el('menu').hidden && h) {
     const over = covered() && h.type === 'part' && h.moved && under('board');
-    if (h.kind === 'lamp' || h.type === 'lamp') { if (!h.type) tag(n, isPicked(h) ? 'Lamp, drag to move it' : `Lamp, ${pointer.touch ? 'press and hold' : 'right-click'} for the magnifier`, pointer, -30); }
+    if (h.kind === 'lamp' || h.type === 'lamp') { if (!h.type) tag(n, isPicked(h) ? h.foot ? 'Lamp plate, drag it along the pegboard' : 'Lamp, drag to move it' : `Lamp, ${pointer.touch ? 'press and hold' : 'right-click'} for the magnifier`, pointer, -30); }
     else if (h.kind === 'rim' || h.type === 'pull') tag(n, h.type && h.d > 150 ? 'Let go for a new bench' : `Pull to the ${h.side === 'l' ? 'left' : 'right'} for another bench`, pointer, -30);
     else if (h.type === 'drawer') tag(n, h.D.name, pointer, -30);
     else if (overTray(act)) tag(n, 'Let go to put it away', pointer, -40);
@@ -3867,7 +3867,7 @@ function labels() {
     else if (h.kind === 'decor') tag(n, h.O.K.name, pointer, -30);
     else if (h.kind === 'meter') tag(n, h.dial ? 'Turn the dial' : 'Multimeter', pointer, -30);
     else if (h.kind === 'psu') tag(n, h.button ? (PSU.on ? 'Switch the output off' : 'Switch the output on') : 'Bench power supply', pointer, -30);
-    else if (h.kind === 'lead' || h.type === 'lead') { const q = h.type ? h.over : leadPin(h.C); tag(n, h.C.name + (q ? `, on ${pinName(q)}${h.type ? '' : voltTag(q)}` : h.type ? ', drop it on a pad' : ''), pointer, -34); }
+    else if (h.kind === 'lead' || h.type === 'lead') { const q = h.type ? h.over : leadPin(h.C); tag(n, h.C.name + (q ? `, on ${pinName(q)}${h.type ? '' : voltTag(q)}` : h.type ? ', drop it on a pad' : ', drag it onto a pad'), pointer, -34); }
     else if (h.kind === 'disk') tag(n, `${DISK.name}: ${diskStatus().toLowerCase()}`, pointer, -30);
     else if (h.kind === 'box') tag(n, BOARD.fab ? `${BOARD.fab}, ${BOARD.layers} layers, ${fabStatus()}` : 'Choose who makes this board', pointer, -30);
     else if (h.type === 'hole') tag(n, h.lined ? `Lined up with the ${devName()}` : `Mounting hole, ${holeAt(h.i)?.s ?? ''}`, pointer, -34);
@@ -3902,7 +3902,7 @@ const SURFACES = {
 const PEGS = { Brown: 0xb98550, Cream: 0xe2ddd0, Gray: 0x8f9699, Black: 0x33363a };
 const look = { style: 'Realistic', bench: 'Light wood', mat: 'Blue', peg: 'Brown', units: 'mm' }; // bench and mat hold a name, or '#rrggbb'
 try { Object.assign(look, JSON.parse(localStorage.getItem('pcb-bench-look') ?? '{}')); } catch { /* storage unavailable: use defaults */ }
-look.lamp = { x: -70, z: -100, cover: true, power: 2, light: 1, tone: 'Warm', room: 1, ...look.lamp }; // light and room: 1 is normal
+look.lamp = { x: -70, z: -100, cover: true, power: 2, light: 1, tone: 'Warm', room: 1, my: 440, ...look.lamp }; look.lamp.mx ??= look.lamp.x; // light and room: 1 is normal. mx and my: where its plate is on the pegboard
 if (!(look.glass >= 0 && look.glass <= 1)) look.glass = 0.25; if (look.round === true) roundCorners = true;
 const real = () => look.style === 'Realistic';
 const MIL = 0.0254, len = (n, d = 2) => (look.units === 'mil' ? `${+(n / MIL).toFixed(Math.abs(n) < 0.254 ? 1 : 0)} mil` : `${d ? n.toFixed(d) : +n.toFixed(2)} mm`), size2 = (a, b) => len(a, 0).replace(/ .*/, '') + ' × ' + len(b, 0); // everything is kept in mm, this is how it's shown
@@ -4095,7 +4095,7 @@ const diskMap = new THREE.CanvasTexture(diskCanvas); diskMap.colorSpace = THREE.
 THINGS.push({ kind: 'disk', rect: () => around(DISK.x, DISK.z, DISK.w + 1, DISK.d + 1), move(dx, dz) { DISK.x += dx; DISK.z += dz; } });
 // ---------- the multimeter ----------
 // Only a model for now.
-const METER = { w: 96, d: 158, h: 37, x: 330, z: -196 }, meter = new THREE.Group(), meterShade = contact(METER.w, METER.d, 0.03, 0.5); scene.add(meter);
+const METER = { w: 84, d: 158, h: 37, x: 330, z: -196, up: false, tilt: 1.05 }, meter = new THREE.Group(), meterShade = contact(METER.w, METER.d, 0.03, 0.5); scene.add(meter);
 {
   const shell = std({ color: 0xe0a21a, roughness: 0.55 }), dark = std({ color: 0x202326, roughness: 0.6 }), body = (w, d, r, h, y, m) => { const q = flatten(put(meter, new THREE.ExtrudeGeometry(roundedRect(-w / 2, w / 2, -d / 2, d / 2, r), { depth: h - 2, bevelEnabled: true, bevelSize: 1, bevelOffset: -1, bevelThickness: 1, bevelSegments: 3, curveSegments: 12 }), m, 0, y + 1)); q.castShadow = true; return q; };
   body(80, 156, 12, 29, 0, shell); body(68, 144, 8, 32, 0, dark);
@@ -4106,9 +4106,13 @@ const METER = { w: 96, d: 158, h: 37, x: 330, z: -196 }, meter = new THREE.Group
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 16; flatten(put(meter, new THREE.PlaneGeometry(64, 136), std({ map, transparent: true, roughness: 0.5 }), 0, 32.06, 0));
   put(meter, new THREE.CylinderGeometry(15, 16.5, 5, 48), dark, 0, 34, 8).castShadow = true; const knob = METER.knob = put(meter, new RoundedBoxGeometry(6, 5, 28, 2, 1.5), std({ color: 0x3a3e42, roughness: 0.5 }), 0, 36, 8); knob.rotation.y = 2.16; const mark = put(knob, new THREE.BoxGeometry(1.4, 0.2, 8), std({ color: 0xffffff }), 0, 2.55, -9); mark.receiveShadow = false;
   for (const [x, color] of [[-20, 0xb3261c], [0, 0x111214], [20, 0xb3261c]]) { put(meter, new THREE.CylinderGeometry(5.2, 5.2, 2, 28), std({ color, roughness: 0.5 }), x, 32.6, 55); put(meter, new THREE.CylinderGeometry(2.4, 2.4, 2.1, 20), std({ color: 0x050505 }), x, 32.7, 55); }
-  for (const [s, color] of [[-1, 0x17181a], [1, 0xb3261c]]) { const m = std({ color, roughness: 0.5 }), rod = (r0, r1, l, z, mat = m) => { const q = put(meter, new THREE.CylinderGeometry(r0, r1, l, 20), mat, s * 43.5, 14, z); q.rotation.x = -Math.PI / 2; q.castShadow = true; }; rod(3.2, 4, 74, 18); rod(4.6, 4.6, 2.5, -19); rod(1.8, 3.2, 14, -27); rod(0.4, 1, 16, -42, alu); put(meter, new THREE.BoxGeometry(6, 8, 12), dark, s * 40, 14, 22); } // the probes, clipped to its sides
+  { // its stand, folded out behind it
+    const g = METER.leg = new THREE.Group(); g.position.set(0, 0, -30); g.rotation.x = Math.atan2(87.5, 57.9); g.visible = false; meter.add(g); for (const s of [-1, 1]) put(g, new RoundedBoxGeometry(7, 3.4, 105, 2, 1.4), dark, s * 22, 0, 52.5).castShadow = true;
+    for (const [z, d] of [[4, 8], [60, 7], [101, 8]]) put(g, new RoundedBoxGeometry(50, 3.4, d, 2, 1.4), dark, 0, 0, z).castShadow = true;
+  }
 }
-THINGS.push({ kind: 'meter', rect: () => around(METER.x, METER.z, METER.w + 1, METER.d + 1), move(dx, dz) { METER.x += dx; METER.z += dz; } }); HUNG.add('meter');
+const meterUp = () => METER.up && !HUNG.has('meter'); // on its stand, facing you
+THINGS.push({ kind: 'meter', rect: () => around(METER.x, METER.z, METER.w + 1, meterUp() ? 137 : METER.d + 1), move(dx, dz) { METER.x += dx; METER.z += dz; } }); HUNG.add('meter');
 // ---------- decorations ----------
 // Plants, flames and other things that just make it nicer to be here. They sit on the mat, or on a small shelf on the pegboard.
 const DECOR = [], DECOR_MOST = 12, DECOR_LIGHT = ['Out', 'Low', 'Normal', 'Bright'], flameLights = [];
@@ -4439,7 +4443,7 @@ function holdRope(R, a, da, b = null, db = null) { // where its ends are now, an
 function layRope(R) { // a first guess at its shape, to fall from
   const { p, q, n } = R, end = R.free ? ropeV[5].copy(R.da).setY(0).normalize().multiplyScalar(R.len * 0.9).add(R.a) : R.b; if (R.fixed === null) R.len = R.a.distanceTo(R.b) * R.slack[0] + R.slack[1]; for (let i = 0; i < n; i++) { const t = i / (n - 1), k = i * 3; p[k] = R.a.x + (end.x - R.a.x) * t; p[k + 1] = Math.max(R.r, R.a.y + (end.y - R.a.y) * t); p[k + 2] = R.a.z + (end.z - R.a.z) * t + (R.free ? 0 : Math.sin(t * Math.PI) * 14); } q.set(p);
 }
-const tallness = t => ({ board: () => boardTop() + (flipped ? mountLength() : 0), tray: () => 4.8, pi: () => piRest() + PI_T + 16, paper: () => CLIP.t + 0.2, disk: () => DISK.h + 0.7, case: () => (LID.on ? lidOnY() + LID_T : CASE.h), lid: () => LID_LIP + LID_T, meter: () => METER.h, psu: () => PSU.h, decor: () => t.O?.K.h, box: () => CARTON.h, stencilbox: () => CARTON.h, stencil: () => (t.S?.on ? topY() + 0.3 : rimH() + 0.4) }[t.kind]?.() ?? 0);
+const tallness = t => ({ board: () => boardTop() + (flipped ? mountLength() : 0), tray: () => 4.8, pi: () => piRest() + PI_T + 16, paper: () => CLIP.t + 0.2, disk: () => DISK.h + 0.7, case: () => (LID.on ? lidOnY() + LID_T : CASE.h), lid: () => LID_LIP + LID_T, meter: () => (METER.up ? 152 : METER.h), psu: () => PSU.h, decor: () => t.O?.K.h, box: () => CARTON.h, stencilbox: () => CARTON.h, stencil: () => (t.S?.on ? topY() + 0.3 : rimH() + 0.4) }[t.kind]?.() ?? 0);
 function ropeBoxes() { // what cords can lie on or lean against
   const list = ROPES.boxes; list.length = 0; const add = (r, y0, y1) => { if (y1 > y0) list.push([r.x0, r.x1, y0, y1, r.z0, r.z1]); };
   add({ x0: BENCH.x - 408, x1: BENCH.x + 408, z0: BENCH.back, z1: BENCH.back + 39 }, 34, 82); // the power strip
@@ -4499,22 +4503,23 @@ function swingRopes(dt) { // once a frame, after everything has moved
   ROPES.ms += performance.now() - began;
 }
 const useRope = (R, ...ends) => { if (!ROPES.list.includes(R)) ROPES.list.push(R); holdRope(R, ...ends); };
-// the four leads. Each ends on a pad, or hangs loose by its own instrument
+// the four leads. Each has a plug in its instrument, and a cable from there to a pad once it's used
 const LEADS = [['red', PSU, 'Supply +', 0xb3261c], ['black', PSU, 'Supply −', 0x1d1f21], ['red', METER, 'Meter red', 0xc4382c], ['black', METER, 'Meter black', 0x26292b]].map(([k, of, name, color], i) => { const C = { i, k, of, name, tip: new THREE.Group(), mat: std({ color, roughness: 0.45 }), sig: '' }; C.cord = new THREE.Mesh(new THREE.BufferGeometry(), C.mat); C.cord.castShadow = true; C.cord.raycast = () => {}; scene.add(C.cord, C.tip);
   const arm = new THREE.Group(); arm.rotation.x = -0.78; arm.scale.setScalar(0.5); C.tip.add(arm); { const p = lump(arm, new THREE.ConeGeometry(0.6, 9, 14), alu, 0, 4.5); p.rotation.x = Math.PI; lump(arm, new THREE.CylinderGeometry(3, 1.6, 10, 18), C.mat, 0, 13); lump(arm, new THREE.CylinderGeometry(3.7, 3.7, 1.4, 20), C.mat, 0, 18.4); lump(arm, new THREE.CylinderGeometry(2.6, 3, 26, 18), C.mat, 0, 31); }
-  C.tail = new THREE.Object3D(); C.tail.position.y = 44; arm.add(C.tail); C.tip.traverse(m => { m.userData.lead = C; }); return C; });
-const clipped = q => !!q && q.part.onBoard && (parts.includes(q.part)), leadPin = C => (clipped(C.of[C.k]) ? C.of[C.k] : null), leadShown = C => C.of === PSU || !!leadPin(C) || METER.mode !== 'off';
+  C.tail = new THREE.Object3D(); C.tail.position.y = 44; arm.add(C.tail); C.tip.traverse(m => { m.userData.lead = C; });
+  const plug = C.plug = new THREE.Group(); if (of === PSU) { plug.position.copy(PSU.posts[k === 'red' ? 0 : 1]); plug.rotation.x = Math.PI / 2; psu.add(plug); } else { plug.position.set(k === 'red' ? 20 : 0, 33, 55); meter.add(plug); } // it stays in its socket
+  lump(plug, new THREE.CylinderGeometry(3.7, 4.3, 12, 24), C.mat, 0, 6); lump(plug, new THREE.CylinderGeometry(4.6, 4.6, 1.6, 24), C.mat, 0, 3); lump(plug, new THREE.CylinderGeometry(1.5, 2.8, 7, 18), C.mat, 0, 15.5); C.from = new THREE.Vector3(0, 18.5, 0); plug.traverse(m => { m.userData.lead = C; }); return C; });
+const clipped = q => !!q && q.part.onBoard && (parts.includes(q.part)), leadPin = C => (clipped(C.of[C.k]) ? C.of[C.k] : null), leadShown = C => !!leadPin(C) || (act?.type === 'lead' && act.C === C && !!act.pos);
 const padWorld = q => { const r = face(padRect(q)); return new THREE.Vector3(r.x, boardTop() + 0.4 + (q.part.spec.h > 3 && q.hole && !q.part.under !== !flipped ? 0 : 0), r.z); };
 function drawLeads() {
   for (const C of LEADS) {
-    const show = leadShown(C); C.tip.visible = C.cord.visible = show; if (!show) { C.sig = ''; continue; }
-    const q = leadPin(C), held = act?.type === 'lead' && act.C === C && act.pos, g = C.of === PSU ? psu : meter, from = g.localToWorld(C.of === PSU ? PSU.posts[C.k === 'red' ? 0 : 1].clone() : new THREE.Vector3(C.k === 'red' ? 20 : 0, 34, 55)), out = new THREE.Vector3(0, C.of === PSU ? 0 : 1, C.of === PSU ? 1 : 0).transformDirection(g.matrixWorld);
-    const s = C.k === 'red' ? 1 : -1, at = held || (q ? padWorld(q) : C.of === PSU ? new THREE.Vector3(from.x + s * 5, Math.max(1, from.y - 62), from.z + 12) : new THREE.Vector3(from.x + s * 9, Math.max(1, from.y - 78), from.z + 10)), sig = [from.x, from.y, from.z, at.x, at.y, at.z, !!q].map(n => +(+n).toFixed(2)).join(); for (const m of [C.mat]) m.emissive.setHex(picked.big.has('lead' + C.i) || held ? 0x0b5a78 : hover?.kind === 'lead' && hover.C === C ? 0x2a2622 : 0); if (sig !== C.sig) { C.sig = sig;
+    const show = leadShown(C); C.tip.visible = C.cord.visible = show; const held = act?.type === 'lead' && act.C === C && act.pos; C.mat.emissive.setHex(picked.big.has('lead' + C.i) || held ? 0x0b5a78 : hover?.kind === 'lead' && hover.C === C ? 0x2a2622 : 0); if (!show) { C.sig = ''; if (C.rope) { C.rope.fresh = true; C.rope.was = ''; } continue; }
+    const q = leadPin(C); C.plug.updateWorldMatrix(true, false); const from = C.plug.localToWorld(C.from.clone()), out = new THREE.Vector3(0, 1, 0).transformDirection(C.plug.matrixWorld);
+    const s = C.k === 'red' ? 1 : -1, at = held || padWorld(q), sig = [from.x, from.y, from.z, at.x, at.y, at.z, !!q].map(n => +(+n).toFixed(2)).join(); if (sig !== C.sig) { C.sig = sig;
     C.tip.position.copy(at); C.tip.rotation.y = q || held ? s * (C.of === PSU ? 1 : 0.3) : 0; C.tip.updateMatrixWorld(true); const end = C.tail.getWorldPosition(new THREE.Vector3()), dir = end.clone().sub(at).normalize(); C.ends = [from, out, end, dir]; }
     C.rope ??= rope(C.cord, { r: C.of === PSU ? 0.95 : 0.8, n: 30 }); useRope(C.rope, ...C.ends);
   }
 }
-const spareProbes = []; meter.traverse(m => { if (m.isMesh && Math.abs(m.position.x) >= 40 && m !== meterScreen.mesh) spareProbes.push([m, m.position.x > 0 ? 'red' : 'black']); });
 function clipOn(C, q) { // also from a symbol on the schematic: then it takes a pad of the same connection
   if (q?.part.flag) q = parts.filter(p => p.onBoard).flatMap(p => p.pins).find(o => sameNet(o, q)) ?? null; if (q && !q.part.onBoard) q = null; C.of[C.k] = q; if (C.of === METER && q && METER.mode === 'off') METER.mode = 'V';
 }
@@ -4576,7 +4581,7 @@ function showReadings() {
     g.font = '600 46px "Segoe UI", system-ui, sans-serif'; g.fillStyle = on ? (cc ? '#ff6a4a' : '#9fe8b9') : '#5d6b63'; g.textAlign = 'left'; g.fillText(on ? (cc ? 'AT ITS LIMIT' : 'ON') : 'OFF', 40, 410); g.textAlign = 'right'; g.fillStyle = '#7d8a83'; g.fillText(`limit ${PSU.i} A`, 700, 410); psuScreen.map.needsUpdate = true; PSU.button.material.color.set(on ? 0x2fbf62 : 0x74807d); PSU.button.material.emissive.set(on ? 0x178a3e : 0); PSU.button.position.z = PSU.d / 2 + (on ? 0.4 : 1.5); PSU.knobs[0].rotation.z = 2.4 - PSU.v / PSU.most * 4.8; PSU.knobs[1].rotation.z = 2.4 - PSU.i / PSU.amps * 4.8; }
   const m = METER.mode, r = METER.red, k = METER.black; let t = '', u = ''; if (m === 'V') { const v = r ? (volt(r) ?? 0) - (k ? volt(k) ?? 0 : 0) : null; t = v === null ? '- - -' : Math.abs(v) < 0.0005 ? '0.000' : Math.abs(v) < 10 ? v.toFixed(3) : v.toFixed(2); u = 'V'; } if (m === 'R') { const o = METER.ohms; u = 'Ω'; if (SIM.on || !r || !k || o == null) t = '- - -'; else if (!Number.isFinite(o) || o > 2e7) t = 'OL'; else { const f = o >= 1e6 ? 1e6 : o >= 1e3 ? 1e3 : 1; t = (o / f).toPrecision(4).slice(0, 6); if (o < 0.3) t = '0.0'; u = (f === 1e6 ? 'M' : f === 1e3 ? 'k' : '') + 'Ω'; } }
   const s2 = [m, t, u].join(); if (s2 !== meterScreen.sig) { meterScreen.sig = s2; const g = meterScreen.g; g.fillStyle = m === 'off' ? '#7f8d80' : '#b9c9b4'; g.fillRect(0, 0, 636, 348); g.fillStyle = '#161d17'; g.textBaseline = 'middle'; g.textAlign = 'right'; if (t) { g.font = `700 ${t.length > 6 ? 130 : 158}px "Consolas", "Courier New", monospace`; g.fillText(t, 510, 190); g.textAlign = 'left'; g.font = '700 72px "Segoe UI", system-ui, sans-serif'; g.fillText(u, 522, 240); g.font = '600 40px "Segoe UI", system-ui, sans-serif'; g.fillText(m === 'V' ? 'DC' : 'OHMS', 30, 44); } meterScreen.map.needsUpdate = true; if (METER.knob) METER.knob.rotation.y = (3 - METER_MODES[m][1]) * 0.72; }
-  for (const [o, side] of spareProbes) o.visible = !LEADS.some(C => C.of === METER && C.k === side && leadShown(C)); return s1 + '|' + s2;
+  return s1 + '|' + s2;
 }
 function simTick() { // a moment further, and a new picture only when something you can see has changed
   const now = performance.now(), gap = Math.min(0.05, (now - (SIM.last || now)) / 1000); SIM.last = now; let changed = false; if (SIM.on && trouble(now)) changed = true; if (runFx(gap)) changed = true;
@@ -5469,7 +5474,7 @@ function openSave(str) { // puts a saved bench back; returns false, with nothing
     if (s.things.sbox) { const q = s.things.sbox; num(q.x, q.z, q.thick); own(SHEETS, q.mat); if (!(q.thick >= 0.1 && q.thick <= 0.4)) throw Error('odd stencil'); s.things.sbox = { x: q.x, z: q.z, mat: q.mat, thick: q.thick, rim: q.rim !== false }; }
     if (s.things.stencils) { const q = s.things.stencils; if (!Array.isArray(q) || q.length > 2 || q.some(o => ![0, 3].includes(o[0])) || new Set(q.map(o => o[0])).size !== q.length) throw Error('odd stencils'); num(q); }
     if (s.things.tiny) { if (!Array.isArray(s.things.tiny) || s.things.tiny.length !== 3) throw Error('odd ruler'); num(s.things.tiny); }
-    if (s.things.meter) { if (!Array.isArray(s.things.meter) || s.things.meter.length !== 2) throw Error('odd meter'); num(s.things.meter); }
+    if (s.things.meter) { if (!Array.isArray(s.things.meter) || ![2, 3].includes(s.things.meter.length)) throw Error('odd meter'); num(...s.things.meter); if (s.things.meter[2]) s.things.meter[2] = 1; }
     if (s.things.decor) { if (!Array.isArray(s.things.decor) || s.things.decor.length > DECOR_MOST) throw Error('odd decorations'); s.things.decor = s.things.decor.map((o, i) => { own(DECOR_KINDS, o[1]); num(o[2], o[3]); return [i + 1, o[1], o[2], o[3], [0, 1, 2, 3].includes(o[4]) ? o[4] : 2, Number.isInteger(o[5]) ? ((o[5] % 8) + 8) % 8 : 0, o[6] || DECOR_KINDS[o[1]].wall ? 1 : 0]; }); }
     if (s.things.hung) { if (!Array.isArray(s.things.hung)) throw Error('odd pegboard'); s.things.hung = ['paper', 'box', 'stencilbox', 'disk', 'ruler', 'tiny', 'meter', 'psu'].filter(k => s.things.hung.includes(k)); }
     if (s.things.case) { const c = s.things.case; c.open = c.open === true; for (const k of ['own', 'ownH']) if (k in c) c[k] = c[k] === true; }
@@ -5494,7 +5499,7 @@ function openSave(str) { // puts a saved bench back; returns false, with nothing
         p = newPart({ ...spec }); addSymbol(p); addExtras(p); addRing(p); made.push(p);
       }
       const o = a[16] ?? {}, port = p.spec.port && a[16]?.over !== undefined; a.length = 16;
-      a[16] = { under: !!a[6] && (o.under === true || (!(s.v >= 3) && p.spec.kind === 'pi40')), page: sheetId(o.page), ...(o.drawer !== undefined && !a[6] ? { drawer: o.drawer } : {}), ...(o.slot === false ? { slot: false } : {}), ...(typeof o.dial === 'number' && o.dial >= 0 && o.dial <= 1 ? { dial: o.dial } : {}), ...(o.held === true ? { held: true } : {}), ...(o.blown === true ? { blown: true } : {}), ...(p.spec.cell && (o.out === true || !s.things.psu) ? { out: true } : {}), ...(o.live && jackOf(p) && Number.isFinite(o.live.v) && o.live.v > 0 && o.live.v <= 30 ? { live: { v: o.live.v, flip: o.live.flip === true } } : {}), ...(cleanWeb(o.web) ? { web: cleanWeb(o.web) } : {}), ...(p.spec.kind === 'led' && Object.hasOwn(LIGHTS, o.light) ? { light: o.light } : {}), ...(port ? { over: Math.max(0, Math.min(p.spec.reach, o.over)), cable: o.cable !== false, cut: o.cut !== false } : {}) }; sides.set(p.id, a[16].under);
+      a[16] = { under: !!a[6] && (o.under === true || (!(s.v >= 3) && p.spec.kind === 'pi40')), page: sheetId(o.page), ...(o.drawer !== undefined && !a[6] ? { drawer: o.drawer } : {}), ...(o.slot === false ? { slot: false } : {}), ...(typeof o.dial === 'number' && o.dial >= 0 && o.dial <= 1 ? { dial: o.dial } : {}), ...(o.held === true ? { held: true } : {}), ...(o.blown === true ? { blown: true } : {}), ...(p.spec.cell && (o.out === true || !s.things.psu) ? { out: true } : {}), ...(o.live && jackOf(p) && Number.isFinite(o.live.v) && o.live.v > 0 && o.live.v <= 30 ? { live: { v: o.live.v, flip: o.live.flip === true } } : {}), ...(cleanWeb(o.web) ? { web: cleanWeb(o.web) } : {}), ...(port ? { over: Math.max(0, Math.min(p.spec.reach, o.over)), cable: o.cable !== false, cut: o.cut !== false } : {}) }; sides.set(p.id, a[16].under);
       ids.set(a[0], p.id); a[0] = p.id; a[12] = String(a[12]).slice(0, 14); a[13] = String(a[13]).slice(0, 14);
     }
     if (s.flags && (!Array.isArray(s.flags) || s.flags.length > 2000)) throw Error('odd symbols');
@@ -5724,7 +5729,7 @@ function showStock() { // and whatever you highlighted in a tray
   for (const m of stockRings.slice(n)) m.visible = false;
 }
 const bigRings = {};
-const stillThere = k => k === 'lamp' || (k.startsWith('lead') ? leadShown(LEADS[k.slice(4)]) : false) || k === 'lid' || (k.startsWith('drawer') ? DRAWERS.some(D => 'drawer' + D.id === k) : k.startsWith('mount') ? MOUNTS.some(m => 'mount' + m.id === k) : k.startsWith('hole') ? !!holeAt(+k.slice(4)) : THINGS.some(t => bigKey(t) === k)); // undo can take away what's highlighted
+const stillThere = k => k === 'lamp' || k.startsWith('lead') || k === 'lid' || (k.startsWith('drawer') ? DRAWERS.some(D => 'drawer' + D.id === k) : k.startsWith('mount') ? MOUNTS.some(m => 'mount' + m.id === k) : k.startsWith('hole') ? !!holeAt(+k.slice(4)) : THINGS.some(t => bigKey(t) === k)); // undo can take away what's highlighted
 function showBig() { // whatever you highlighted gets a blue outline
   for (const kind of new Set([...Object.keys(bigRings), ...picked.big])) { if (kind.startsWith('drawer') || kind === 'lamp' || kind.startsWith('lead')) continue; if (kind.startsWith('stencil') && kind !== 'stencilbox' && !STENCILS.some(s => 'stencil' + s.side === kind)) { if (bigRings[kind]) bigRings[kind].visible = false; continue; } // those glow instead
     const on = picked.big.has(kind), m = bigRings[kind] ??= new THREE.Mesh(new THREE.BufferGeometry(), flatMat(PICK));
@@ -5880,7 +5885,7 @@ function drawerUnder() { // the open drawer you're pointing into, and where in i
 }
 let spring = null;
 function springOpen() { // hold something over a closed drawer for a moment and it opens
-  aim(); let D = ray.intersectObjects(DRAWERS.filter(D => D.k < 0.02).flatMap(D => D.box.children.filter(m => m.userData.front)), false)[0]?.object.parent; D = DRAWERS.find(o => o.box === D);
+  const low = drawerUnder(); aim(); const f = ray.intersectObjects(DRAWERS.filter(D => D.k < 0.02).flatMap(D => D.box.children.filter(m => m.userData.front)), false)[0]; let D = f && !(low && ray.ray.origin.distanceTo(new THREE.Vector3(low.x, drawerFloor(low.D) + 1, low.z)) < f.distance) ? f.object.parent : null; D = DRAWERS.find(o => o.box === D); // not one that's hidden behind the open drawer
   if (!D || D.open) { spring = null; return; } if (spring?.D !== D) spring = { D, t: performance.now() }; wake();
   if (performance.now() - spring.t > 420) { toggleDrawer(D); spring = null; }
 }
@@ -5939,7 +5944,7 @@ function dragHang(a) { // over the wall it goes up on the pegboard, over the ben
 function arrange() { // put everything that's drawn where it now belongs
   dressDecor(); placePsu();
   for (const [o, q, k] of [[carton, CARTON, 'box'], [stencilCarton, SBOX, 'stencilbox']]) { const up = HUNG.has(k); o.userData.shelf.visible = up; if (up) o.position.set(q.x, -q.z - SHELF_H / 2 + 3, BENCH.back + CARTON.d / 2 + 5); else o.position.set(q.x, 0, q.z); }
-  if (HUNG.has('meter')) atWall(meter, METER.x, METER.z, 1.5); else { meter.position.set(METER.x, 0, METER.z); meter.rotation.x = 0; } meterShade.position.set(METER.x, 0.025, METER.z); hangShades();
+  if (HUNG.has('meter')) atWall(meter, METER.x, METER.z, 1.5); else if (METER.up) { meter.position.set(METER.x, 78 * Math.sin(METER.tilt), METER.z - 6); meter.rotation.x = METER.tilt; } else { meter.position.set(METER.x, 0, METER.z); meter.rotation.x = 0; } METER.leg.visible = meterUp(); meterShade.scale.y = METER.up ? 0.85 : 1; meterShade.position.set(METER.x, 0.025, METER.z); meter.updateMatrixWorld(true); hangShades();
   cartonShade.position.set(CARTON.x, 0.025, CARTON.z); sboxShade.position.set(SBOX.x, 0.025, SBOX.z); drawStencils(); paintSlip();
   if (HUNG.has('disk')) atWall(disk, DISK.x, DISK.z, 1); else { disk.position.set(DISK.x, 0, DISK.z); disk.rotation.x = 0; } diskShade.position.set(DISK.x, 0.025, DISK.z);
   if (HUNG.has('paper')) atWall(sheet, SHEET.shift, SHEET.shiftZ, SHEET.y + 0.6); else { sheet.position.set(SHEET.shift, SHEET.y, SHEET.shiftZ); sheet.rotation.x = 0; } sheet.updateMatrixWorld(true);
@@ -6024,21 +6029,10 @@ function showEdge(e) {
 
 // ---------- names, values and colors ----------
 const LED_TINTS = { White: 0xffe28a, Red: 0xd92a1c, Amber: 0xf09a1a, Green: 0x3fbf4a, Blue: 0x3d7dff };
-const LIGHTS = { off: 'Off', on: 'On', steady: 'Blink steady', random: 'Blink random' };
-const chance = n => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); }; // always the same for the same number
-function litNow(p) { if (SIM.on && p.onBoard && SIM.els.some(e => e.p === p)) return p.lumen > 0; // random comes in bursts with pauses, like a link light when data goes past
-  if (p.light === 'off' || p.light === 'on') return p.light === 'on';
-  const t = performance.now(); if (p.light === 'steady') return Math.floor(t / 500) % 2 === 0;
-  const beat = Math.floor(t / 65) + p.id * 31; return chance(Math.floor(beat / 11) + p.id) > 0.3 && chance(beat) > 0.45;
-}
+const litNow = p => SIM.on && p.onBoard && p.lumen > 0 && SIM.els.some(e => e.p === p); // they light when the circuit lights them
 const glowMap = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), f = g.createRadialGradient(32, 32, 0, 32, 32, 32); for (const [k, a] of [[0, 1], [0.15, 0.6], [0.45, 0.16], [1, 0]]) f.addColorStop(k, `rgba(255,255,255,${a})`); g.fillStyle = f; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
-let blinkTimer = 0;
-function blink() { // only draws when a light changes
-  const list = parts.filter(p => p.light === 'steady' || p.light === 'random'); if (list.some(p => litNow(p) !== p.lit)) wake(1);
-  blinkTimer = list.length ? setTimeout(blink, 30) : 0;
-}
 function shine(p) {
-  const on = p.lit = litNow(p); if ((p.light === 'steady' || p.light === 'random') && !blinkTimer) blinkTimer = setTimeout(blink, 30);
+  const on = p.lit = litNow(p);
   if (on && !p.glow) {
     const o = { map: glowMap, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false }, pool = flatten(new THREE.Mesh(new THREE.PlaneGeometry(11, 11), new THREE.MeshBasicMaterial({ ...o, blending: THREE.NormalBlending }))), star = new THREE.Sprite(new THREE.SpriteMaterial(o));
     pool.position.y = 0.12; star.position.y = p.spec.h + 0.15; star.scale.setScalar(3.4); p.glow = new THREE.Group(); p.glow.add(pool, star); for (const m of [pool, star]) { m.raycast = () => {}; m.renderOrder = 7; } p.group.add(p.glow);
@@ -6048,7 +6042,7 @@ function shine(p) {
 }
 // Lit LEDs give real light. Past sixteen, neighbours share one. Four of them cast shadows, drawn again only when something has moved, since a blink doesn't change a shadow's shape.
 let ledSig = '', ledPlan = [], shadeSig = '', shadeTurn = 0;
-const mayLight = p => p.spec.kind === 'led' && p.group.visible && !p.drawer && (p.light !== 'off' || (SIM.on && p.onBoard));
+const mayLight = p => p.spec.kind === 'led' && p.group.visible && !p.drawer && SIM.on && p.onBoard;
 function newLedLight(i) { const L = new THREE.PointLight(0xffffff, 0, LED_FAR, 1.7); L.castShadow = i < LED_SHADES; L.shadow.mapSize.set(512, 512); L.shadow.camera.near = 0.5; L.shadow.camera.far = LED_FAR; L.shadow.autoUpdate = false; L.shadow.needsUpdate = true; return L; }
 // An LED's own lens is clear, so it doesn't shade the light inside it
 const ownLight = new THREE.MeshDistanceMaterial(); ownLight.onBeforeCompile = s => { s.vertexShader = 'varying vec3 vOwn;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvOwn = modelMatrix[3].xyz;'); s.fragmentShader = 'varying vec3 vOwn;\n' + s.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (distance(vOwn.xz, referencePosition.xz) < 1.2) discard;'); };
@@ -6097,11 +6091,11 @@ function setNetColor(l, c) {
 }
 
 // ---------- the lamp ----------
-// A magnifying lamp on an arm, standing on the power strip of the first bench. It's where the light comes from, and the shadows follow
+// A magnifying lamp on a wooden arm. Its plate goes anywhere on the pegboard, and the arm folds sideways, like a pair of scissors. It's where the light comes from, and the shadows follow
 // it. With its cover off, the glass shows a second, larger picture of what's under it.
-const LAMP = { h: 230, r: 66, glass: 6, arm: 430 }, TONES = { Warm: 0xffd9a6, Neutral: 0xfff0dc, Cool: 0xdfeaff };
+const LAMP = { h: 230, r: 66, glass: 6, arm: 380 }, TONES = { Warm: 0xffd9a6, Neutral: 0xfff0dc, Cool: 0xdfeaff };
 const lamp = new THREE.Group(), lampHead = new THREE.Group(), lampLid = new THREE.Group(), lampGlow = new THREE.MeshBasicMaterial({ color: 0xffffff }); scene.add(lamp); lamp.add(lampHead); lampHead.add(lampLid);
-const enamel = std({ color: 0xdedad0, metalness: 0.15, roughness: 0.42 }), lampSteel = std({ color: 0x8d9296, metalness: 0.85, roughness: 0.4 }), lampSolid = [];
+const enamel = std({ color: 0x1b1c1e, metalness: 0.3, roughness: 0.42 }), lampSteel = std({ color: 0x8d9296, metalness: 0.85, roughness: 0.4 }), lampSolid = [];
 const lampPart = (parent, geo, mat, x = 0, y = 0, z = 0) => { const m = put(parent, geo, mat, x, y, z); m.receiveShadow = false; lampSolid.push(m); return m; };
 const lampRing = (() => {
   const { r } = LAMP, P = (x, y) => new THREE.Vector2(x, y);
@@ -6109,13 +6103,18 @@ const lampRing = (() => {
   const glow = put(lampHead, new THREE.RingGeometry(r + 3, r + 19, 96), lampGlow, 0, -8.3, 0); glow.rotation.x = Math.PI / 2; glow.receiveShadow = false; // the light itself, facing down
   const lip = put(lampHead, new THREE.CylinderGeometry(r - 0.2, r - 0.2, 5, 96, 1, true), lampGlow, 0, -5, 0); lip.receiveShadow = false; lampGlow.side = THREE.DoubleSide;
   lampLid.position.set(0, 15.5, -(r + 8));
-  lampPart(lampLid, new THREE.CylinderGeometry(r + 6, r + 8, 5, 96), enamel, 0, 2.5, r + 8); lampPart(lampLid, new THREE.CylinderGeometry(r - 14, r - 14, 1, 72), lampSteel, 0, 5.2, r + 8); lampPart(lampLid, new RoundedBoxGeometry(18, 5, 8, 2, 2), black, 0, 2.5, 2 * r + 18);
+  lampPart(lampLid, new THREE.CylinderGeometry(r + 6, r + 8, 5, 96), enamel, 0, 2.5, r + 8); lampPart(lampLid, new THREE.CylinderGeometry(r - 14, r - 14, 1, 72), lampSteel, 0, 5.2, r + 8); lampPart(lampLid, new RoundedBoxGeometry(18, 5, 8, 2, 2), lampSteel, 0, 2.5, 2 * r + 18);
   lampPart(lampHead, new RoundedBoxGeometry(34, 14, 14, 2, 3), lampSteel, 0, 10, -(r + 24)); return ring;
 })();
-const lampArms = [0, 1].map(() => { const g = new THREE.Group(); for (const s of [-1, 1]) lampPart(g, new RoundedBoxGeometry(8, LAMP.arm, 5, 2, 2), enamel, 0, LAMP.arm / 2, s * 9); lamp.add(g); return g; }); // two bars side by side for each half of the arm
-const LAMP_FOOT = new THREE.Vector3(BENCH.x - 150, 118, BENCH.back + 19), // it stands on the power strip
-   lampJoints = [0, 1, 2].map(() => { const m = lampPart(lamp, new THREE.CylinderGeometry(11, 11, 28, 28), lampSteel); return m; });
-lampPart(lamp, new RoundedBoxGeometry(48, 8, 40, 2, 3), lampSteel, LAMP_FOOT.x, 85, LAMP_FOOT.z); lampPart(lamp, new THREE.CylinderGeometry(8, 8, 32, 24), lampSteel, LAMP_FOOT.x, LAMP_FOOT.y - 16, LAMP_FOOT.z);
+const lampBlack = std({ color: 0x1b1c1e, metalness: 0.3, roughness: 0.42 }), lampBolt = std({ color: 0x2b2d30, metalness: 0.7, roughness: 0.34 });
+const lampArms = [17, 6.5].map((y, i) => { const g = new THREE.Group(), long = LAMP.arm + 22; for (const s of [-1, 1]) lampPart(g, new RoundedBoxGeometry(19, long, 9, 3, 2.4), lampBlack, 0, LAMP.arm / 2, s * y); // two bars above each other. The outer half fits in between the inner one
+  lampPart(g, new THREE.CylinderGeometry(1.7, 1.7, LAMP.arm - 34, 10), black, 0, LAMP.arm / 2, y + 6); for (const k of [0.2, 0.8]) lampPart(g, new RoundedBoxGeometry(12, 7, 2.6, 2, 1), lampSteel, 0, LAMP.arm * k, y + 6.6); lamp.add(g); return g; }); // the wire, held by clips
+const lampJoints = [56, 56, 34].map(h => { const g = new THREE.Group(); lampPart(g, new THREE.CylinderGeometry(3.2, 3.2, h, 20), lampBolt); for (const s of [-1, 1]) lampPart(g, new THREE.CylinderGeometry(5.6, 5.6, 3.6, 6), lampBolt, 0, s * h / 2); lamp.add(g); return g; });
+const lampFoot = new THREE.Group(); lamp.add(lampFoot); { // the plate on the pegboard, with the wire down to the power strip
+  lampPart(lampFoot, new RoundedBoxGeometry(50, 158, 14, 3, 3), lampBlack, 0, 0, -21); for (const s of [-1, 1]) { lampPart(lampFoot, new RoundedBoxGeometry(30, 9, 36, 3, 2.4), lampBlack, 0, s * 27.5, -3); const q = lampPart(lampFoot, new THREE.CylinderGeometry(4.4, 4.4, 2.4, 20), lampBolt, 0, s * 62, -13); q.rotation.x = Math.PI / 2; }
+  lampFoot.traverse(m => { m.userData.foot = true; });
+}
+const lampWire = lampPart(lamp, new THREE.CylinderGeometry(1.7, 1.7, 1, 10), black), lampRod = lampPart(lamp, new THREE.CylinderGeometry(3.2, 3.2, 1, 20), lampBolt);
 const glassMat = new THREE.ShaderMaterial({ uniforms: { map: { value: null }, c: { value: new THREE.Vector2() }, wide: { value: 1 }, on: { value: 0 } }, transparent: true, toneMapped: false,
   vertexShader: 'varying vec2 p; void main() { p = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position.xy * ' + LAMP.r.toFixed(1) + ', 0., 1.); }',
   fragmentShader: `uniform sampler2D map; uniform vec2 c; uniform float wide, on; varying vec2 p;
@@ -6127,21 +6126,31 @@ const glassMat = new THREE.ShaderMaterial({ uniforms: { map: { value: null }, c:
     }` });
 const glassMesh = new THREE.Mesh(new THREE.CircleGeometry(1, 96), glassMat); glassMesh.rotation.x = -Math.PI / 2; glassMesh.position.y = LAMP.glass; glassMesh.renderOrder = 9; glassMesh.frustumCulled = false; lampHead.add(glassMesh);
 let lidOpen = look.lamp.cover ? 0 : 1, lensMap = null; const lensCam = new THREE.PerspectiveCamera(), lampAim = new THREE.Vector3(), rimPoint = new THREE.Vector3();
-let lampSide = 0; const armX = new THREE.Vector3(), armY = new THREE.Vector3(), armZ = new THREE.Vector3(), armUp = new THREE.Vector3(0, 1, 0), armTurn = new THREE.Matrix4(), LAMP_BACK = BENCH.back + LAMP.r + 14; // as close to the wall as the head goes
+let lampSide = 0, lampFold = null; const armX = new THREE.Vector3(), armY = new THREE.Vector3(), armZ = new THREE.Vector3(), armUp = new THREE.Vector3(0, 1, 0), armTurn = new THREE.Matrix4(), LAMP_BACK = BENCH.back + LAMP.r + 14; // as close to the wall as the head goes
+const LAMP_OUT = BENCH.back + 28, lampTip = new THREE.Vector3(); // LAMP_OUT: how far from the wall the arm turns
+function lampEnd() { // where the arm holds the head: at its rim, on the side of the plate
+  const L = look.lamp, dx = L.x - L.mx, dz = L.z - LAMP_OUT, flat = Math.hypot(dx, dz) || 1, k = LAMP.r + 24; if (Math.abs(dx) > 12 || !lampSide) lampSide = dx < 0 ? -1 : 1;
+  const vz = Math.min(dz / flat, dz / k), vx = lampSide * Math.sqrt(Math.max(0, 1 - vz * vz)); lampHead.rotation.y = Math.atan2(vx, vz); return lampTip.set(L.x - vx * k, L.my, L.z - vz * k);
+}
+function holdLamp(foot) { // no further than the arm reaches. foot: it's the plate that's being moved
+  const L = look.lamp, most = 2 * LAMP.arm - 8; L.z = Math.max(LAMP_BACK, L.z);
+  for (let i = 0; i < 6; i++) { const B = lampEnd(), x = B.x - L.mx, z = B.z - LAMP_OUT, d = Math.hypot(x, z); if (d <= most) break; if (foot) L.mx = B.x - Math.sign(x) * Math.sqrt(Math.max(0, most * most - z * z)); else { L.x -= x * (1 - most / d); L.z = Math.max(LAMP_BACK, L.z - z * (1 - most / d)); } }
+}
 function moveLamp(dt) {
-  look.lamp.z = Math.max(LAMP_BACK, look.lamp.z);
+  holdLamp();
   const L = look.lamp, to = L.cover ? 0 : 1; if (lidOpen !== to) { lidOpen = still.matches || Math.abs(to - lidOpen) < 0.004 ? to : lidOpen + (to - lidOpen) * (1 - Math.exp(-dt * 9)); wake(); } lampLid.rotation.x = -lidOpen * 1.95;
   lampHead.position.set(L.x, LAMP.h, L.z); bulb.position.set(L.x, LAMP.h - 12, L.z); bulb.target.position.set(L.x, 0, L.z); bulb.target.updateMatrixWorld();
-  // the arm: two equal lengths from the clamp to the head, bent upwards at the elbow. The head keeps facing its clamp. Near the wall the arm swings to the side, so nothing goes through it
-  const A = LAMP_FOOT, dx = L.x - A.x, dz = L.z - A.z, flat = Math.hypot(dx, dz) || 1; if (Math.abs(dx) > 12 || !lampSide) lampSide = dx < 0 ? -1 : 1;
-  const vz = Math.min(dz / flat, dz / (LAMP.r + 24)), vx = lampSide * Math.sqrt(Math.max(0, 1 - vz * vz)); lampHead.rotation.y = Math.atan2(vx, vz); const B = lampAim.set(L.x - vx * (LAMP.r + 24), LAMP.h + 18, L.z - vz * (LAMP.r + 24));
-  const across = Math.hypot(B.x - A.x, B.z - A.z), rise = B.y - A.y, far = Math.hypot(across, rise), up = Math.sqrt(Math.max(0, LAMP.arm ** 2 - far * far / 4)), ux = across > 1 ? (B.x - A.x) / across : vx, uz = across > 1 ? (B.z - A.z) / across : vz;
-  const ny = across / far * up, nh = -rise / far * up, sideX = -uz, sideZ = ux, room = (A.z + B.z) / 2 - A.z; // the elbow goes around the line from the clamp to the head
-  let swing = 0; if (room + nh * uz < 0) { const p = nh * uz, q = up * sideZ, m = Math.hypot(p, q), mid = Math.atan2(q, p), w = Math.acos(Math.max(-1, Math.min(1, -room / (m || 1)))); swing = [mid - w, mid + w].map(t => Math.atan2(Math.sin(t), Math.cos(t))).sort((s, t) => Math.abs(s) - Math.abs(t))[0]; }
-  const co = Math.cos(swing), si = Math.sin(swing) * up, E = new THREE.Vector3((A.x + B.x) / 2 + nh * ux * co + sideX * si, (A.y + B.y) / 2 + ny * co, (A.z + B.z) / 2 + nh * uz * co + sideZ * si);
-  const hinge = armZ.crossVectors(armX.subVectors(E, A), armY.subVectors(B, E)).normalize(); if (hinge.lengthSq() < 0.5) hinge.set(-uz, 0, ux); 
+  // the arm: two equal lengths, folding sideways. If the elbow would end up in the wall, it swings over to the other side
+  const A = lampFoot.position.set(L.mx, L.my, LAMP_OUT), B = lampEnd(), x = B.x - A.x, z = B.z - A.z, d = Math.hypot(x, z), ux = d > 1 ? x / d : 0, uz = d > 1 ? z / d : 1, up = Math.sqrt(Math.max(0, LAMP.arm ** 2 - d * d / 4)), mz = (A.z + B.z) / 2, mx = (A.x + B.x) / 2, fits = s => mz + s * ux * up > BENCH.back + 18;
+  if (lampFold === null) { const s = Math.abs(mx - uz * up - BENCH.x) < Math.abs(mx + uz * up - BENCH.x) ? 1 : -1; lampArms.side = fits(s) ? s : -s; lampFold = lampArms.side > 0 ? 0 : Math.PI; } else if (!fits(lampArms.side) && fits(-lampArms.side)) lampArms.side *= -1;
+  { const to = lampArms.side > 0 ? 0 : Math.PI; if (lampFold !== to) { lampFold = still.matches || Math.abs(to - lampFold) < 0.01 ? to : lampFold + (to - lampFold) * (1 - Math.exp(-dt * 11)); wake(); } }
+  for (let i = 0; i < 5; i++) { const s = ux * up, low = BENCH.back + 18 + 18 * Math.abs(ux * Math.sin(lampFold)) - mz; if (s * Math.cos(lampFold) < low && Math.abs(s) > 1e-3) { // the bars lie on their side halfway, and need more room then
+    const a = Math.acos(Math.max(-1, Math.min(1, low / s))); lampFold = s < 0 ? Math.max(lampFold, a) : Math.min(lampFold, a); } } // it never swings through the wall, however fast you move it
+  const co = Math.cos(lampFold), si = Math.sin(lampFold), E = new THREE.Vector3(mx - uz * up * co, L.my + up * si, mz + ux * up * co), hinge = armZ.set(uz * si, co, -ux * si); if (hinge.y < 0) hinge.negate(); 
   [[A, E], [E, B]].forEach(([p, q], i) => { armY.subVectors(q, p).normalize(); armX.crossVectors(armY, hinge).normalize(); lampArms[i].position.copy(p); lampArms[i].quaternion.setFromRotationMatrix(armTurn.makeBasis(armX, armY, hinge)); });
   [A, E, B].forEach((p, i) => { lampJoints[i].position.copy(p); lampJoints[i].quaternion.setFromUnitVectors(armUp, hinge); });
+  { const low = LAMP.h + 12, tall = L.my + 14 - low; lampRod.position.set(B.x, low + tall / 2, B.z); lampRod.scale.y = tall; const w = L.my - 79 - 82; lampWire.position.set(L.mx, 82 + w / 2, BENCH.back + 5); lampWire.scale.y = w; }
+  lampBlack.emissive.setHex(picked.big.has('lamp') ? 0x0b4a63 : hover?.kind === 'lamp' ? 0x1c140e : 0);
   enamel.emissive.setHex(picked.big.has('lamp') ? 0x0b4a63 : hover?.kind === 'lamp' ? 0x24221d : 0);
   // where the glass is on screen
   LENS.seen = null; LENS.on = false; if (lidOpen > 0.97 && camera.position.y > LAMP.h + 40) {
@@ -6150,11 +6159,57 @@ function moveLamp(dt) {
     if (ok && rad > 16 && rad < 4 * innerHeight && cx > -rad && cx < innerWidth + rad && cy > -rad && cy < innerHeight + rad) Object.assign(LENS, { on: true, x: cx, y: cy, r: rad * 1.02 });
   }
 }
+let lampHit = false; // on its plate
 const lampAt = () => { // the mouse on the lamp itself. Its glass only counts while you're moving it
-  if (overGlass()) return picked.big.has('lamp'); mouse.set(pointer.x / innerWidth * 2 - 1, 1 - pointer.y / innerHeight * 2); ray.setFromCamera(mouse, camera); return ray.intersectObjects(lampSolid, false).length > 0;
+  lampHit = false; if (overGlass()) return picked.big.has('lamp'); mouse.set(pointer.x / innerWidth * 2 - 1, 1 - pointer.y / innerHeight * 2); ray.setFromCamera(mouse, camera); const s = ray.intersectObjects(lampSolid, false)[0]; lampHit = !!s?.object.userData.foot; return !!s;
 };
+// ---------- soft shading and bounced light ----------
+// Where things touch or come close, less light gets in, and what does has picked up the color of its neighbours. This is worked out from the finished
+// picture and how far away each point of it is, so it costs the same however much is on the bench.
+const SOFT = { off: false, room: null, w: 0, h: 0 };
+const softOn = () => real() && look.soft !== false && !SOFT.off && !SOFT.rest;
+function softMake(w, h) {
+  if (!SOFT.room) {
+    const vertexShader = 'varying vec2 uv0; void main() { uv0 = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }', mat = (uniforms, fragmentShader) => new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader: 'varying vec2 uv0;\n' + fragmentShader, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending });
+    const deep = 'uniform highp sampler2D depth; uniform vec2 range; uniform vec4 lens; float away(vec2 p) { return range.x * range.y / (range.y - texture2D(depth, p).x * (range.y - range.x)); } vec3 spot(vec2 p) { float z = away(p); return vec3((p * lens.xy + lens.zw) * z, -z); }\n';
+    const u = SOFT.u = { depth: { value: null }, map: { value: null }, soft: { value: null }, range: { value: new THREE.Vector2() }, lens: { value: new THREE.Vector4() }, px: { value: new THREE.Vector2() }, half2: { value: new THREE.Vector2() }, way: { value: new THREE.Vector2() } };
+    SOFT.look = mat(u, deep + `uniform sampler2D map; uniform vec2 px;
+      void main() {
+        vec3 p = spot(uv0); float z = -p.z; if (z > 6000.) { gl_FragColor = vec4(0., 0., 0., 1.); return; }
+        vec3 l = p - spot(uv0 - vec2(px.x, 0.)), r = spot(uv0 + vec2(px.x, 0.)) - p, d = p - spot(uv0 - vec2(0., px.y)), t = spot(uv0 + vec2(0., px.y)) - p;
+        vec3 n = normalize(cross(abs(l.z) < abs(r.z) ? l : r, abs(d.z) < abs(t.z) ? d : t)); // which way this bit faces, from the nearest neighbours on the same surface
+        float R = clamp(z * .06, 2., 60.), wide = R / z / lens.x, bias = z * .0009 + .02, dark = 0., turn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) * 6.2832; vec3 near = vec3(0.);
+        for (int i = 0; i < 20; i++) {
+          float k0 = (float(i) + .5) / 20., big = mod(float(i), 2.) < .5 ? 1. : .26, k = big * (.12 + .88 * k0), rr = R * big, a = float(i) * 2.39996 + turn; vec2 q = uv0 + vec2(cos(a), sin(a) * px.y / px.x) * wide * k; if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) continue;
+          vec3 v = spot(q) - p; float dd = dot(v, v), up = dot(v, n) - bias, f = max(0., 1. - dd / (rr * rr)); if (up <= 0. || f <= 0.) continue; float g = up / sqrt(dd + .01) * f;
+          dark += g; vec3 c = texture2D(map, q).rgb; near += c * c * g;
+        }
+        gl_FragColor = vec4(near / 20., clamp(1. - dark / 20. * 3.4, 0., 1.));
+      }`);
+    SOFT.blur = mat(u, deep + `uniform sampler2D soft; uniform vec2 way;
+      void main() { float z = away(uv0), all = 1.; vec4 s = texture2D(soft, uv0); for (int i = -4; i <= 4; i++) { if (i == 0) continue; vec2 q = uv0 + way * float(i); float w = exp(-float(i * i) / 9.) * max(0., 1. - abs(away(q) - z) / (z * .006 + .15)); s += texture2D(soft, q) * w; all += w; } gl_FragColor = s / all; }`);
+    SOFT.mix = mat(u, deep + `uniform sampler2D map, soft; uniform vec2 half2;
+      void main() {
+        vec4 c = texture2D(map, uv0), s = vec4(0.); float z = away(uv0), all = 1e-4; vec2 b = (floor(uv0 / half2 - .5) + .5) * half2; // each point listens to the ones on its own surface
+        for (int i = 0; i < 4; i++) { vec2 q = b + half2 * vec2(i == 1 || i == 3 ? 1. : 0., i > 1 ? 1. : 0.), f = 1. - abs(uv0 - q) / half2; float w = max(f.x * f.y, .02) / (abs(away(q) - z) / (z * .002 + .03) + .2); s += texture2D(soft, q) * w; all += w; } s /= all;
+        vec3 l = pow(c.rgb, vec3(2.2)); float bright = max(l.r, max(l.g, l.b)), dark = mix(s.a, 1., smoothstep(.75, 1., bright) * .7); l *= pow(dark, 1.8) * (1. + s.rgb * 16.); gl_FragColor = vec4(pow(l, vec3(1. / 2.2)), 1.);
+      }`);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); SOFT.sheet = new THREE.Mesh(g, SOFT.look); SOFT.sheet.frustumCulled = false; SOFT.room = new THREE.Scene(); SOFT.room.add(SOFT.sheet); SOFT.cam = new THREE.Camera();
+  }
+  for (const k of ['full', 'a', 'b']) SOFT[k]?.dispose(); SOFT.w = w; SOFT.h = h; const depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
+  SOFT.full = new THREE.WebGLRenderTarget(w, h, { samples: 4, depthTexture, colorSpace: THREE.SRGBColorSpace, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); SOFT.full.texture.internalFormat = 'RGBA8'; SOFT.full.isXRRenderTarget = true; // three.js then gives it the same finished colors as the screen
+  for (const k of ['a', 'b']) SOFT[k] = new THREE.WebGLRenderTarget(Math.ceil(w / 2), Math.ceil(h / 2), { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+}
+function softRender() {
+  const w = canvas.width, h = canvas.height; if (SOFT.w !== w || SOFT.h !== h) softMake(w, h); const { full, a, b, u } = SOFT, gl = renderer.getContext(), auto = renderer.shadowMap.autoUpdate;
+  if (!SOFT.sure) for (let i = 0; i < 9 && gl.getError(); i++); renderer.setRenderTarget(full); renderer.render(scene, camera); if (!SOFT.sure) { renderer.setRenderTarget(a); const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; renderer.setRenderTarget(full); SOFT.sure = ok && gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE && gl.getError() === gl.NO_ERROR; if (!SOFT.sure) { SOFT.off = true; renderer.setRenderTarget(null); renderer.render(scene, camera); return; } } // this device can't do it
+  const e = camera.projectionMatrixInverse.elements; u.depth.value = full.depthTexture; u.map.value = full.texture; u.range.value.set(camera.near, camera.far); u.lens.value.set(2 * e[0], 2 * e[5], e[12] - e[0], e[13] - e[5]); u.px.value.set(1 / w, 1 / h); u.half2.value.set(1 / a.width, 1 / a.height); renderer.shadowMap.autoUpdate = false;
+  const step = (mat, to) => { SOFT.sheet.material = mat; renderer.setRenderTarget(to); renderer.render(SOFT.room, SOFT.cam); };
+  step(SOFT.look, a); u.soft.value = a.texture; u.way.value.set(1 / a.width, 0); step(SOFT.blur, b); u.soft.value = b.texture; u.way.value.set(0, 1 / a.height); step(SOFT.blur, a); u.soft.value = a.texture; step(SOFT.mix, null); renderer.shadowMap.autoUpdate = auto;
+}
+renderer.info.autoReset = false;
 function drawScene() {
-  shineAround();
+  renderer.info.reset(); shineAround();
   glassMat.uniforms.on.value = LENS.on ? 1 : 0;
   if (LENS.on) { // the larger picture first, into a corner, and from there onto the glass. It's drawn at full sharpness, not stretched
     const dpr = renderer.getPixelRatio(), S = Math.max(128, Math.min(Math.ceil(2 * LENS.r * dpr / 64) * 64, canvas.width, canvas.height)), span = 2 * LENS.r * 1.25 / look.lamp.power;
@@ -6164,7 +6219,7 @@ function drawScene() {
     renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight); lamp.visible = true; renderer.shadowMap.autoUpdate = false; // the shadows are the same in both
     const u = glassMat.uniforms; u.map.value = lensMap; u.c.value.set(LENS.x * dpr, (innerHeight - LENS.y) * dpr); u.wide.value = 2 * LENS.r * dpr;
   }
-  renderer.render(scene, camera); renderer.shadowMap.autoUpdate = true;
+  if (softOn()) softRender(); else { if (SOFT.w) { for (const k of ['full', 'a', 'b']) SOFT[k].dispose(); SOFT.w = 0; } renderer.render(scene, camera); } renderer.shadowMap.autoUpdate = true;
 }
 
 const swatch = kind => { const v = look[kind], s = SURFACES[kind][v]; return s ? { color: s[0], tex: s[1] } : { color: v, tex: 'plain' }; };
@@ -6194,6 +6249,7 @@ function lookPart(p) {
   for (const q of p.pins) q.mesh.material.roughness = on ? 0.27 : 0.35;
 }
 function applyLook() {
+  PACKS.looks++; setTimeout(() => packAhead(), 600);
   const on = real(), b = swatch('bench'), m = swatch('mat'), set = (mat, o) => { Object.assign(mat, { map: null, bumpMap: null, roughnessMap: null, ...o, color: mat.color.set(o.color) }); mat.needsUpdate = true; };
   set(benchMat, { color: b.color, map: on ? surface[b.tex] : null, roughness: on ? (b.tex === 'wood' ? 0.62 : 0.75) : 0.9 });
   set(matMat, { color: m.color, map: on ? surface.matColor : null, bumpMap: on ? surface.matBump : null, bumpScale: 0.8, roughness: on ? 0.82 : 0.95 });
@@ -6201,6 +6257,7 @@ function applyLook() {
   const back = new THREE.Color(b.color).lerp(new THREE.Color(0xb9bab6), 0.8).multiplyScalar(on ? (look.lamp.room < 1 ? 0.32 * look.lamp.room : 0.16 + 0.16 * look.lamp.room) : 0.6); scene.background = back; scene.fog.color.copy(back);
   Object.assign(alu, on ? { metalness: 1, roughness: 0.85, roughnessMap: surface.metal } : { metalness: 0.6, roughness: 0.45, roughnessMap: null }); alu.needsUpdate = true;
   inRoom.value = on ? Math.min(1, look.lamp.room) : 1; anyLight.value = on ? Math.min(1, Math.max(look.lamp.room, look.lamp.light * 3)) : 1; wireLight.value = BOARD.glow ? 1 : anyLight.value;
+ 
   scene.environmentIntensity = on ? 0.3 * look.lamp.room : 0.42; sun.intensity = on ? 0.62 * look.lamp.room : 1.9; bulb.intensity = 9000 * look.lamp.light; bulb.visible = on; bulb.color.set(TONES[look.lamp.tone] ?? TONES.Warm); if (on) lampGlow.color.copy(bulb.color).multiplyScalar(Math.min(1, look.lamp.light * 6) * 0.35 + 0.9 * Math.min(1, look.lamp.light)); else lampGlow.color.set(0xb9b6ae); // off in the simple look
   boardShade.visible = diskShade.visible = sboxShade.visible = cartonShade.visible = wallShade.visible = clipShade.visible = RULER.shade.visible = TINY.shade.visible = caseShade.visible = lidShade.visible = on; for (const m of MOUNTS) m.shade.visible = on;
   set(hardboard, { color: 0x8a5f3c, map: on ? surface.clip : null, roughness: on ? 0.7 : 0.8 }); for (const t of TRAYS) t.shade.visible = on; hangShades(); dressDecor(); placePsu(); pegMat.map = pegMaps[on ? 'Realistic' : 'Simple']; pegMat.color.set(PEGS[look.peg] ?? PEGS.Brown);
@@ -6234,14 +6291,24 @@ function ctrlDraw(k, w, h, sig, paint) { // paint(g, spot): in millimetres, befo
 }
 const CTRL_ON = '#2f9e57', CTRL_OFF = '#46545c', CTRL_BLUE = '#1d86c8';
 function ctrlSlider({ g, box, say, spot }, x, y, w, title, k, tell, tip, set) { // k: 0 to 1
-  say(title, x, y); say(tell, x + w - 10.5, y); const a = x + 22, b = x + w - 14; box(a, y - 0.45, b - a, 0.9, '#8d9aa1', 0.45); box(a, y - 0.45, (b - a) * k, 0.9, '#ffffff', 0.45); g.fillStyle = '#fff'; g.beginPath(); g.arc(a + (b - a) * k, y, 1.9, 0, 7); g.fill();
+  say(title, x, y); say(tell, x + w - 10.5, y); ctrlTrack({ g, box, spot }, x + 22, x + w - 14, y, k, tip, set);
+}
+function ctrlTrack({ g, box, spot }, a, b, y, k, tip, set) {
+  box(a, y - 0.45, b - a, 0.9, '#8d9aa1', 0.45); box(a, y - 0.45, (b - a) * k, 0.9, '#ffffff', 0.45); g.fillStyle = '#fff'; g.beginPath(); g.arc(a + (b - a) * k, y, 1.9, 0, 7); g.fill();
   spot(a - 3, y - 3.4, b + 3, y + 3.4, tip, null, v => set(Math.max(0, Math.min(1, (v - a) / (b - a)))));
+}
+function ctrlBar(room, sig, [title, k, tell, tip, set], [name, wide, on, about, go]) { // a slider and a button, on as many lines as it takes to be no wider than the board
+  const one = 70 + wide, w = room >= one ? one : Math.max(38, Math.floor(room)), rows = w === one ? 1 : w >= 60 ? 2 : 3;
+  return ctrlDraw('bar', w, [8, 15.2, 20][rows - 1], sig + '|' + rows, c => {
+    if (rows < 3) ctrlSlider(c, 2, 4, rows === 1 ? 66 : w - 1, title, k, tell, tip, set); else { c.say(title, 2, 3.4); c.g.textAlign = 'right'; c.say(tell, w - 2, 3.4); c.g.textAlign = 'left'; ctrlTrack(c, 4, w - 4, 8.6, k, tip, set); }
+    const x = rows === 1 ? w - wide - 0.8 : 0.8, y = [0.8, 8, 12.8][rows - 1], bw = rows === 1 ? wide : w - 1.6; c.box(x, y, bw, 6.4, on ? CTRL_ON : CTRL_OFF); c.g.textAlign = 'center'; c.say(name, x + bw / 2, y + 3.3, 2.8); c.g.textAlign = 'left'; c.spot(x, y, x + bw, y + 6.4, about, go);
+  });
 }
 function showCtrl() {
   const what = ctrlFor(); CTRL.group.visible = !!what; if (!what) return; for (const P of CTRL.panels) P.used = false;
   const hat = hatOn(), rects = what === 'board' ? [boardRect(), ...(hat ? [piRect()] : []), ...(boardIn() || (hat && piIn()) ? [CASE] : [])] : [CASE, ...(!LID.on && picked.big.has('lid') ? [lidRect()] : [])];
   const r = { x0: Math.min(...rects.map(q => q.x0)), x1: Math.max(...rects.map(q => q.x1)), z0: Math.min(...rects.map(q => q.z0)), z1: Math.max(...rects.map(q => q.z1)) };
-  const touch = matchMedia('(pointer: coarse)').matches, sizeAt = (x, z) => { const far = camera.position.distanceTo(v.set(x, 0, z)), tilt = Math.max(0.5, camera.position.y / far); return Math.max(0.2, Math.min(touch ? 2.6 : 2.1, (touch ? 38 : 24) / (6.4 * tilt * innerHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * far)))); }; // about the same size on screen wherever it is
+  const touch = matchMedia('(pointer: coarse)').matches, s = Math.max(0.2, Math.min(touch ? 2.6 : 2.1, (touch ? 40 : 28) / (6.4 * 0.8 * innerHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.position.distanceTo(controls.target)))));  // follows how close you are, not the angle you look from
   const canUndo = hist > 0, canRedo = hist < history.length - 1, R = 6.4;
   const undo = ctrlDraw('undo', 19, 8, canUndo + ' ' + canRedo, ({ g, box, spot }) => { for (const [i, on, way, tip] of [[0, canUndo, -1, 'Undo'], [1, canRedo, 1, 'Redo']]) {
     const x = 0.8 + i * 9, m = x + 4.2; box(x, 0.8, 8.4, 6.4, on ? CTRL_OFF : 'rgba(70,84,92,.35)'); g.strokeStyle = g.fillStyle = on ? '#fff' : '#8d9aa177'; g.lineWidth = 0.75; g.lineCap = 'round';
@@ -6250,7 +6317,7 @@ function showCtrl() {
   let bar, side, tall;
   if (what === 'board') {
     tall = Math.max(boardTop(), ...parts.filter(p => p.onBoard && facing(p)).map(p => boardTop() + p.spec.h), hat ? piTall() : 0, boardIn() || (hat && piIn()) ? CASE.h : 0);
-    bar = ctrlDraw('bar', 88, 8, 'b' + Math.round(glass * 100) + flipped, c => { ctrlSlider(c, 2, 4, 66, 'Transparency', glass, Math.round(glass * 100) + '%', '0% is solid', k => setGlass(Math.round(k * 20) / 20)); c.box(69, 0.8, 18.2, 6.4, flipped ? CTRL_ON : CTRL_OFF); c.say(flipped ? 'Flip back' : 'Flip board', 70.6, 4.1, 2.8); c.spot(69, 0.8, 87.2, 7.2, flipped ? 'Turn it top side up again' : 'Work on the other side', () => { flipped = !flipped; wake(); }); });
+    bar = ctrlBar((r.x1 - r.x0) / s, 'b' + Math.round(glass * 100) + flipped, ['Transparency', glass, Math.round(glass * 100) + '%', '0% is solid', k => setGlass(Math.round(k * 20) / 20)], [flipped ? 'Flip back' : 'Flip board', 18.2, flipped, flipped ? 'Turn it top side up again' : 'Work on the other side', () => { flipped = !flipped; wake(); }]);
     const rows = Object.entries(HIDEABLE).filter(([k]) => k !== 'solder' || real());
     side = ctrlDraw('side', 30, rows.length * (R + 0.8) + 0.8, 'b' + [...hid].join() + '|' + stand + '|' + rows.length, ({ g, box, say, spot }) => rows.forEach(([k, name], i) => {
       const y = 0.8 + i * (R + 0.8), m = y + R / 2, on = !hid.has(k); box(0.8, y, 7.4, R, on ? CTRL_ON : CTRL_OFF);
@@ -6259,7 +6326,7 @@ function showCtrl() {
       spot(0.8, y, 8.4, y + R, (on ? 'Hide: ' : 'Show: ') + name.toLowerCase(), () => showLayer(k)); spot(8.4, y, 29.2, y + R, stand === k ? 'Show everything alike again' : 'Make this layer stand out', () => standOut(k)); }));
   } else {
     tall = LID.on ? lidOnY() + LID_T : CASE.h; const lo = lowest(), hi = highest(), own = CASE.own || CASE.ownH, names = Object.entries(CASE_COLORS);
-    bar = ctrlDraw('bar', 96, 8, 'c' + [CASE.h, lo, hi, LID.on, look.units], c => { ctrlSlider(c, 2, 4, 66, 'Height', (CASE.h - lo) / Math.max(1, hi - lo), len(CASE.h, 0), 'How tall the box is', k => { CASE.h = Math.round(lo + (hi - lo) * k); CASE.ownH = true; arrange(); }); c.box(70, 0.8, 25.2, 6.4, CTRL_OFF); c.say(LID.on ? 'Take the lid off' : 'Put the lid on', 71.6, 4.1, 2.8); c.spot(70, 0.8, 95.2, 7.2, 'Lid', () => { setLid(!LID.on); lidFollows(); arrange(); tidyLoose(); commit(); }); });
+    bar = ctrlBar((r.x1 - r.x0) / s, 'c' + [CASE.h, lo, hi, LID.on, look.units], ['Height', (CASE.h - lo) / Math.max(1, hi - lo), len(CASE.h, 0), 'How tall the box is', k => { CASE.h = Math.round(lo + (hi - lo) * k); CASE.ownH = true; arrange(); }], [LID.on ? 'Take the lid off' : 'Put the lid on', 25.2, false, 'Lid', () => { setLid(!LID.on); lidFollows(); arrange(); tidyLoose(); commit(); }]);
     side = ctrlDraw('side', 40, 4 * (R + 0.8) + 0.8, 'c' + [CASE.open, own, CASE.color], ({ g, box, say, spot }) => {
       const line = (i, t, on, tip, fn, off) => { const y = 0.8 + i * (R + 0.8); box(0.8, y, 38.4, R, on ? CTRL_ON : 'rgba(70,84,92,.55)'); say(t, 2.6, y + R / 2 + 0.1, 3, off ? '#9fabb1' : '#fff'); if (!off) spot(0.8, y, 39.2, y + R, tip, fn); };
       line(0, own ? 'Fit it again' : 'Fits what’s inside', false, 'Back to the size of what’s inside', () => { CASE.own = CASE.ownH = false; commit(); }, !own);
@@ -6268,9 +6335,9 @@ function showCtrl() {
     });
   }
   const IN = matAt((r.x0 + r.x1) / 2), front = tall > 16; // behind something tall you wouldn't see it
-  const near = sizeAt(r.x0, r.z1), top = sizeAt(r.x0, r.z0), g = 3 + 1.5 * near, s = near, at = (P, x, z, s) => { P.x = x; P.z = z; P.s = s; P.mesh.position.set(x + P.w * s / 2, 0.14, z + P.h * s / 2); P.mesh.scale.set(P.w * s, P.h * s, 1); };
-  at(undo, r.x0, r.z1 + g, s); if (front) at(bar, r.x0 + (undo.w + 1.5) * s, r.z1 + g, s); else at(bar, r.x0, r.z0 - g - bar.h * top - tall * 0.8, top);
-  { const n = sizeAt(r.x1, r.z0 + side.h * top / 2), wide = side.w * n; at(side, r.x1 + g + wide > IN.x1 + 15 && r.x0 - g - wide > IN.x0 ? r.x0 - g - wide : r.x1 + g, r.z0, n); }
+  const g = 3 + 1.5 * s, bs = Math.min(s, (r.x1 - r.x0) / bar.w), beside = (undo.w + 1.5) * s + bar.w * bs <= r.x1 - r.x0 + 0.01, at = (P, x, z, s) => { P.x = x; P.z = z; P.s = s; P.mesh.position.set(x + P.w * s / 2, 0.14, z + P.h * s / 2); P.mesh.scale.set(P.w * s, P.h * s, 1); };
+  at(undo, r.x0, r.z1 + g, s); if (!front) at(bar, r.x0, r.z0 - g - bar.h * bs - tall * 0.8, bs); else if (beside) at(bar, r.x0 + (undo.w + 1.5) * s, r.z1 + g, bs); else at(bar, r.x0, r.z1 + g + (undo.h + 1.5) * s, bs);
+  { const n = s, wide = side.w * n; at(side, r.x1 + g + wide > IN.x1 + 15 && r.x0 - g - wide > IN.x0 ? r.x0 - g - wide : r.x1 + g, r.z0, n); }
   for (const P of CTRL.panels) { P.mesh.visible = P.used; if (!P.used) continue; const q = { x0: P.x, x1: P.x + P.w * P.s, z0: P.z, z1: P.z + P.h * P.s }; // whatever lies there doesn't hide it
     const over = THINGS.some(t => !hung(t) && (!zoneOf(t) || t.S) && t !== THINGS[0] && touching(q, t.rect(), 0)) || parts.some(p => !p.onBoard && !p.drawer && touching(q, around(p.x, p.z, foot(p).w, foot(p).d), 0)); if (P.mesh.material.depthTest === over) { P.mesh.material.depthTest = !over; P.mesh.material.needsUpdate = true; } }
 }
@@ -6281,13 +6348,67 @@ function ctrlAt() { // what the mouse is over there
 }
 function slideCtrl(a) { const q = level(0.14); if (!q) return; a.spot.slide((q.x - a.x0) / a.s); wake(); }
 
+// ---------- full trays without the work ----------
+// A tray of ready-made circuits is thousands of little pieces, and drawing each one by itself is what takes time. So everything in one circuit that
+// looks alike is drawn as one piece. The real ones are still there for the mouse, and take over while you point at a circuit or have it highlighted.
+const PACKS = { list: null, looks: 0, off: 3, ms: 0 }; ray.layers.enable(PACKS.off);
+function packList() { // what belongs together: a whole circuit, or a single part
+  const by = new Map(); for (const p of stock) { const k = p.spec.of ? p.spec.tray + ':' + p.spec.of : 'p' + p.id; let U = by.get(k); if (!U) by.set(k, U = { t: trayOf(p), parts: [], links: [], sig: '', real: [], group: null, live: false }); U.parts.push(p); }
+  const of = new Map(); for (const U of by.values()) for (const p of U.parts) of.set(p, U); for (const l of links) if (l.a.part.stock) of.get(l.a.part)?.links.push(l); PACKS.count = stock.length; return [...by.values()];
+}
+const packSig = U => { let n = PACKS.looks; const add = v => { n = (Math.imul(n, 31) + v) | 0; }; for (const p of U.parts) { add(p.group.visible ? 1 : 0); add(p.mark?.id ?? 0); } for (const l of U.links) if (l.copper) { add(l.copper.geometry.id); add(l.copper.visible ? 1 : 0); add(l.copper.material.color.getHex()); if (l.rings) add(l.rings.geometry.id); } return n; };
+function packKey(m) { // what has to be the same to be drawn together. The color doesn't: that goes along with each corner
+  const a = m.material, id = t => t?.uuid ?? ''; return [a.type, a.map ? a.color.getHex() : '', a.emissive?.getHex(), a.emissiveIntensity, a.roughness, a.metalness, id(a.map), id(a.bumpMap), a.bumpScale, id(a.roughnessMap), id(a.normalMap), id(a.alphaMap), id(a.emissiveMap), a.transparent, a.opacity, a.side, a.depthWrite, a.depthTest, a.polygonOffset ? a.polygonOffsetFactor + '/' + a.polygonOffsetUnits : '', a.alphaTest, a.blending, a.toneMapped, a.flatShading, m.renderOrder, m.castShadow, m.receiveShadow].join('|');
+}
+function showPack(U, packed) { U.live = packed; if (U.group) U.group.visible = packed; for (const m of U.real) if (packed) m.layers.set(PACKS.off); else m.layers.set(0); }
+function pack(U) {
+  if (U.group) { showPack(U, false); U.group.removeFromParent(); for (const m of U.group.children) { m.geometry.dispose(); m.material.dispose(); } } U.real = []; U.group = new THREE.Group(); const T = U.t.group, sets = new Map(), inv = new THREE.Matrix4(), M = new THREE.Matrix4(), N = new THREE.Matrix3(), a = new THREE.Vector3();
+  T.updateWorldMatrix(true, false); inv.copy(T.matrixWorld).invert(); const take = o => { if (!o || o.parent !== T || !o.visible) return; o.updateWorldMatrix(false, true); o.traverseVisible(m => { if (m.isMesh && !m.isInstancedMesh && !Array.isArray(m.material) && !m.material.vertexColors && !m.customDistanceMaterial && ['MeshStandardMaterial', 'MeshBasicMaterial'].includes(m.material.type) && m.geometry.attributes.position && m.geometry.attributes.normal) { const k = packKey(m); if (!sets.has(k)) sets.set(k, []); sets.get(k).push(m); } }); };
+  for (const p of U.parts) take(p.group); for (const l of U.links) { take(l.copper); take(l.rings); }
+  for (const list of sets.values()) {
+    if (list.length < 2) continue; let n = 0; for (const m of list) n += (m.geometry.index ?? m.geometry.attributes.position).count; const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), mat = list[0].material, uv = mat.map || mat.bumpMap || mat.roughnessMap ? new Float32Array(n * 2) : null, col = mat.map ? null : new Float32Array(n * 3); let at = 0;
+    for (const m of list) {
+      M.multiplyMatrices(inv, m.matrixWorld); N.getNormalMatrix(M); const g = m.geometry, P = g.attributes.position, Q = g.attributes.normal, X = g.attributes.uv, I = g.index, c = m.material.color, count = (I ?? P).count, back = M.determinant() < 0;
+      for (let i = 0; i < count; i++) {
+        const s = back ? i - i % 3 + (3 - i % 3) % 3 : i, j = I ? I.getX(s) : s, k = at * 3; a.fromBufferAttribute(P, j).applyMatrix4(M); pos[k] = a.x; pos[k + 1] = a.y; pos[k + 2] = a.z; a.fromBufferAttribute(Q, j).applyMatrix3(N).normalize(); nor[k] = a.x; nor[k + 1] = a.y; nor[k + 2] = a.z;
+        if (col) { col[k] = c.r; col[k + 1] = c.g; col[k + 2] = c.b; } if (uv && X) { uv[at * 2] = X.getX(j); uv[at * 2 + 1] = X.getY(j); } at++;
+      }
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); if (uv) geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const look = mat.clone(); if (col) { look.vertexColors = true; look.color.setRGB(1, 1, 1); } const q = new THREE.Mesh(geo, look); q.castShadow = list[0].castShadow; q.receiveShadow = list[0].receiveShadow; q.renderOrder = list[0].renderOrder; q.raycast = () => {}; U.group.add(q); U.real.push(...list);
+  }
+  U.group.visible = false; T.add(U.group);
+}
+function packTrays() { // each frame: which circuits are drawn as one, and a few more of them made if there are any left
+  if (!PACKS.list || PACKS.count !== stock.length) { for (const U of PACKS.list ?? []) { showPack(U, false); U.group?.removeFromParent(); } PACKS.list = packList(); }
+  const t0 = performance.now(), busy = new Set(warmed); for (const U of PACKS.list) {
+    if (!ready(U.t) && !(U.t.drawer?.k > 0)) continue; const use = U.parts.some(p => busy.has(p)); if (use) { if (U.live) showPack(U, false); continue; }
+    const s = packSig(U); if (s !== U.sig) { if (performance.now() - t0 > 7) { if (U.live) showPack(U, false); wake(30); continue; } pack(U); U.sig = packSig(U); } if (!U.live) showPack(U, true);
+  }
+}
+let packTimer = 0; function packAhead() { // the rest, while nothing else is going on, so that opening a drawer doesn't have to wait for it
+  clearTimeout(packTimer); if (!PACKS.list) return; const U = PACKS.list.find(U => packSig(U) !== U.sig), t0 = performance.now(); if (!U) { const T = PACKS.maps ??= mapsInTrays(); while (T.length && performance.now() - t0 < 5) renderer.initTexture(T.pop()); if (!T.length && !warmUp()) return; }
+  else if (resting && !act && !document.hidden) { pack(U); U.sig = packSig(U); if (ready(U.t)) wake(1); } packTimer = setTimeout(packAhead, 40);
+}
+let warmRoom = null, warmList = null; function warmUp() { // hands the graphics card what's in the trays, a little at a time. True while there's more
+  if (!resting || act || document.hidden) return true; if (!warmRoom) { warmRoom = { room: new THREE.Scene(), at: new THREE.WebGLRenderTarget(1, 1) }; warmRoom.room.overrideMaterial = new THREE.MeshBasicMaterial(); warmRoom.room.matrixWorldAutoUpdate = false; }
+  if (!warmList) { warmList = []; const see = o => { if (!o.visible) return; if (o.isMesh && !o.isInstancedMesh && o.layers.test(camera.layers)) warmList.push(o); o.children.forEach(see); }; for (const U of PACKS.list) if (U.group && !U.live && !warmed.some(p => U.parts.includes(p))) showPack(U, true); for (const t of TRAYS) see(t.group); }
+  const { room, at } = warmRoom, some = warmList.splice(0, 24), cull = some.map(m => m.frustumCulled); if (!some.length) return false;
+  room.children = some; const auto = renderer.shadowMap.autoUpdate; renderer.compile(room, camera, scene); some.forEach(m => { m.frustumCulled = false; }); renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(at); renderer.render(room, camera); renderer.setRenderTarget(null); renderer.shadowMap.autoUpdate = auto; some.forEach((m, i) => { m.frustumCulled = cull[i]; }); room.children = []; return warmList.length > 0;
+}
+function mapsInTrays() { const s = new Set(); for (const t of TRAYS) t.group.traverse(m => { for (const a of [m.material ?? []].flat()) for (const k of ['map', 'bumpMap', 'roughnessMap']) if (a[k]?.image) s.add(a[k]); }); return [...s]; }
+
 // ---------- only work when something is happening ----------
 let awakeUntil = 0, drawnFor = 0, eased = 0, slow = 0;
 function wake(ms = 600) { awakeUntil = Math.max(awakeUntil, performance.now() + ms); }
 for (const t of ['pointermove', 'pointerdown', 'pointerup', 'wheel', 'keydown', 'click', 'dblclick', 'input', 'resize', 'focus']) addEventListener(t, () => wake(), { capture: true, passive: true });
 document.addEventListener('visibilitychange', () => wake());
+function trySoft(dt) { // still slow after that: go without the soft shading for a moment, and only leave it off if that makes a real difference
+  if (SOFT.tried || look.soft === false || SOFT.off) return; const T = SOFT.times ??= [[], []], L = T[SOFT.rest ? 1 : 0]; L.push(dt); const mid = l => [...l].sort((a, b) => a - b)[l.length >> 1];
+  if (!SOFT.rest && L.length >= 40) { if (mid(L) > 0.034) SOFT.rest = true; else T[0] = []; } else if (SOFT.rest && L.length >= 40) { SOFT.tried = true; SOFT.rest = mid(L.slice(10)) < mid(T[0]) * 0.8; }
+}
 function watchSpeed(dt) { // if Realistic can't keep up, quietly drop soft shadows and extra sharpness
-  if (!real() || eased || dt > 0.2) return;
+  if (!real() || dt > 0.2) return; if (eased) return trySoft(dt);
   slow = Math.max(0, slow + (dt > 0.04 ? 1 : -1));
   if (slow < 60) return;
   eased = 1; renderer.setPixelRatio(1); renderer.setSize(innerWidth, innerHeight);
@@ -6310,7 +6431,7 @@ layPaper();
 TRAYS.forEach((t, n) => buildKit(n));
 setGlass(look.glass); commit(); await openLink(); LINK.ready = true;
 
-let resting = true, shown = false, warmed = []; // warmed: what lights up in a tray under the mouse
+setTimeout(() => packAhead(), 1500); let resting = true, shown = false, warmed = []; // warmed: what lights up in a tray under the mouse
 const clock = new THREE.Clock(), RED = new THREE.Color(0xe02010), GLOW = new THREE.Color(0x3a3a30), CHOSEN = new THREE.Color(0x0a3c50), NET = new THREE.Color(0xb86a10), NONE = new THREE.Color(0);
 let lastTrouble = '';
 renderer.setAnimationLoop(() => { // one bad frame shouldn't stop the picture for good: let go of everything and carry on
@@ -6351,7 +6472,7 @@ function frame() {
 
   moveLid(1 - Math.exp(-dt * 6)); turnDeck(1 - Math.exp(-dt * 7)); moveBench(dt);
   const fast = 1 - Math.exp(-dt * 28), soft = 1 - Math.exp(-dt * 18);
-  const under = hover?.p?.stock ? mates(hover.p) : [], warm = [...new Set([...under, ...[...picked.stock].filter(o => o.spec)])]; for (const p of warmed) if (!warm.includes(p)) for (const m of p.mats) m.emissive.copy(NONE); for (const p of warm) for (const m of p.mats) m.emissive.copy(picked.stock.has(p) ? CHOSEN : GLOW); warmed = warm;
+  const under = hover?.p?.stock ? mates(hover.p) : [], warm = [...new Set([...under, ...[...picked.stock].filter(o => o.spec)])]; for (const p of warmed) if (!warm.includes(p)) for (const m of p.mats) m.emissive.copy(NONE); for (const p of warm) for (const m of p.mats) m.emissive.copy(picked.stock.has(p) ? CHOSEN : GLOW); warmed = warm; packTrays();
   for (const p of parts) {
     const isHeld = held?.type === 'part' && (held.p === p || !!held.group?.items.some(i => i.p === p)), chosen = picked.parts.has(p), base = restingOn(p), g = p.group;
     g.position.x += (p.x - g.position.x) * fast;
@@ -6420,7 +6541,7 @@ function frame() {
   if (!shown) { shown = true; window.splash?.done(); }
 }
 
-window.bench = { ROPES, get woes() { return woes; }, get tabs() { return tabSpots; }, voltTag, FLOW, PUFFS, SPARKS, voltHue, shorted, flowSolve, flowGraphs, SIM, PSU, METER, LEADS, powerUp, clipOn, volt, troubles, simulates, simRun, simSync, applyLook, step, DECOR, DECOR_KINDS, jackOf, plugIn, giving, shortSpot, addDecor, dropDecor, ledLights, sparkle, renderer, flameLights, flames, connect, get rats() { return rats; }, inkOf, HUES, ratFor, withoutCorner, blocked, KITS, copyFlags, justParts, FIND, findText, readAt, addDatasheet, webOf, turnPage, get DOC() { return DOC; }, get pageSpots() { return pageSpots; }, get history() { return history; }, joints, commit, copyParts, mates, update, showPage, deleteParts, shelfSpot: m => { const q = shelf.find(q => q.model === m), V = DEVICES[m], b = new THREE.Box3().setFromObject(q.body), g = q.body.getWorldPosition(new THREE.Vector3()); return [g.x + V.w * 0.5, g.y + PI_T, g.z + V.d * 0.5]; }, drawerMid: D => D.box.getWorldPosition(new THREE.Vector3()).y - DRAWER.front / 2, LENS, LAMP, bulb, sun, eye, lamp, drawScene, DEVICES, SOCKETS, piThing, stowDevice, get cutouts() { return cutouts; }, lidHoles, makeHat, takeDevice, setLid, moveTo, settle, arrange, piIn, comesThrough, lowest, lidPlate, decal, toFit, tallest, stillThere, CTRL, ctrlFor, showLayer, standOut, get stand() { return stand; }, get glass() { return glass; }, get flipped() { return flipped; }, linkCode, linkFor, LINK, clearPicked, HUNG, METER, meter, hangUp, sheet, paperSpot, zoneOf, roomOf, boardLoops, blocks, zoomTo, pages, flags, get page() { return page; }, get tabSpots() { return tabSpots; }, get bomSpots() { return bomSpots; }, bomFile, get openEnds() { return openEnds; }, TAB, hid, flipSide, resizeStrip, spotOf, freePi, stock, DRAWERS, DRAWER, toggleDrawer, moveTray, trayY, ready, litNow, SIDE, BENCH, tableX, matAt, addBench, isOut, drawerFloor, FRONT_Z, startView, get openDrawer() { return DRAWERS.find(D => D.open); }, get gliding() { return !!glide; }, controls, get piLegs() { return piLegs(); }, facing, topSpot, face, len, boardTop, addHole,  get nudged() { return performance.now() < nudged ? nudgeText : ''; }, get clip() { return clip; }, loose, pick, get parts() { return [...stock, ...parts]; }, toScreen, camera, padRect, symPin, SHEET, get links() { return links; }, paper, look, renderer, get resting() { return resting; }, get eased() { return eased; }, BOARD, TRAYS, THINGS, clashes, problems, runs, drills, viaSize, deck, get flipped() { return flipped; }, get glass() { return glass; }, DISK, MOUNTS, RULER, TINY, SBOX, STENCILS, pasteOf, stencilFiles, stencilPrint, lineSet, get drilled() { return drilled(); }, unseenAt, CASE, LID, lidBody, holes, boardIn, level, get riseNow() { return riseNow; }, boardFiles, zip, packSave, openSave, notReady, rulesOf, FABS, history, picked, CARTON, lid, get issues() { return issues; }, labelBox, get act() { return act; }, PI, piBody, get piNow() { return piNow; }, hatOn, portsNow, cutsNow, get bumps() { return bumps; }, caseWalls, lidLip, recessOf, get solid() { return solid; }, loadSolid, printFiles, printNotes, contents, clear }; // for poking at from the browser console
+window.bench = { SOFT, softOn, PACKS, packTrays, ROPES, get woes() { return woes; }, get tabs() { return tabSpots; }, voltTag, FLOW, PUFFS, SPARKS, voltHue, shorted, flowSolve, flowGraphs, SIM, PSU, METER, LEADS, powerUp, clipOn, volt, troubles, simulates, simRun, simSync, applyLook, step, DECOR, DECOR_KINDS, jackOf, plugIn, giving, shortSpot, addDecor, dropDecor, ledLights, sparkle, renderer, flameLights, flames, connect, get rats() { return rats; }, inkOf, HUES, ratFor, withoutCorner, blocked, KITS, copyFlags, justParts, FIND, findText, readAt, addDatasheet, webOf, turnPage, get DOC() { return DOC; }, get pageSpots() { return pageSpots; }, get history() { return history; }, joints, commit, copyParts, mates, update, showPage, deleteParts, shelfSpot: m => { const q = shelf.find(q => q.model === m), V = DEVICES[m], b = new THREE.Box3().setFromObject(q.body), g = q.body.getWorldPosition(new THREE.Vector3()); return [g.x + V.w * 0.5, g.y + PI_T, g.z + V.d * 0.5]; }, drawerMid: D => D.box.getWorldPosition(new THREE.Vector3()).y - DRAWER.front / 2, LENS, LAMP, bulb, sun, eye, lamp, drawScene, DEVICES, SOCKETS, piThing, stowDevice, get cutouts() { return cutouts; }, lidHoles, makeHat, takeDevice, setLid, moveTo, settle, arrange, piIn, comesThrough, lowest, lidPlate, decal, toFit, tallest, stillThere, CTRL, ctrlFor, showLayer, standOut, get stand() { return stand; }, get glass() { return glass; }, get flipped() { return flipped; }, linkCode, linkFor, LINK, clearPicked, HUNG, METER, meter, hangUp, sheet, paperSpot, zoneOf, roomOf, boardLoops, blocks, zoomTo, pages, flags, get page() { return page; }, get tabSpots() { return tabSpots; }, get bomSpots() { return bomSpots; }, bomFile, get openEnds() { return openEnds; }, TAB, hid, flipSide, resizeStrip, spotOf, freePi, stock, DRAWERS, DRAWER, toggleDrawer, moveTray, trayY, ready, litNow, SIDE, BENCH, tableX, matAt, addBench, isOut, drawerFloor, FRONT_Z, startView, get openDrawer() { return DRAWERS.find(D => D.open); }, get gliding() { return !!glide; }, controls, get piLegs() { return piLegs(); }, facing, topSpot, face, len, boardTop, addHole,  get nudged() { return performance.now() < nudged ? nudgeText : ''; }, get clip() { return clip; }, loose, pick, get parts() { return [...stock, ...parts]; }, toScreen, camera, padRect, symPin, SHEET, get links() { return links; }, paper, look, renderer, get resting() { return resting; }, get eased() { return eased; }, BOARD, TRAYS, THINGS, clashes, problems, runs, drills, viaSize, deck, get flipped() { return flipped; }, get glass() { return glass; }, DISK, MOUNTS, RULER, TINY, SBOX, STENCILS, pasteOf, stencilFiles, stencilPrint, lineSet, get drilled() { return drilled(); }, unseenAt, CASE, LID, lidBody, holes, boardIn, level, get riseNow() { return riseNow; }, boardFiles, zip, packSave, openSave, notReady, rulesOf, FABS, history, picked, CARTON, lid, get issues() { return issues; }, labelBox, get act() { return act; }, PI, piBody, get piNow() { return piNow; }, hatOn, portsNow, cutsNow, get bumps() { return bumps; }, caseWalls, lidLip, recessOf, get solid() { return solid; }, loadSolid, printFiles, printNotes, contents, clear }; // for poking at from the browser console
 </script>
 </body>
 </html>
