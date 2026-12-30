@@ -23,9 +23,9 @@ There are no separate editors to switch between. Parts sit in trays inside the b
 | Settings for anything | Right-click it | Press and hold |
 | Look around | Middle-drag, scroll to zoom | Two fingers |
 
-The blue question mark tab on the clipboard lists the controls. Nothing else covers the screen once you've accepted the first page, which it only asks for once in each browser.
+The blue question mark tab on the clipboard lists the controls, and the gear next to it has the settings. Nothing else covers the screen once you've accepted the first page.
 
-- **Trays sorted by type:** the bench is 36 inches wide, with metal drawers of resistors and capacitors, LEDs and chips, connectors and circuits, and controllers. Double-click a drawer to move it up or down. Right-click one to add another, name it or change its color.
+- **Trays sorted by type:** the bench is 36 inches wide, with worn red metal tool drawers of resistors and capacitors, LEDs and chips, connectors and circuits, and controllers. Double-click a drawer to move it up or down. Right-click one to add another, name it, or change its color or make it wood with handles.
 - **More room:** a new bench comes with an empty drawer of its own. Drag parts and trays between benches and drawers. While you hold something, stay at the edge of the screen to slide the view that way, or over a closed drawer to open it.
 - **Keep a tray handy:** a tray of common parts starts out on the left of the bench. Right-click any other tray to move it to the bench or to add a copy there, or highlight it and drag it.
 - **The lamp:** it lights the bench, and the shadows follow it. Double-click it, then drag to move it. Right-click it to open the cover and magnify what's under it 2, 3 or 5 times, or to change the lamp and room light, all the way down to pitch black. If it's too dark to find the lamp, right-click anywhere to turn the room light up. You can drag parts and draw traces through the glass.
@@ -34,7 +34,12 @@ The blue question mark tab on the clipboard lists the controls. Nothing else cov
 - **Surface mount and through-hole:** the trays hold both, including resistors, capacitors, LEDs, diodes, transistors, regulators, DIP chips, buttons, trimmers and crystals.
 - **Both sides of the board:** right-click a part to place it on the bottom, or flip the board and drop parts on the side you see.
 - **Traces find their way:** a trace goes around what's in the way, and gets thinner if it has to squeeze between pins. Right-click it to choose the thickness yourself.
-- **See what you need:** right-click the board to hide parts, silkscreen, solder mask, solder or traces, or to switch between mm and mil. Hidden parts can still be highlighted and dragged.
+- **Take corners out:** right-click a corner of a trace to remove it, or straighten the whole trace. It stays at 45 degrees and clear of everything else, so some corners have to stay.
+- **Controls beside the board:** double-click the board and a few controls show up on the mat around it. On the right is a list of layers: parts, silkscreen, solder mask, solder and traces. The eye hides one, and its name makes it stand out while the rest fades. Transparency and flipping the board are at the top, undo and redo at the bottom left. The project box has its own set, with its height, lid, holes and color.
+- **The pegboard:** a 24 inch wall of brown hardboard behind the bench. Settings has other colors. Highlight the clipboard, the floppy disk, a ruler or a cardboard box and drag it up there, and it stays. Boxes get a shelf. The schematic works the same up there. The multimeter is only a model for now, and you can take it down and put it on the bench.
+- **Settings:** the gear tab on the clipboard has units, trace corners, how transparent boards start out, the lamp and room light, and the look of the bench, mat and pegboard. They stay in your browser and aren't part of a board.
+- **Share a link:** the address of the page always holds your whole board, so copying it is enough to share what you have now. Or right-click the floppy disk and choose Copy a link. Nothing is uploaded. Whoever opens it gets a copy of their own.
+- **Back and Forward are undo and redo:** each change is a step in your browser's history, on top of the usual undo buttons. Browsers keep about 50 steps.
 - **More pages on the clipboard:** the tabs hold the schematic, a BOM of everything on the board, and any schematics or notes you add with the green tab. Right-click a part on a schematic to move it to another one.
 - **Power, ground and ports:** right-click a pin or an empty spot on a schematic to add one, and type any name, such as PI-5V, AGND or D0. The same name is one connection on every schematic, in the same color. Thin lines on the board show what still needs a trace.
 - **Move the wires:** double-click a wire on a schematic, then drag it. Right-click it to tidy it again.
@@ -53,17 +58,17 @@ The blue question mark tab on the clipboard lists the controls. Nothing else cov
 - **Find a word:** right-click a datasheet, the BOM or a notes page. In a datasheet it looks through every page.
 - **Pick a fab house:** right-click the cardboard box to choose OSH Park, JLCPCB or PCBWay. Anything they can't make turns red, usually with a fix.
 - **Make a stencil:** right-click the stencil box and choose Generate. A stencil comes out next to it, with an opening for every surface pad, and it changes along with the board. Drag it onto the board to see if it all lines up. The box also exports the files [OSH Stencils](https://www.oshstencils.com/) needs, or an STL file to print one yourself, with a rim that fits around the board.
-- **Use more layers:** right-click a trace to insert a via. Add a second one, then right-click the stretch between them to send it to another layer. Boards can have 2 or 4 copper layers, which you set on the cardboard box. Right-click the board to flip it over, or slide See through to look inside it.
+- **Use more layers:** right-click a trace to insert a via. Add a second one, then right-click the stretch between them to send it to another layer. Boards can have 2 or 4 copper layers, which you set on the cardboard box. Right-click the board to flip it over, or slide Transparency to look inside it.
 - **Stand the board up:** drag a screw or snap mount onto one of the board's corner holes and the board rises to its height. Right-click a mount to change its length or fill the other holes.
 - **Connectors:** one tray holds USB-C, USB-A, USB-B, DC power, audio, Ethernet, serial, BNC and JST connectors, all through-hole. They snap to the edge of the board and stick out far enough to sit flush with the outside of the project box. Right-click one to change how far. Double-click one to see through it and reach its pins.
 - **Antenna connectors:** a tray of SMA, RP-SMA for Wi-Fi antennas, BNC and U.FL, with upright versions of SMA and BNC. Right-click an SMA on the board to screw on an antenna.
 - **Cables:** right-click a connector on the board to plug in a cable. If the plug runs into something it turns red and says what it hits.
 - **Header pins:** drop one pin or socket on the board, then right-click it to add or take away pins and rows.
-- **Box it up:** highlight the board and drag it into the project box, mounts and all. The box is always the right size: it grows and shrinks with the board, and the board clicks into place in it. Want more room? Double-click the box and drag a side, or right-click it to change its height or color. It keeps your size until you resize the board. Drag the lid on top, and right-click it to put a name on it. Every connector facing a wall gets a hole, and the hole follows when you move the connector or the board.
+- **Box it up:** highlight the board and drag it into the project box, mounts and all. The box is always the right size: it grows and shrinks with the board, and the board clicks into place in it. With a controller, it fits the controller and its hat together. Want more room? Double-click the box and drag a side, or slide its height. Anything taller than the box, such as a screen, a button or a heat sink, gets an opening of its own shape in the lid, so the lid always stays on. It keeps your size until you resize the board. Drag the lid on top, and right-click it to put a name on it. Every connector facing a wall gets a hole, and the hole follows when you move the connector or the board.
 - **Controllers and hats:** the controllers drawer has a Raspberry Pi 5 or 4, a Raspberry Pi Zero 2 W, a Raspberry Pi Pico and an Adafruit Feather, each next to its socket. Double-click one and drag it out, then right-click it and choose Make my board a hat: the board takes the right size, gets the socket and sits on top. Or build it yourself and drag your board on. Add mounts to its holes, and both go in the project box together.
 - **ESP32-S3:** a surface mount module, so it solders straight to your board. The board is cut away under its antenna, and the opening is in the files for manufacturing.
 - **3D print the box:** right-click the project box or the floppy disk to export the box and lid as STL files, with the holes cut and the mounts printed as posts.
-- **Measure:** the ruler lies on top of whatever you drag it over, millimetres on one edge and inches on the other. A tiny one, in millimetres and mils, is there for pads and pins.
+- **Measure:** two rulers lie at the back of the bench. The long one lies on top of whatever you drag it over, millimetres on one edge and inches on the other. A tiny one, in millimetres and mils, is there for pads and pins.
 - **Save and export:** right-click the floppy disk to save in your browser or as a file, open a saved board, or export files for manufacturing (Gerber, drill, parts list and placement).
 - **Lock it:** right-click the board to lock it together with its schematic.
 
@@ -71,7 +76,7 @@ The blue question mark tab on the clipboard lists the controls. Nothing else cov
 
 This is an early prototype.
 
-- **Nothing saves by itself.** Use the floppy disk before you close or reload the page.
+- **Only the page's address keeps your work.** Reloading brings the board back, but closing the tab loses it unless you kept the address. Use the floppy disk to save. Very large boards don't fit in an address.
 - No board has been made from the exported files yet. OSH Park’s upload page reads them correctly for the two test boards tried so far, with 2 and 4 layers. Check the manufacturer's preview carefully before you order.
 - There are no copper pours or ground planes.
 - No project box has been printed from the exported files yet. Print one and test the fit before you rely on it.
@@ -82,7 +87,7 @@ This is an early prototype.
 - Manufacturer limits were copied by hand from their websites and can go out of date. Check them before you order.
 - The ready-made circuits use values from the makers' datasheets, but none of these layouts has been built, simulated or measured. Take extra care with the battery chargers: they have no temperature sensor, and the cell needs its own protection. Keep mains voltage away from the relay circuit.
 - The RFID antenna has to be tuned. Its capacitor values are a starting point, and need adjusting on the real board.
-- Datasheets are kept in your browser. A saved board remembers where each one came from, but not the file itself.
+- Datasheets are kept in your browser. A saved board or a link remembers where each one came from, but not the file itself.
 - Traces to antenna connectors aren't matched to 50 ohms. Work out the width for your board yourself.
 - The heights of the upright antenna connectors are approximate.
 
