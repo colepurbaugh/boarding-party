@@ -253,6 +253,7 @@ const OUTLETS = 8, outletX = i => BENCH.x - 290 + i * 92;
   put(upright, new RoundedBoxGeometry(17, 27, 6, 2, 1.5), black, BENCH.x - 362, y, z + D / 2);
   put(upright, new RoundedBoxGeometry(12, 21, 5, 2, 1.5), inDark(std({ color: 0xb01712, emissive: 0x7a0c08, roughness: 0.35 })), BENCH.x - 362, y, z + D / 2 + 2.4).rotation.x = 0.12;
 }
+let groundCord = null;
 { // the mat's grounding snap and lead
   const x = MAT.x + MAT.w / 2 - 18, z = MAT.z - MAT.d / 2 + 18;
   put(scene, new THREE.CylinderGeometry(6, 7, 3, 28), alu, x, 1.5, z); put(scene, new THREE.CylinderGeometry(3, 3.4, 3, 20), black, x, 4, z);
@@ -260,7 +261,7 @@ const OUTLETS = 8, outletX = i => BENCH.x - 290 + i * 92;
   put(upright, new THREE.CylinderGeometry(2.4, 2.4, 3, 20), alu, px, py, pz + 1).rotation.x = Math.PI / 2;
   put(upright, new THREE.CylinderGeometry(4.6, 5.4, 17, 24), green, px, py, pz + 10.5).rotation.x = Math.PI / 2;
   put(upright, new THREE.CylinderGeometry(2, 3.4, 8, 20), green, px, py, pz + 23).rotation.x = Math.PI / 2;
-  put(upright, new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[x, 5, z], [x - 9, 5.5, z + 5], [x - 26, 1.8, z + 13], [x - 46, 2, z + 15], [px + 10, 14, pz + 46], [px + 1, 38, pz + 40], [px, py - 2, pz + 33], [px, py, pz + 24]].map(p => new THREE.Vector3(...p))), 90, 1.6, 8), black);
+  groundCord = { mesh: put(upright, new THREE.BufferGeometry(), black), ends: [new THREE.Vector3(x, 5, z), new THREE.Vector3(-0.8, 0, 0.6), new THREE.Vector3(px, py, pz + 24), new THREE.Vector3(0, 0, 1)] };
 }
 // Benches you add at the sides: the same bench, blank, with its mat joined to the next one so it's grounded too.
 const tables = new Map([[0, { bench, back: upright, cabinet, dx: 0, dy: 0 }]]);
@@ -2791,7 +2792,7 @@ function drag() {
   if (act.type === 'ctrl') { act.moved = true; return slideCtrl(act); }
   if (act.type === 'pull') { const s = level(BENCH.top); act.moved = true; if (s) pullBench(act, s.x); return; }
   if (act.type === 'drawer') { act.moved = true; return dragDrawer(act); }
-  if (act.type === 'lamp') { act.moved = true; const s = level(LAMP.h); if (s) { look.lamp.x = Math.max(MAT_IN.x0, Math.min(MAT_IN.x1, s.x + act.ox)); look.lamp.z = Math.max(MAT_IN.z0, Math.min(MAT_IN.z1, s.z + act.oz)); wake(); } return; }
+  if (act.type === 'lamp') { act.moved = true; const s = level(LAMP.h); if (s) { look.lamp.x = Math.max(MAT_IN.x0, Math.min(MAT_IN.x1, s.x + act.ox)); look.lamp.z = Math.max(LAMP_BACK, Math.min(MAT_IN.z1, s.z + act.oz)); wake(); } return; }
   if (act.type === 'lead') { // a probe: over the board or the schematic it looks for the nearest pin
     act.moved = true; const b = under('board'), on = b && overBoard(b.x, b.z), s = !on && under('sheet'), q = on ? nearestPad(b, 14 * blunt()) : s ? nearestPin(s, 14 * blunt()) : null; act.over = q && (q.part.onBoard || q.part.flag) ? q : null; const p = act.over && on ? padWorld(act.over) : null, m = p ?? level(BOARD.t); if (m) act.pos = p ?? new THREE.Vector3(m.x, BOARD.t + 3, m.z); wake(); return;
   }
@@ -4404,6 +4405,83 @@ const psuScreen = screenFor(74, 44, 740, 440), meterScreen = screenFor(53, 29, 6
 }
 THINGS.push({ kind: 'psu', rect: () => { const up = HUNG.has('psu'); return around(PSU.x, PSU.z, PSU.w + (up ? 6 : 1), up ? PSU.h + 12 : PSU.d + 1); }, move(dx, dz) { PSU.x += dx; PSU.z += dz; } }); HUNG.add('psu');
 function placePsu() { const up = HUNG.has('psu'), tall = PSU.h + 12; psu.position.set(PSU.x, up ? -PSU.z - tall / 2 + 8 : 0, up ? BENCH.back + PSU.d / 2 + 5 : PSU.z); PSU.shelf.visible = up; psuShade.position.set(PSU.x, 0.025, PSU.z); psuShade.visible = real() && !up; psu.updateMatrixWorld(true); wake(); }
+// ---------- cords with weight ----------
+// Each cord is a chain of points under gravity. It hangs, swings, and lies on whatever is below it, then rests so nothing has to be drawn
+const ROPES = { list: [], boxes: [], keys: new Map(), tick: 0, frame: 0, ms: 0, step: 1 / 240, pull: 6500 };
+function rope(mesh, { r, n, len = null, slack = [1.12, 30], free = false }) { // len: a fixed length, or as much as it needs plus some slack. free: nothing holds the far end
+  const R = { mesh, r, n, fixed: len, len: len ?? 0, slack, free, p: new Float64Array(n * 3), q: new Float64Array(n * 3), a: new THREE.Vector3(), da: new THREE.Vector3(), b: new THREE.Vector3(), db: new THREE.Vector3(), was: '', awake: false, age: 0, calm: 0, fresh: true, seen: -1, skip: new Set(), inv: new THREE.Matrix4(), at: '' };
+  const rings = R.rings = (n - 1) * 4 + 1, sides = R.sides = r > 1.5 ? 10 : 8, geo = new THREE.BufferGeometry(), idx = []; for (let i = 0; i < rings - 1; i++) for (let j = 0; j < sides; j++) { const a = i * sides + j, b = i * sides + (j + 1) % sides; idx.push(a, b, a + sides, b, b + sides, a + sides); }
+  const cap = (rings - 1) * sides; for (let j = 1; j < sides - 1; j++) idx.push(cap, cap + j, cap + j + 1);
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(rings * sides * 3), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(rings * sides * 3), 3)); geo.setIndex(idx); mesh.geometry.dispose(); mesh.geometry = geo; mesh.frustumCulled = false; return R;
+}
+const ROPE_AXES = [[0, 'x'], [1, 'y'], [2, 'z']], ropeV = [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3());
+function holdRope(R, a, da, b = null, db = null) { // where its ends are now, and which way they point
+  R.seen = ROPES.frame; const s = [a, da, ...(b ? [b, db] : [])].map(v => `${v.x.toFixed(2)},${v.y.toFixed(2)},${v.z.toFixed(2)}`).join(); if (s === R.was) return; const far = R.was && (R.a.distanceTo(a) > 160 || (b && R.b.distanceTo(b) > 160)); R.was = s; R.a.copy(a); R.da.copy(da); if (b) { R.b.copy(b); R.db.copy(db); }
+  if (R.fresh || far) layRope(R); R.awake = true; R.age = R.calm = 0; wake(120);
+}
+function layRope(R) { // a first guess at its shape, to fall from
+  const { p, q, n } = R, end = R.free ? ropeV[5].copy(R.da).setY(0).normalize().multiplyScalar(R.len * 0.9).add(R.a) : R.b; if (R.fixed === null) R.len = R.a.distanceTo(R.b) * R.slack[0] + R.slack[1]; for (let i = 0; i < n; i++) { const t = i / (n - 1), k = i * 3; p[k] = R.a.x + (end.x - R.a.x) * t; p[k + 1] = Math.max(R.r, R.a.y + (end.y - R.a.y) * t); p[k + 2] = R.a.z + (end.z - R.a.z) * t + (R.free ? 0 : Math.sin(t * Math.PI) * 14); } q.set(p);
+}
+const tallness = t => ({ board: () => boardTop() + (flipped ? mountLength() : 0), tray: () => 4.8, pi: () => piRest() + PI_T + 16, paper: () => CLIP.t + 0.2, disk: () => DISK.h + 0.7, case: () => (LID.on ? lidOnY() + LID_T : CASE.h), lid: () => LID_LIP + LID_T, meter: () => METER.h, psu: () => PSU.h, decor: () => t.O?.K.h, box: () => CARTON.h, stencilbox: () => CARTON.h, stencil: () => (t.S?.on ? topY() + 0.3 : rimH() + 0.4) }[t.kind]?.() ?? 0);
+function ropeBoxes() { // what cords can lie on or lean against
+  const list = ROPES.boxes; list.length = 0; const add = (r, y0, y1) => { if (y1 > y0) list.push([r.x0, r.x1, y0, y1, r.z0, r.z1]); };
+  add({ x0: BENCH.x - 408, x1: BENCH.x + 408, z0: BENCH.back, z1: BENCH.back + 39 }, 34, 82); // the power strip
+  for (const t of THINGS) if (t.kind !== 'ruler' && !hung(t) && !zoneOf(t)) add(t.rect(), t.kind === 'board' ? riseNow : 0, tallness(t));
+  if (HUNG.has('psu')) { const y = psu.position.y; add({ x0: PSU.x - PSU.w / 2, x1: PSU.x + PSU.w / 2, z0: BENCH.back, z1: BENCH.back + PSU.d + 5 }, y - 4, y + PSU.h); }
+  if (!flipped && !noParts()) for (const p of parts) if (p.onBoard && !p.under) { const f = foot(p); add(around(p.x, p.z, f.w, f.d), topY(), topY() + p.spec.h); }
+  const old = ROPES.keys, now = ROPES.keys = new Map(list.map(b => [b.map(v => Math.round(v * 10)).join(), b])); return [...[...now].filter(([k]) => !old.has(k)), ...[...old].filter(([k]) => !now.has(k))].map(([, b]) => b); // what has moved, where it was and where it is
+}
+function ropeTouch(R, first, last) { // keeps it out of the bench, the wall and everything on it
+  const { p, q, r } = R, L = ROPES.boxes;
+  for (let i = first; i <= last; i++) {
+    const k = i * 3; let hit = 0; const floor = (p[k + 2] > BENCH.back + BENCH.d ? -870 : p[k] > MAT.x - MAT.w / 2 && p[k] < MAT.x + MAT.w / 2 && p[k + 2] > MAT.z - MAT.d / 2 && p[k + 2] < MAT.z + MAT.d / 2 ? 0 : BENCH.top) + r;
+    if (p[k + 1] < floor) { p[k + 1] = floor; hit = 1; } if (p[k + 2] < BENCH.back + r + 0.4) { p[k + 2] = BENCH.back + r + 0.4; hit = 1; }
+    for (let j = 0; j < L.length; j++) {
+      const b = L[j]; if (p[k] <= b[0] - r || p[k] >= b[1] + r || p[k + 1] <= b[2] - r || p[k + 1] >= b[3] + r || p[k + 2] <= b[4] - r || p[k + 2] >= b[5] + r || R.skip.has(j)) continue;
+      const up = b[3] + r - p[k + 1], down = b[2] > 1 ? p[k + 1] - b[2] + r : 1e9, w = p[k] - b[0] + r, e = b[1] + r - p[k], n = p[k + 2] - b[4] + r, s = b[5] + r - p[k + 2], m = Math.min(up * 0.6, down, w, e, n, s); hit = 1;
+      if (m === up * 0.6) p[k + 1] = b[3] + r; else if (m === down) p[k + 1] = b[2] - r; else if (m === w) p[k] = b[0] - r; else if (m === e) p[k] = b[1] + r; else if (m === n) p[k + 2] = b[4] - r; else p[k + 2] = b[5] + r;
+    }
+    if (hit) for (const c of [0, 1, 2]) q[k + c] += (p[k + c] - q[k + c]) * 0.35; // friction
+  }
+}
+function ropeLink(p, i, j, want, tight, last) { // brings two points to the right distance, or no closer than it
+  const a = i * 3, b = j * 3, x = p[b] - p[a], y = p[b + 1] - p[a + 1], z = p[b + 2] - p[a + 2], dd = x * x + y * y + z * z; if (!tight && dd >= want * want) return; const wa = i < 2 || i > last ? 0 : 1, wb = j < 2 || j > last ? 0 : 1; if (!(wa + wb)) return;
+  const d = Math.sqrt(dd) || 1e-6, f = (d - want) / d / (wa + wb) * (tight ? 1 : 0.35), fa = f * wa, fb = f * wb; p[a] += x * fa; p[a + 1] += y * fa; p[a + 2] += z * fa; p[b] -= x * fb; p[b + 1] -= y * fb; p[b + 2] -= z * fb;
+}
+function ropeStep(R) {
+  const { p, q, n } = R, seg = R.len / (n - 1), h = ROPES.step, g = ROPES.pull * h * h, hold = (i, v, d, m) => { p[i * 3] = q[i * 3] = v.x + d.x * m; p[i * 3 + 1] = q[i * 3 + 1] = v.y + d.y * m; p[i * 3 + 2] = q[i * 3 + 2] = v.z + d.z * m; }, last = R.free ? n - 1 : n - 3;
+  R.age += h; const keep = R.age < 1.5 ? 0.994 : Math.max(0.55, 0.994 - (R.age - 1.5) * 0.16); // it always comes to rest
+  hold(0, R.a, R.da, 0); hold(1, R.a, R.da, seg); if (!R.free) { hold(n - 1, R.b, R.db, 0); hold(n - 2, R.b, R.db, seg); }
+  for (let i = 2; i <= last; i++) for (let c = 0; c < 3; c++) { const k = i * 3 + c, v = Math.max(-6, Math.min(6, (p[k] - q[k]) * keep)); q[k] = p[k]; p[k] += v - (c === 1 ? g : 0); }
+  for (let it = 0; it < 14; it++) { for (let i = 0; i < n - 1; i++) ropeLink(p, i, i + 1, seg, 1, last); for (let i = n - 2; i >= 0; i--) ropeLink(p, i, i + 1, seg, 1, last); for (let i = 0; i < n - 2; i++) ropeLink(p, i, i + 2, seg * 1.93, 0, last); for (let i = 0; i < n - 3; i++) ropeLink(p, i, i + 3, seg * 2.75, 0, last); if (it % 4 === 1) ropeTouch(R, 2, last); } // cables don't fold sharply
+  ropeTouch(R, 2, last);
+}
+function drawRope(R) { // a tube through the points
+  const { p, n, r, rings, sides, mesh } = R, P = mesh.geometry.attributes.position.array, N = mesh.geometry.attributes.normal.array, [c, t, u, w, d] = ropeV; mesh.updateWorldMatrix(true, false); R.inv.copy(mesh.matrixWorld).invert(); let first = true;
+  const pt = (i, o) => { i = Math.max(0, Math.min(n - 1, i)) * 3; return p[i + o]; };
+  for (let i = 0; i < rings; i++) {
+    const k = i >> 2, f = (i & 3) / 4, f2 = f * f, f3 = f2 * f, A = (1 - 3 * f + 3 * f2 - f3) / 6, D = f3 / 6, B = (4 - 6 * f2 + 3 * f3) / 6, C = 1 - A - B - D, a = -(1 - f) * (1 - f), e = f2, b1 = 3 * f2 - 4 * f, c1 = 1 + 2 * f - 3 * f2; // rounded off, so no corner shows
+    for (const [o, x] of ROPE_AXES) { const s = i === 0 ? 2 * pt(0, o) - pt(1, o) : pt(k - 1, o), p0 = pt(k, o), p1 = pt(k + 1, o), p2 = k + 2 > n - 1 ? 2 * pt(n - 1, o) - pt(n - 2, o) : pt(k + 2, o), p_ = k === 0 ? 2 * pt(0, o) - pt(1, o) : s; c[x] = i === rings - 1 ? pt(n - 1, o) : A * p_ + B * p0 + C * p1 + D * p2; d[x] = a * p_ + b1 * p0 + c1 * p1 + e * p2; }
+    d.normalize(); if (first) { u.set(Math.abs(d.y) > 0.9 ? 1 : 0, Math.abs(d.y) > 0.9 ? 0 : 1, 0); first = false; } u.addScaledVector(d, -u.dot(d)).normalize(); w.crossVectors(d, u);
+    for (let j = 0; j < sides; j++) { const a = j / sides * Math.PI * 2, x = Math.cos(a), y = Math.sin(a), at = (i * sides + j) * 3; t.set(u.x * x + w.x * y, u.y * x + w.y * y, u.z * x + w.z * y); const vx = c.x + t.x * r, vy = c.y + t.y * r, vz = c.z + t.z * r; t.transformDirection(R.inv); N[at] = t.x; N[at + 1] = t.y; N[at + 2] = t.z; t.set(vx, vy, vz).applyMatrix4(R.inv); P[at] = t.x; P[at + 1] = t.y; P[at + 2] = t.z; }
+  }
+  mesh.geometry.attributes.position.needsUpdate = mesh.geometry.attributes.normal.needsUpdate = true; mesh.geometry.computeBoundingSphere(); ROPES.tick++;
+}
+function nearRope(R, b) { const { p, n, r } = R, m = r + 1.5; for (let i = 0; i < n * 3; i += 3) if (p[i] > b[0] - m && p[i] < b[1] + m && p[i + 1] > b[2] - m && p[i + 1] < b[3] + m && p[i + 2] > b[4] - m && p[i + 2] < b[5] + m) return true; return false; }
+function swingRopes(dt) { // once a frame, after everything has moved
+  const began = performance.now();
+  const L = ROPES.list.filter(R => R.seen === ROPES.frame), moved = ropeBoxes(); ROPES.list = L; ROPES.frame++; if (moved.length) for (const R of L) if (!R.fresh && moved.some(b => nearRope(R, b))) { R.awake = true; R.age = Math.min(R.age, 1); R.calm = 0; }
+  for (const R of L) if (R.awake) {
+    R.skip.clear(); ROPES.boxes.forEach((b, j) => { for (const v of R.free ? [R.a] : [R.a, R.b]) { const m = R.r + 3; if (v.x > b[0] - m && v.x < b[1] + m && v.y > b[2] - m && v.y < b[3] + m && v.z > b[4] - m && v.z < b[5] + m) R.skip.add(j); } }); // the thing it's plugged into
+    const now = R.fresh || still.matches; let steps = now ? 900 : Math.min(8, Math.max(1, Math.round(dt / ROPES.step)));
+    if (R.fixed === null) { const far = R.a.distanceTo(R.b), want = far * R.slack[0] + R.slack[1]; R.len = now ? want : Math.max(far * 1.01, R.len + (want - R.len) * Math.min(1, dt * 5)); if (Math.abs(want - R.len) > 0.5) R.calm = 0; }
+    let most = 0; const from = now ? null : R.p.slice(); if (now) R.age = 0; while (steps--) ropeStep(R); if (from) for (let i = 0; i < from.length; i++) most = Math.max(most, Math.abs(from[i] - R.p[i]));
+    if (now || (most < 0.06 && ++R.calm > 12) || R.age > 8) { R.awake = R.fresh = false; R.calm = 0; } else { if (most >= 0.06) R.calm = 0; wake(80); }
+    drawRope(R);
+  } else { const e = R.mesh.matrixWorld.elements, at = [e[12], e[13], e[14], e[0], e[2]].map(v => v.toFixed(3)).join(); if (at !== R.at) { R.at = at; drawRope(R); } }
+  ROPES.ms += performance.now() - began;
+}
+const useRope = (R, ...ends) => { if (!ROPES.list.includes(R)) ROPES.list.push(R); holdRope(R, ...ends); };
 // the four leads. Each ends on a pad, or hangs loose by its own instrument
 const LEADS = [['red', PSU, 'Supply +', 0xb3261c], ['black', PSU, 'Supply −', 0x1d1f21], ['red', METER, 'Meter red', 0xc4382c], ['black', METER, 'Meter black', 0x26292b]].map(([k, of, name, color], i) => { const C = { i, k, of, name, tip: new THREE.Group(), mat: std({ color, roughness: 0.45 }), sig: '' }; C.cord = new THREE.Mesh(new THREE.BufferGeometry(), C.mat); C.cord.castShadow = true; C.cord.raycast = () => {}; scene.add(C.cord, C.tip);
   const arm = new THREE.Group(); arm.rotation.x = -0.78; arm.scale.setScalar(0.5); C.tip.add(arm); { const p = lump(arm, new THREE.ConeGeometry(0.6, 9, 14), alu, 0, 4.5); p.rotation.x = Math.PI; lump(arm, new THREE.CylinderGeometry(3, 1.6, 10, 18), C.mat, 0, 13); lump(arm, new THREE.CylinderGeometry(3.7, 3.7, 1.4, 20), C.mat, 0, 18.4); lump(arm, new THREE.CylinderGeometry(2.6, 3, 26, 18), C.mat, 0, 31); }
@@ -4414,9 +4492,9 @@ function drawLeads() {
   for (const C of LEADS) {
     const show = leadShown(C); C.tip.visible = C.cord.visible = show; if (!show) { C.sig = ''; continue; }
     const q = leadPin(C), held = act?.type === 'lead' && act.C === C && act.pos, g = C.of === PSU ? psu : meter, from = g.localToWorld(C.of === PSU ? PSU.posts[C.k === 'red' ? 0 : 1].clone() : new THREE.Vector3(C.k === 'red' ? 20 : 0, 34, 55)), out = new THREE.Vector3(0, C.of === PSU ? 0 : 1, C.of === PSU ? 1 : 0).transformDirection(g.matrixWorld);
-    const s = C.k === 'red' ? 1 : -1, at = held || (q ? padWorld(q) : C.of === PSU ? new THREE.Vector3(from.x + s * 5, Math.max(1, from.y - 62), from.z + 12) : new THREE.Vector3(from.x + s * 9, Math.max(1, from.y - 78), from.z + 10)), sig = [from.x, from.y, from.z, at.x, at.y, at.z, !!q].map(n => +(+n).toFixed(2)).join(); for (const m of [C.mat]) m.emissive.setHex(picked.big.has('lead' + C.i) || held ? 0x0b5a78 : hover?.kind === 'lead' && hover.C === C ? 0x2a2622 : 0); if (sig === C.sig) continue; C.sig = sig;
-    C.tip.position.copy(at); C.tip.rotation.y = q || held ? s * (C.of === PSU ? 1 : 0.3) : 0; C.tip.updateMatrixWorld(true); const end = C.tail.getWorldPosition(new THREE.Vector3()), dir = end.clone().sub(at).normalize(), far = from.distanceTo(end), mid = from.clone().lerp(end, 0.5); mid.y = Math.max(C.of === PSU ? 4 : 5, Math.min(from.y, end.y) + (q || held ? Math.min(30, far * 0.08) : -4)); mid.z += q || held ? 10 : 12;
-    const curve = new THREE.CatmullRomCurve3([from, from.clone().addScaledVector(out, 9), mid, end.clone().addScaledVector(dir, 12), end], false, 'centripetal'); C.cord.geometry.dispose(); C.cord.geometry = new THREE.TubeGeometry(curve, 64, C.of === PSU ? 0.95 : 0.8, 8);
+    const s = C.k === 'red' ? 1 : -1, at = held || (q ? padWorld(q) : C.of === PSU ? new THREE.Vector3(from.x + s * 5, Math.max(1, from.y - 62), from.z + 12) : new THREE.Vector3(from.x + s * 9, Math.max(1, from.y - 78), from.z + 10)), sig = [from.x, from.y, from.z, at.x, at.y, at.z, !!q].map(n => +(+n).toFixed(2)).join(); for (const m of [C.mat]) m.emissive.setHex(picked.big.has('lead' + C.i) || held ? 0x0b5a78 : hover?.kind === 'lead' && hover.C === C ? 0x2a2622 : 0); if (sig !== C.sig) { C.sig = sig;
+    C.tip.position.copy(at); C.tip.rotation.y = q || held ? s * (C.of === PSU ? 1 : 0.3) : 0; C.tip.updateMatrixWorld(true); const end = C.tail.getWorldPosition(new THREE.Vector3()), dir = end.clone().sub(at).normalize(); C.ends = [from, out, end, dir]; }
+    C.rope ??= rope(C.cord, { r: C.of === PSU ? 0.95 : 0.8, n: 30 }); useRope(C.rope, ...C.ends);
   }
 }
 const spareProbes = []; meter.traverse(m => { if (m.isMesh && Math.abs(m.position.x) >= 40 && m !== meterScreen.mesh) spareProbes.push([m, m.position.x > 0 ? 'red' : 'black']); });
@@ -4963,11 +5041,9 @@ function makeCord(c) { // a plug and its cable, pointing out along +z from the f
     });
     end = z;
   }
-  if (c.wire) for (const y of lift) for (const k of c.pair ? [-1, 1] : [0]) { const m = put(group, new THREE.BufferGeometry(), c.pair && k < 0 ? red : wire); m.castShadow = true; tubes.push({ m, x: k * (c.pair ?? 0) / 2, y }); }
-  let low = null;
-  return { group, mats: [body, wire, red], hang(h) { // the cable droops to the mat from however high the connector is
-    if (low !== null && Math.abs(low - h) < 0.2) return; low = h;
-    for (const { m, x, y } of tubes) { const d = Math.max(0, h + y - c.wire / 2 - 0.2), pts = [[0, -3], [0, 8], [-d * 0.4, 24], [-d, 40], [-d, 51]]; m.geometry.dispose(); m.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([a, z]) => new THREE.Vector3(x, y + a, end + z))), 30, c.wire / 2, 10); }
+  if (c.wire) for (const y of lift) for (const k of c.pair ? [-1, 1] : [0]) { const m = put(group, new THREE.BufferGeometry(), c.pair && k < 0 ? red : wire); m.castShadow = true; tubes.push({ x: k * (c.pair ?? 0) / 2, y, R: rope(m, { r: c.wire / 2, n: 14, len: c.pair ? 60 : 82, free: true }) }); }
+  return { group, mats: [body, wire, red], hang() { // the cable hangs from the plug, down to the mat
+    group.updateWorldMatrix(true, false); for (const { x, y, R } of tubes) useRope(R, new THREE.Vector3(x, y, end - 3).applyMatrix4(group.matrixWorld), new THREE.Vector3(0, 0, 1).transformDirection(group.matrixWorld));
   } };
 }
 const piBody = new THREE.Group(), piShade = contact(PI_W, PI_D, 0.03, 0.5); scene.add(piBody);
@@ -5076,13 +5152,13 @@ function findBumps() { // plugs that can't go in because something is there: { q
 }
 const bumpFor = o => bumps.filter(b => (o.p ? b.q.p === o.p : o.pi ? b.q.pi : true));
 function moveCords() {
-  findBumps(); const show = (c, slot, on, h, bad) => { if (on !== (c.group.parent === slot)) { if (on) slot.add(c.group); else slot.remove(c.group); } if (on) { c.hang(h); for (const m of c.mats) m.emissive.copy(bad ? HOT_RED : COOL); } };
+  findBumps(); const show = (c, slot, on, bad) => { if (on !== (c.group.parent === slot)) { if (on) slot.add(c.group); else slot.remove(c.group); } if (on) { c.hang(); for (const m of c.mats) m.emissive.copy(bad ? HOT_RED : COOL); } };
   for (const p of parts) if (p.spec.port?.cable) {
     const on = p.onBoard && p.cable && !flipped; if (!p.cord && !on) continue;
     if (!p.cord) { p.cord = makeCord(CORDS[p.spec.port.cable]); p.cord.group.position.set(p.spec.port.x, p.spec.port.y, p.spec.d / 2); p.cord.group.traverse(o => { o.userData.part = p; }); }
-    show(p.cord, p.group, on, p.under ? -99 : riseNow + BOARD.t + p.spec.port.y, bumps.some(b => b.q.p === p));
+    show(p.cord, p.group, on, bumps.some(b => b.q.p === p));
   }
-  for (const q of PI_PORTS[PI.model]) { const c = piCords[q.name]; if (c) show(c, c.slot, PI.cables.includes(q.name), piNow + PI_T + q.port.y, bumps.some(b => b.q.pi === q.name)); if (c && !c.tagged) { c.tagged = true; c.group.traverse(o => { o.userData.pi = true; }); } }
+  for (const q of PI_PORTS[PI.model]) { const c = piCords[q.name]; if (c) show(c, c.slot, PI.cables.includes(q.name), bumps.some(b => b.q.pi === q.name)); if (c && !c.tagged) { c.tagged = true; c.group.traverse(o => { o.userData.pi = true; }); } }
 }
 const HOT_RED = new THREE.Color(0xe02010), COOL = new THREE.Color(0);
 // ---------- one pin into a strip ----------
@@ -5976,7 +6052,7 @@ function shineAround() { // before each picture
     if (sum) L.position.copy(ledSpot).divideScalar(sum); const bright = Math.max(ledMix.r, ledMix.g, ledMix.b); if (bright > 1e-3) L.color.copy(ledMix).multiplyScalar(1 / bright); L.intensity = i < room ? bright * LED_POWER : 0; sparkle.value[i].set(L.position.x, L.position.y, L.position.z, i < room ? 0.55 * Math.min(1.6, bright) : 0);
   });
   ledCount.value = room; ledShaded.value = eased ? 0 : Math.min(room, LED_SHADES); ledLights.forEach((L, i) => { L.updateMatrixWorld(); ledTint.value[i].copy(L.color).multiplyScalar(L.intensity); });
-  if (!room || eased) return; const n = v => v.toFixed(2); let s = [riseNow, flipNow, caseBody.position.x, caseBody.position.z, lidBody.position.x, lidBody.position.y, lidBody.position.z, lidPlate.castShadow, noParts(), boardParts.board.castShadow, BOARD.x0, BOARD.x1, BOARD.z0, BOARD.z1].map(v => (typeof v === 'number' ? n(v) : v)).join() + LEADS.map(C => C.sig).join();
+  if (!room || eased) return; const n = v => v.toFixed(2); let s = [riseNow, flipNow, caseBody.position.x, caseBody.position.z, lidBody.position.x, lidBody.position.y, lidBody.position.z, lidPlate.castShadow, noParts(), boardParts.board.castShadow, BOARD.x0, BOARD.x1, BOARD.z0, BOARD.z1].map(v => (typeof v === 'number' ? n(v) : v)).join() + LEADS.map(C => C.sig).join() + ROPES.tick;
   for (const p of parts) if (p.onBoard || p === act?.p || act?.was?.has?.(p)) { const g = p.group.position; s += p.id + n(g.x) + n(g.y) + n(g.z) + p.turn; } for (const L of ledLights) s += n(L.position.x) + n(L.position.y) + n(L.position.z);
   if (s !== shadeSig) { shadeSig = s; for (const L of ledLights) if (L.visible && L.castShadow) L.shadow.needsUpdate = true; }
 }
@@ -6032,14 +6108,21 @@ const glassMat = new THREE.ShaderMaterial({ uniforms: { map: { value: null }, c:
     }` });
 const glassMesh = new THREE.Mesh(new THREE.CircleGeometry(1, 96), glassMat); glassMesh.rotation.x = -Math.PI / 2; glassMesh.position.y = LAMP.glass; glassMesh.renderOrder = 9; glassMesh.frustumCulled = false; lampHead.add(glassMesh);
 let lidOpen = look.lamp.cover ? 0 : 1, lensMap = null; const lensCam = new THREE.PerspectiveCamera(), lampAim = new THREE.Vector3(), rimPoint = new THREE.Vector3();
+let lampSide = 0; const armX = new THREE.Vector3(), armY = new THREE.Vector3(), armZ = new THREE.Vector3(), armUp = new THREE.Vector3(0, 1, 0), armTurn = new THREE.Matrix4(), LAMP_BACK = BENCH.back + LAMP.r + 14; // as close to the wall as the head goes
 function moveLamp(dt) {
+  look.lamp.z = Math.max(LAMP_BACK, look.lamp.z);
   const L = look.lamp, to = L.cover ? 0 : 1; if (lidOpen !== to) { lidOpen = still.matches || Math.abs(to - lidOpen) < 0.004 ? to : lidOpen + (to - lidOpen) * (1 - Math.exp(-dt * 9)); wake(); } lampLid.rotation.x = -lidOpen * 1.95;
   lampHead.position.set(L.x, LAMP.h, L.z); bulb.position.set(L.x, LAMP.h - 12, L.z); bulb.target.position.set(L.x, 0, L.z); bulb.target.updateMatrixWorld();
-  // the arm: two equal lengths from the clamp to the head, bent upwards at the elbow. The head keeps facing its clamp
-  const A = LAMP_FOOT, dx = L.x - A.x, dz = L.z - A.z, flat = Math.hypot(dx, dz) || 1, turn = Math.atan2(dx, dz); lampHead.rotation.y = turn; const B = lampAim.set(L.x - dx / flat * (LAMP.r + 24), LAMP.h + 18, L.z - dz / flat * (LAMP.r + 24));
-  const across = Math.hypot(B.x - A.x, B.z - A.z), rise = B.y - A.y, far = Math.hypot(across, rise), up = Math.sqrt(Math.max(0, LAMP.arm ** 2 - far * far / 4)), ex = across / 2 - rise / far * up, ey = rise / 2 + across / far * up, ux = (B.x - A.x) / (across || 1), uz = (B.z - A.z) / (across || 1), E = new THREE.Vector3(A.x + ux * ex, A.y + ey, A.z + uz * ex);
-  [[A, E], [E, B]].forEach(([p, q], i) => { const g = lampArms[i]; g.position.copy(p); g.rotation.set(0, Math.atan2(ux, uz) - Math.PI / 2, 0); g.rotateZ(-Math.atan2(Math.hypot(q.x - p.x, q.z - p.z) * Math.sign((q.x - p.x) * ux + (q.z - p.z) * uz || 1), q.y - p.y)); });
-  [A, E, B].forEach((p, i) => { lampJoints[i].position.copy(p); lampJoints[i].rotation.set(Math.PI / 2, 0, 0); lampJoints[i].rotation.order = 'YXZ'; lampJoints[i].rotation.y = Math.atan2(ux, uz) - Math.PI / 2; });
+  // the arm: two equal lengths from the clamp to the head, bent upwards at the elbow. The head keeps facing its clamp. Near the wall the arm swings to the side, so nothing goes through it
+  const A = LAMP_FOOT, dx = L.x - A.x, dz = L.z - A.z, flat = Math.hypot(dx, dz) || 1; if (Math.abs(dx) > 12 || !lampSide) lampSide = dx < 0 ? -1 : 1;
+  const vz = Math.min(dz / flat, dz / (LAMP.r + 24)), vx = lampSide * Math.sqrt(Math.max(0, 1 - vz * vz)); lampHead.rotation.y = Math.atan2(vx, vz); const B = lampAim.set(L.x - vx * (LAMP.r + 24), LAMP.h + 18, L.z - vz * (LAMP.r + 24));
+  const across = Math.hypot(B.x - A.x, B.z - A.z), rise = B.y - A.y, far = Math.hypot(across, rise), up = Math.sqrt(Math.max(0, LAMP.arm ** 2 - far * far / 4)), ux = across > 1 ? (B.x - A.x) / across : vx, uz = across > 1 ? (B.z - A.z) / across : vz;
+  const ny = across / far * up, nh = -rise / far * up, sideX = -uz, sideZ = ux, room = (A.z + B.z) / 2 - A.z; // the elbow goes around the line from the clamp to the head
+  let swing = 0; if (room + nh * uz < 0) { const p = nh * uz, q = up * sideZ, m = Math.hypot(p, q), mid = Math.atan2(q, p), w = Math.acos(Math.max(-1, Math.min(1, -room / (m || 1)))); swing = [mid - w, mid + w].map(t => Math.atan2(Math.sin(t), Math.cos(t))).sort((s, t) => Math.abs(s) - Math.abs(t))[0]; }
+  const co = Math.cos(swing), si = Math.sin(swing) * up, E = new THREE.Vector3((A.x + B.x) / 2 + nh * ux * co + sideX * si, (A.y + B.y) / 2 + ny * co, (A.z + B.z) / 2 + nh * uz * co + sideZ * si);
+  const hinge = armZ.crossVectors(armX.subVectors(E, A), armY.subVectors(B, E)).normalize(); if (hinge.lengthSq() < 0.5) hinge.set(-uz, 0, ux); 
+  [[A, E], [E, B]].forEach(([p, q], i) => { armY.subVectors(q, p).normalize(); armX.crossVectors(armY, hinge).normalize(); lampArms[i].position.copy(p); lampArms[i].quaternion.setFromRotationMatrix(armTurn.makeBasis(armX, armY, hinge)); });
+  [A, E, B].forEach((p, i) => { lampJoints[i].position.copy(p); lampJoints[i].quaternion.setFromUnitVectors(armUp, hinge); });
   enamel.emissive.setHex(picked.big.has('lamp') ? 0x0b4a63 : hover?.kind === 'lamp' ? 0x24221d : 0);
   // where the glass is on screen
   LENS.seen = null; LENS.on = false; if (lidOpen > 0.97 && camera.position.y > LAMP.h + 40) {
@@ -6313,12 +6396,12 @@ function frame() {
   { const l = [...picked.labels][0], p = l && parts.find(p => l === p.id + 's' || l === p.id + 'b'); showLabel(name ?? (p?.onBoard && (l.endsWith('b') || onPage(p)) ? { p, sheetSide: l.endsWith('s') } : null)); }
   showGuides();
   showBig(); showStock(); showCtrl();
-  drawLeads(); tellIssues(); labels(); liven(performance.now() / 1000);
+  drawLeads(); useRope(groundCord.rope ??= rope(groundCord.mesh, { r: 1.6, n: 26, slack: [1.15, 60] }), ...groundCord.ends); swingRopes(dt); tellIssues(); labels(); liven(performance.now() / 1000);
   drawScene();
   if (!shown) { shown = true; window.splash?.done(); }
 }
 
-window.bench = { get woes() { return woes; }, get tabs() { return tabSpots; }, voltTag, FLOW, PUFFS, SPARKS, voltHue, shorted, flowSolve, flowGraphs, SIM, PSU, METER, LEADS, powerUp, clipOn, volt, troubles, simulates, simRun, simSync, applyLook, step, DECOR, DECOR_KINDS, jackOf, plugIn, giving, shortSpot, addDecor, dropDecor, ledLights, sparkle, renderer, flameLights, flames, connect, get rats() { return rats; }, inkOf, HUES, ratFor, withoutCorner, blocked, KITS, copyFlags, justParts, FIND, findText, readAt, addDatasheet, webOf, turnPage, get DOC() { return DOC; }, get pageSpots() { return pageSpots; }, get history() { return history; }, joints, commit, copyParts, mates, update, showPage, deleteParts, shelfSpot: m => { const q = shelf.find(q => q.model === m), V = DEVICES[m], b = new THREE.Box3().setFromObject(q.body), g = q.body.getWorldPosition(new THREE.Vector3()); return [g.x + V.w * 0.5, g.y + PI_T, g.z + V.d * 0.5]; }, drawerMid: D => D.box.getWorldPosition(new THREE.Vector3()).y - DRAWER.front / 2, LENS, LAMP, bulb, sun, eye, lamp, drawScene, DEVICES, SOCKETS, piThing, stowDevice, get cutouts() { return cutouts; }, lidHoles, makeHat, takeDevice, setLid, moveTo, settle, arrange, piIn, comesThrough, lowest, lidPlate, decal, toFit, tallest, stillThere, CTRL, ctrlFor, showLayer, standOut, get stand() { return stand; }, get glass() { return glass; }, get flipped() { return flipped; }, linkCode, linkFor, LINK, clearPicked, HUNG, METER, meter, hangUp, sheet, paperSpot, zoneOf, roomOf, boardLoops, blocks, zoomTo, pages, flags, get page() { return page; }, get tabSpots() { return tabSpots; }, get bomSpots() { return bomSpots; }, bomFile, get openEnds() { return openEnds; }, TAB, hid, flipSide, resizeStrip, spotOf, freePi, stock, DRAWERS, DRAWER, toggleDrawer, moveTray, trayY, ready, litNow, SIDE, BENCH, tableX, matAt, addBench, isOut, drawerFloor, FRONT_Z, startView, get openDrawer() { return DRAWERS.find(D => D.open); }, get gliding() { return !!glide; }, controls, get piLegs() { return piLegs(); }, facing, topSpot, face, len, boardTop, addHole,  get nudged() { return performance.now() < nudged ? nudgeText : ''; }, get clip() { return clip; }, loose, pick, get parts() { return [...stock, ...parts]; }, toScreen, camera, padRect, symPin, SHEET, get links() { return links; }, paper, look, renderer, get resting() { return resting; }, get eased() { return eased; }, BOARD, TRAYS, THINGS, clashes, problems, runs, drills, viaSize, deck, get flipped() { return flipped; }, get glass() { return glass; }, DISK, MOUNTS, RULER, TINY, SBOX, STENCILS, pasteOf, stencilFiles, stencilPrint, lineSet, get drilled() { return drilled(); }, unseenAt, CASE, LID, lidBody, holes, boardIn, level, get riseNow() { return riseNow; }, boardFiles, zip, packSave, openSave, notReady, rulesOf, FABS, history, picked, CARTON, lid, get issues() { return issues; }, labelBox, get act() { return act; }, PI, piBody, get piNow() { return piNow; }, hatOn, portsNow, cutsNow, get bumps() { return bumps; }, caseWalls, lidLip, recessOf, get solid() { return solid; }, loadSolid, printFiles, printNotes, contents, clear }; // for poking at from the browser console
+window.bench = { ROPES, get woes() { return woes; }, get tabs() { return tabSpots; }, voltTag, FLOW, PUFFS, SPARKS, voltHue, shorted, flowSolve, flowGraphs, SIM, PSU, METER, LEADS, powerUp, clipOn, volt, troubles, simulates, simRun, simSync, applyLook, step, DECOR, DECOR_KINDS, jackOf, plugIn, giving, shortSpot, addDecor, dropDecor, ledLights, sparkle, renderer, flameLights, flames, connect, get rats() { return rats; }, inkOf, HUES, ratFor, withoutCorner, blocked, KITS, copyFlags, justParts, FIND, findText, readAt, addDatasheet, webOf, turnPage, get DOC() { return DOC; }, get pageSpots() { return pageSpots; }, get history() { return history; }, joints, commit, copyParts, mates, update, showPage, deleteParts, shelfSpot: m => { const q = shelf.find(q => q.model === m), V = DEVICES[m], b = new THREE.Box3().setFromObject(q.body), g = q.body.getWorldPosition(new THREE.Vector3()); return [g.x + V.w * 0.5, g.y + PI_T, g.z + V.d * 0.5]; }, drawerMid: D => D.box.getWorldPosition(new THREE.Vector3()).y - DRAWER.front / 2, LENS, LAMP, bulb, sun, eye, lamp, drawScene, DEVICES, SOCKETS, piThing, stowDevice, get cutouts() { return cutouts; }, lidHoles, makeHat, takeDevice, setLid, moveTo, settle, arrange, piIn, comesThrough, lowest, lidPlate, decal, toFit, tallest, stillThere, CTRL, ctrlFor, showLayer, standOut, get stand() { return stand; }, get glass() { return glass; }, get flipped() { return flipped; }, linkCode, linkFor, LINK, clearPicked, HUNG, METER, meter, hangUp, sheet, paperSpot, zoneOf, roomOf, boardLoops, blocks, zoomTo, pages, flags, get page() { return page; }, get tabSpots() { return tabSpots; }, get bomSpots() { return bomSpots; }, bomFile, get openEnds() { return openEnds; }, TAB, hid, flipSide, resizeStrip, spotOf, freePi, stock, DRAWERS, DRAWER, toggleDrawer, moveTray, trayY, ready, litNow, SIDE, BENCH, tableX, matAt, addBench, isOut, drawerFloor, FRONT_Z, startView, get openDrawer() { return DRAWERS.find(D => D.open); }, get gliding() { return !!glide; }, controls, get piLegs() { return piLegs(); }, facing, topSpot, face, len, boardTop, addHole,  get nudged() { return performance.now() < nudged ? nudgeText : ''; }, get clip() { return clip; }, loose, pick, get parts() { return [...stock, ...parts]; }, toScreen, camera, padRect, symPin, SHEET, get links() { return links; }, paper, look, renderer, get resting() { return resting; }, get eased() { return eased; }, BOARD, TRAYS, THINGS, clashes, problems, runs, drills, viaSize, deck, get flipped() { return flipped; }, get glass() { return glass; }, DISK, MOUNTS, RULER, TINY, SBOX, STENCILS, pasteOf, stencilFiles, stencilPrint, lineSet, get drilled() { return drilled(); }, unseenAt, CASE, LID, lidBody, holes, boardIn, level, get riseNow() { return riseNow; }, boardFiles, zip, packSave, openSave, notReady, rulesOf, FABS, history, picked, CARTON, lid, get issues() { return issues; }, labelBox, get act() { return act; }, PI, piBody, get piNow() { return piNow; }, hatOn, portsNow, cutsNow, get bumps() { return bumps; }, caseWalls, lidLip, recessOf, get solid() { return solid; }, loadSolid, printFiles, printNotes, contents, clear }; // for poking at from the browser console
 </script>
 </body>
 </html>
