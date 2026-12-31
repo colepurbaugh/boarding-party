@@ -48,20 +48,24 @@
   #speed { position: fixed; z-index: 2; left: 8px; bottom: 8px; padding: 3px 8px; border-radius: 5px; background: #171c20d0; color: #f0f3f4; font-size: 12px; font-variant-numeric: tabular-nums; pointer-events: none; }
   [hidden] { display: none !important; }
   /* the first screen: a sheet of printer paper */
-  #splash { position: fixed; inset: 0; z-index: 10; overflow: auto; display: flex; background: #24303a; color: #22303a; font: 19.5px/27.4px "Courier New", Courier, monospace; transition: opacity .35s; }
+  /* The first screen is a sheet of green bar printer paper: three lines of text to a stripe and one hole beside each. --l is the height of a line, and fit() sets it so the stripes fill the window */
+  #splash { --l: 26px; --b: calc(var(--l) * 3); --side: 84px; --edge: 47px; --hole: 8.5px; position: fixed; inset: 0; z-index: 10; overflow: auto; display: flex; background: #24303a; color: #22303a; font: min(19.5px, calc(var(--l) * .8)) / var(--l) "Courier New", Courier, monospace; transition: opacity .35s; }
   #splash.off { opacity: 0; pointer-events: none; }
-  #splash main { box-sizing: border-box; align-self: flex-start; position: relative; width: min(878px, 100%); min-height: 100%; margin: 0 auto; padding: 0 84px; display: flex; flex-direction: column; justify-content: center; background: repeating-linear-gradient(#dceee0 0 54.8px, #fbfdfa 54.8px 109.6px); }
-  #splash main::before, #splash main::after { content: ""; position: absolute; top: 0; bottom: 0; width: 47px; background: radial-gradient(circle at 50% 50%, #7c9484 8.5px, transparent 9.5px) 0 0 / 47px 54.8px #fbfdfa; }
+  #splash main { --one: #dceee0; --two: #fbfdfa; box-sizing: border-box; align-self: flex-start; position: relative; width: min(878px, 100%); min-height: 100%; margin: 0 auto; padding: 0 var(--side); display: flex; flex-direction: column; background: repeating-linear-gradient(var(--one) 0 var(--b), var(--two) var(--b) calc(var(--b) * 2)); }
+  #splash main.odd { --one: #fbfdfa; --two: #dceee0; }
+  #splash main::before, #splash main::after { content: ""; position: absolute; top: 0; bottom: 0; width: var(--edge); box-sizing: border-box; background: radial-gradient(circle at 50% 50%, #7c9484 var(--hole), transparent calc(var(--hole) + 1px)) 0 0 / var(--edge) var(--b) #fbfdfa; }
   #splash main::before { left: 0; border-right: 2px dashed #a9bfb0; } #splash main::after { right: 0; border-left: 2px dashed #a9bfb0; }
-  #splash h1 { margin: 26px 0 18px; font-size: 50px; line-height: 54px; letter-spacing: 1px; font-weight: 700; }
-  #splash pre { margin: 0 0 20px; font: 700 17px/16.5px "Courier New", Courier, monospace; color: #1d6b43; }
-  #splash p { margin: 0 0 27px; }
-  #splash dl { margin: 0 0 27px; display: grid; grid-template-columns: max-content 1fr; gap: 0 28px; } #splash dt { font-weight: 700; } #splash dd { margin: 0; }
-  #splash fieldset { margin: 0 0 27px; padding: 12px; min-width: 0; border: 3px solid #1d6b43; background: #fbfdfa; display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; } #splash legend { margin-left: 2px; padding: 2px 14px; background: #1d6b43; color: #fff; font-weight: 700; } #splash label { grid-column: span 2; padding: 9px 10px; border: 2px solid #a9bfb0; font-weight: 700; line-height: 1.2; text-align: center; cursor: pointer; } #splash label:nth-last-child(-n+2) { grid-column: span 3; } #splash label:hover { border-color: #1d6b43; background: #dceee0; } #splash label:has(:checked) { border-color: #1d6b43; background: #1d6b43; color: #fff; } #splash label:has(:focus-visible) { outline: 3px solid #22303a; outline-offset: 2px; } #splash input { position: absolute; opacity: 0; pointer-events: none; }
-  #splash footer { display: flex; align-items: center; gap: 28px; margin: 14px 0 30px; } #splash svg { flex: 1; min-width: 0; display: block; }
-  #splash button { flex: none; width: 201px; height: 52px; border: 0; border-radius: 0; background: #22303a; color: #fff; font: 700 19.5px "Courier New", Courier, monospace; cursor: pointer; }
+  #splash main > * { flex: none; box-sizing: border-box; min-height: var(--b); margin: 0; } #splash p { margin: 0; }
+  #splash h1 { font-size: min(50px, calc(var(--b) * .64)); line-height: var(--b); letter-spacing: 1px; font-weight: 700; }
+  #splash pre { padding-top: calc(var(--b) * .07); font: 700 min(17px, calc(var(--b) * .218)) / calc(var(--b) * .2115) "Courier New", Courier, monospace; color: #1d6b43; }
+  #splash dl { min-height: calc(var(--b) * 2); display: grid; grid-template-columns: max-content 1fr; align-content: start; gap: 0 28px; } #splash dt { font-weight: 700; } #splash dd { margin: 0; }
+  #splash fieldset { position: relative; min-width: 0; padding: 0; border: 0; display: grid; grid-template-columns: 145px repeat(3, minmax(0, 1fr)); align-content: start; } #splash legend { float: left; grid-row: 1 / span 3; padding: 0; font-weight: 700; }
+  #splash fieldset::before, #splash fieldset::after { content: ""; position: absolute; z-index: 1; left: calc(var(--side) * -1); right: calc(var(--side) * -1); top: -1px; border-top: 2px dashed #7c9484; } #splash fieldset::after { top: calc(var(--b) - 1px); }
+  #splash label { height: var(--l); padding: 0 8px; font-size: .87em; white-space: nowrap; cursor: pointer; background: linear-gradient(var(--mark, transparent) 0 0) 0 0 / 100% var(--l) no-repeat; } #splash label:hover { --mark: #dceee0; } #splash label:has(:checked) { --mark: #b5dfbf; font-weight: 700; } #splash label:has(:focus-visible) { outline: 2px solid #1d6b43; outline-offset: -2px; } #splash input { position: absolute; opacity: 0; pointer-events: none; }
+  #splash button { grid-area: go; align-self: center; min-width: 0; height: min(52px, calc(var(--b) * .72)); padding: 0; border: 0; border-radius: 0; background: #22303a; color: #fff; font: 700 1em "Courier New", Courier, monospace; cursor: pointer; }
   #splash button:hover { background: #1d6b43; } #splash button:focus-visible { outline: 3px solid #1d6b43; outline-offset: 3px; } #splash button:disabled { background: #6f7d78; cursor: default; }
-  @media (max-width: 760px) { #splash { font-size: 15px; line-height: 21px; } #splash main { padding: 0 34px; } #splash main::before, #splash main::after { width: 24px; background-size: 24px 54.8px; background-image: radial-gradient(circle at 50% 50%, #7c9484 5px, transparent 6px); } #splash h1 { font-size: min(50px, 9.6vw); line-height: 1.1; margin: 20px 0 16px; } #splash pre { font-size: min(17px, 2.15vw); line-height: 1; } #splash p, #splash dl, #splash fieldset { margin-bottom: 13px; } #splash dl { gap: 0 14px; } #splash fieldset { grid-template-columns: 1fr 1fr; padding: 7px; gap: 6px; } #splash label, #splash label:nth-last-child(-n+2) { grid-column: auto; padding: 7px 4px; } #splash label:last-child { grid-column: span 2; } #splash footer { flex-direction: column; align-items: stretch; gap: 14px; margin: 6px 0 16px; } #splash svg { flex: none; } #splash button { width: 100%; } }
+  #splash footer { height: var(--b); margin-top: auto; display: grid; grid-template: "step go" var(--l) "way go" calc(var(--l) * 2) / minmax(0, 3fr) minmax(0, 1fr); column-gap: 28px; } #splash footer p { grid-area: step; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } #splash footer svg { grid-area: way; display: block; width: 100%; height: calc(var(--l) * 2); overflow: visible; }
+  @media (max-width: 760px) { #splash { --side: 34px; --edge: 24px; --hole: 5px; font-size: min(15px, calc(var(--l) * .84)); } #splash h1 { font-size: min(50px, 8.6vw); letter-spacing: 0; } #splash pre { padding-top: calc(var(--b) * .2); font-size: min(17px, 2.15vw); line-height: 1; } #splash main > p { min-height: calc(var(--b) * 2); } #splash dl { min-height: calc(var(--b) * 3); gap: 0 14px; } #splash fieldset { min-height: calc(var(--b) * 3); grid-template-columns: 1fr 1fr; } #splash fieldset::after { top: calc(var(--b) * 3 - 1px); } #splash legend { grid-row: auto; grid-column: span 2; } #splash label { height: calc(var(--l) * 2); margin: 0 6px 0 -6px; padding: 0 6px; font-size: .93em; } #splash footer { height: calc(var(--b) * 2); grid-template: "step step" var(--b) "way go" var(--b) / minmax(0, 3fr) minmax(0, 1fr); column-gap: 14px; } #splash footer p { align-self: end; font-size: .9em; white-space: normal; } #splash footer svg { align-self: center; } #splash button { height: calc(var(--l) * 2.4); font-size: .9em; } }
 </style>
 <script type="importmap">
 { "imports": {
@@ -81,8 +85,8 @@
 <p>A PCB editor full of ready-made circuits.<br>Drag them onto a board, then wire them together.</p>
 <dl></dl>
 <fieldset id="splashPick"><legend>Start with</legend></fieldset>
-<style>#splashWoe{color:#b3261e;font-weight:600}</style><p id="splashNote">It makes mistakes. Check your board before you order it or plug it in. No warranty.</p>
-<footer><svg viewBox="0 0 482 56" aria-hidden="true" fill="none" stroke="#1d6b43"><path d="M12 14H165L191 40H318L344 14H468" stroke="#a9c9b4" stroke-width="7"/><path id="splashBar" d="M12 14H165L191 40H318L344 14H468" stroke-width="7"/><g fill="#fbfdfa" stroke-width="5"><circle cx="12" cy="14" r="10"/><circle cx="468" cy="14" r="10"/><circle id="splashTip" cx="12" cy="14" r="10"/></g></svg><button id="splashGo" disabled>LOADING</button></footer>
+<style>#splashWoe{color:#b3261e;font-weight:600}</style><div class="words"><p id="splashNote">It makes mistakes. Check your board before you order it or plug it in. No warranty.</p></div>
+<footer><p id="splashStep" role="status">Downloading three.js, the 3D engine</p><svg aria-hidden="true" fill="none" stroke="#1d6b43" stroke-width="6"><path id="splashWay" stroke="#a9c9b4"/><path id="splashBar"/><g fill="#fbfdfa" stroke-width="4"><circle/><circle/><circle id="splashTip"/></g></svg><button id="splashGo" disabled>LOADING</button></footer>
 </main></div>
 <script>
 // Finished projects to look at. Each one has an address of its own, such as #running-light, and those stay the same for good. The rest is an ordinary link.
@@ -94,18 +98,24 @@ window.DEMOS = [
 ];
 // The first screen. It's a plain script, so it's there while everything else is still loading.
 (() => {
-  const $ = id => document.getElementById(id), box = $('splash'), bar = $('splashBar'), tip = $('splashTip'), go = $('splashGo'), L = bar.getTotalLength(), touch = matchMedia('(pointer: coarse)').matches;
-  let want = 0.06, at = 0, done = false, failed = false;
+  const $ = id => document.getElementById(id), box = $('splash'), bar = $('splashBar'), tip = $('splashTip'), go = $('splashGo'), step = $('splashStep'), paper = box.querySelector('main'), touch = matchMedia('(pointer: coarse)').matches;
+  let want = 0.06, at = 0, done = false, failed = false, L = 1;
   box.querySelector('dl').innerHTML = (touch ? [['double-tap, drag', 'move a part'], ['second finger', 'rotate it while you hold it'], ['press and hold', 'remove it, or change it'], ['drag', 'pan'], ['pinch', 'zoom']] : [['double-click, drag', 'move a part'], ['right-click', 'rotate it while you hold it'], ['right-click', 'remove it, or change it'], ['drag', 'pan'], ['scroll', 'zoom']]).map(([a, b]) => '<dt>' + a + '</dt><dd>' + b + '</dd>').join('');
   const picks = $('splashPick'); if (location.hash.length > 1) picks.remove(); else for (const [slug, name] of [['', 'Custom'], ...DEMOS]) { const l = document.createElement('label'), i = Object.assign(document.createElement('input'), { type: 'radio', name: 'start', value: slug, checked: !slug }); l.append(i, name); picks.append(l); } // someone who came with a link already chose
+  const fit = () => { // whole stripes from the top of the window to the bottom, and the bar as wide as the paper
+    if (!box.isConnected) return; const small = innerWidth <= 760, need = small ? 13 : 8, H = box.clientHeight, n = Math.max(need, Math.floor(H / (small ? 63 : 78)));
+    box.style.setProperty('--l', Math.max(small ? 16 : 21, H / n / 3).toFixed(3) + 'px'); paper.classList.toggle('odd', small); // the choices sit on a white stripe
+    const w = bar.ownerSVGElement.clientWidth, r = small ? 6 : 8, y = r + 3, d = small ? 12 : 18, way = `M${y} ${y}H${w * 0.42}l${d} ${d}H${w * 0.72}l${d} ${-d}H${w - y}`; bar.setAttribute('d', way); $('splashWay').setAttribute('d', way); L = bar.getTotalLength();
+    bar.ownerSVGElement.querySelectorAll('circle').forEach((c, i) => { c.setAttribute('r', r); c.setAttribute('cy', y); if (i < 2) c.setAttribute('cx', i ? w - y : y); });
+  };
   const draw = () => { const n = L * at, q = bar.getPointAtLength(n); bar.style.strokeDasharray = n + ' ' + (L + 1); tip.setAttribute('cx', q.x); tip.setAttribute('cy', q.y); };
   const leave = () => { const slug = picks.querySelector(':checked')?.value; if (slug) location.hash = slug; box.classList.add('off'); setTimeout(() => box.remove(), 400); };
-  const ready = () => { at = 1; draw(); go.disabled = false; go.textContent = 'ACCEPT'; if (!picks.contains(document.activeElement)) go.focus({ preventScroll: true }); };
+  const ready = () => { at = 1; draw(); go.disabled = false; go.textContent = 'ACCEPT'; step.textContent = 'Ready'; if (!picks.contains(document.activeElement)) go.focus({ preventScroll: true }); };
   const tick = () => { if (failed) return; if (done && at > 0.995) return ready(); at += (want - at) * 0.16; draw(); requestAnimationFrame(tick); };
   go.onclick = leave;
-  window.splash = { to(n) { want = Math.max(want, n); }, done() { want = 1; done = true; }, fail() { if (done) return; failed = true; $('splashNote').textContent = 'It couldn’t load. Check your internet connection, then reload the page.'; go.textContent = 'RELOAD'; go.disabled = false; go.onclick = () => location.reload(); } };
-  let files = 0; try { new PerformanceObserver(l => { for (const e of l.getEntries()) if (/\/three@/.test(e.name)) splash.to(0.06 + 0.14 * ++files); }).observe({ type: 'resource', buffered: true }); } catch { /* the bar just moves in larger steps */ }
-  addEventListener('error', () => splash.fail()); draw(); tick();
+  window.splash = { to(n, what) { want = Math.max(want, n); if (what && !done && !failed) step.textContent = what; }, done() { want = 1; done = true; }, fail() { if (done) return; failed = true; step.textContent = 'Stopped. ' + step.textContent; $('splashNote').textContent = 'It couldn’t load. Check your internet connection, then reload the page.'; go.textContent = 'RELOAD'; go.disabled = false; go.onclick = () => location.reload(); } };
+  let files = 0; try { new PerformanceObserver(l => { for (const e of l.getEntries()) if (/\/three@/.test(e.name)) splash.to(0.06 + 0.14 * ++files, 'Downloaded ' + e.name.split('/').pop()); }).observe({ type: 'resource', buffered: true }); } catch { /* the bar just moves in larger steps */ }
+  addEventListener('error', () => splash.fail()); fit(); draw(); tick(); addEventListener('resize', () => { fit(); draw(); });
 })();
 </script>
 <div id="name" class="tag" hidden></div>
@@ -121,8 +131,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-const breathe = n => { window.splash?.to(n); return new Promise(r => setTimeout(r, 40)); }; // lets the loading bar move between the big steps
-await breathe(0.7);
+const breathe = (n, what) => { window.splash?.to(n, what); return new Promise(r => setTimeout(r, 40)); }; // lets the loading bar move between the big steps
+await breathe(0.66, 'Building the bench');
 
 // All dimensions are millimetres. Y is up; the anti-static mat's surface is y = 0.
 const BOARD = {
@@ -813,6 +823,7 @@ const KITS = [KIT, {
   parts: [[button, 'SW1', '', 0, 0, 0, [0, 4.2], [0, 12.5, 3]], [c0603, 'C1', '100nF', 6.2, 0, 3, [1.4, 0], [20, 12.5, 3]], [r0603, 'R1', '10k', 6.2, -4.4, 3, [1.4, 0], [10, -12.5, 3]]],
   traces: [['SW1', 2, 'C1', 1, 0.3, [[3.25, -2.25], [5.7, -2.25], [6.2, -1.75], [6.2, -0.8]]], ['C1', 2, 'SW1', 4, 0.4, [[6.2, 0.8], [6.2, 1.75], [5.7, 2.25], [3.25, 2.25]]], ['R1', 2, 'C1', 1, 0.3, [[6.2, -3.6], [6.2, -0.8]]]],
 }];
+await breathe(0.72, 'Making the resistors, LEDs and chips');
 // ---------- parts for the bigger set of circuits ----------
 // Pads are from KiCad's footprints, or from Adafruit's own board files for their modules, with pin 1 at the top left. `sides` says which
 // pins go down the left and the right of the symbol, `ties` which names are one piece of metal inside, `print` where the value is written on top.
@@ -1195,7 +1206,7 @@ const parts = []; // everything you took out
 const newStock = s => { const p = newPart({ ...s, stock: true }); p.stock = true; delete p.spec.stock; TRAYS[p.spec.tray].group.add(p.group); p.group.position.set(p.spec.at[0], TRAY_FLOOR, p.spec.at[1]); p.group.rotation.y = p.angle; return p; };
 const stock = SPECS.filter(s => !s.of).map(newStock); // these stay on their trays for good. Dragging one takes a copy, so a tray never runs out. Ready-made circuits are in boxes, see further down
 
-await breathe(0.82);
+await breathe(0.82, 'Drawing the wood, metal and paper');
 
 // ---------- placement rules ----------
 const foot = p => { const [w, d] = spread(p.spec.w, p.spec.d, p.turn); return { w, d }; };
@@ -6029,7 +6040,7 @@ addEventListener('popstate', e => {
 async function openLink() {
   if (LINK.ready && window.history.state?.bp === LINK.id) return; const past = !!window.history.state?.bp;
   const demo = DEMOS.find(d => '#' + d[0] === location.hash), m = /^#b(\d+)\.([\w-]*)/.exec(demo?.[2] ?? location.hash); if (!m && LINK.ready && past && !location.hash) { closeMenu(); hist = 0; restore(history[0]); lightFollows(); paintDisk(); markEntry(); return; } if (!m) return;
-  let ok = false, why = 'This link was cut short on its way here, so there’s nothing to open. Ask for the saved board file instead'; try { if (+m[1] > 2) throw Object.assign(Error('newer'), { why: 'This link was made with a newer version of this page. Reload the page, then open the link again' }); const t = atob(m[2].replace(/-/g, '+').replace(/_/g, '/')), b = await zipThrough(Uint8Array.from(t, c => c.charCodeAt(0)), DecompressionStream, 2e7); LINK.hold = true; const f = lengthenAll(+m[1] === 2 ? fullLink(unpackRows(b)) : JSON.parse(new TextDecoder().decode(b))); why = 'Something in this link is damaged, so nothing was opened. Ask for the saved board file instead'; ok = openSave(JSON.stringify(f)); if (ok) { lendLight(f.light); LENT.links = [...LENT.links.filter(q => q.from < hist), LENT.now = { from: hist, light: f.light }]; lookAsLinked(f.view); } } catch (e) { console.warn('Could not open that link:', e.message); why = e.why ?? (e.recipe ? 'This link was made with another version of one of the ready-made circuits, so it can’t be opened here' : why); }
+  let ok = false, why = 'There’s a problem with this link, so nothing was opened. Try copying the whole link again, or ask for the saved board file'; try { if (+m[1] > 2) throw Object.assign(Error('newer'), { why: 'This link was made with a newer version of this page. Reload the page, then open the link again' }); const t = atob(m[2].replace(/-/g, '+').replace(/_/g, '/')), b = await zipThrough(Uint8Array.from(t, c => c.charCodeAt(0)), DecompressionStream, 2e7); LINK.hold = true; const f = lengthenAll(+m[1] === 2 ? fullLink(unpackRows(b)) : JSON.parse(new TextDecoder().decode(b))); ok = openSave(JSON.stringify(f)); if (ok) { lendLight(f.light); LENT.links = [...LENT.links.filter(q => q.from < hist), LENT.now = { from: hist, light: f.light }]; lookAsLinked(f.view); } } catch (e) { console.warn('Could not open that link:', e.message); why = e.why ?? (e.recipe ? 'This link was made with another version of one of the ready-made circuits, so it can’t be opened here' : why); }
   LINK.hold = false; if (ok) { LINK.last = location.hash; LINK.demo = demo && { at: location.hash, state: history[hist] }; } else { const say = () => { nudged = performance.now() + 15000; nudgeText = why; wake(15100); }, note = document.getElementById('splashNote'); if (LINK.ready || !note) say(); else { note.before(Object.assign(document.createElement('p'), { id: 'splashWoe', textContent: why + '.' })); addEventListener('click', say, { once: true }); } } // on the first screen, and again after ACCEPT
 }
 addEventListener('hashchange', openLink); // another link pasted into the same tab
@@ -6887,7 +6898,7 @@ function watchSpeed(dt) { // if Realistic can't keep up, quietly drop soft shado
   eased = 1; renderer.setPixelRatio(1); renderer.setSize(innerWidth, innerHeight);
   bulb.shadow.mapSize.set(2048, 2048); bulb.shadow.map?.dispose(); bulb.shadow.map = null; dressDecor();
 }
-await breathe(0.92);
+await breathe(0.92, 'Working out the light and shadows');
 stock.forEach(drawNames); applyLook();
 arrange();
 
