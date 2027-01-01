@@ -1790,7 +1790,8 @@ const freshPages = () => [{ id: 1, kind: 'schematic', name: 'Schematic' }, { id:
 let page = 1;
 const HELP = { id: -1, kind: 'help', name: 'How it works' }, SETUP = { id: -2, kind: 'settings', name: 'Settings' }, WOES = { id: -3, kind: 'issues', name: 'Issues' }; // always there, behind their own tabs
 const pageNow = () => (page === HELP.id ? HELP : page === SETUP.id ? SETUP : page === WOES.id ? WOES : pages.find(q => q.id === page)), schematics = () => pages.filter(q => q.kind === 'schematic');
-const symbols = () => [...parts.filter(p => !p.spec.via), ...flags], // what's in the trays isn't drawn on paper
+const tags = []; // a DNC for every pin that stays empty. Like a port it's a symbol of its own, but it belongs to its pin and comes along with it
+const symbols = () => [...parts.filter(p => !p.spec.via), ...flags, ...tags], // what's in the trays isn't drawn on paper
   onPage = p => p.onBoard && p.sym.page === page && !p.spec.via;
 const together = l => !l.b || l.a.part.sym.page === l.b.part.sym.page; // both ends of a wire are on the same sheet
 const sheet = new THREE.Group(); sheet.position.y = SHEET.y; scene.add(sheet);
@@ -2157,6 +2158,10 @@ function flagShape(p) {
   const L = [], line = (...pts) => { for (let i = 2; i < pts.length; i += 2) L.push([pts[i - 2], pts[i - 1], pts[i], pts[i + 1]]); }, name = p.spec.ref, wide = text(name, 2.8, 0, 0).geometry.parameters.width;
   if (p.flag === 'power') { line(0, 5, 0, 0); line(-2.5, 0, 2.5, 0); return { L, T: [[name, 2.8, 0, -2.2, 0]], pins: [{ x: 0, z: 5, dx: 0, dz: 1 }], w: Math.max(5, wide), h: 8 }; }
   if (p.flag === 'ground') { line(0, -7.5, 0, -1); line(-3, -1, 3, -1); line(-2, 0.2, 2, 0.2); line(-0.9, 1.4, 0.9, 1.4); return { L, T: [[name, 2.8, 0, 3.8, 0]], pins: [{ x: 0, z: -7.5, dx: 0, dz: -1 }], w: Math.max(6, wide), h: 11 }; }
+  if (p.flag === 'dnc') { // as tall as a port, with letters the same size
+    const R = 2.4, arc = (x, from) => { for (let i = 0, o = null; i <= 12; i++) { const t = from + i * Math.PI / 12, q = [x + R * Math.cos(t), R * Math.sin(t)]; if (o) line(...o, ...q); o = q; } }; line(-7.5, 0, -5, 0); arc(-2.6, Math.PI / 2); arc(2.2, -Math.PI / 2); line(-2.6, -R, 2.2, -R); line(-2.6, R, 2.2, R);
+    return { L, T: [[name, 2.8, -0.2, 0, 0]], pins: [{ x: -7.5, z: 0, dx: -1, dz: 0 }], w: 10, h: 5 };
+  }
   const P = Math.ceil((wide + 7) / 5) * 2.5, a = 2.5 - P, b = a + wide + 4;
   line(-P, 0, a, 0); line(a, 0, a + 2.2, -2.4, b, -2.4, b, 2.4, a + 2.2, 2.4, a, 0);
   return { L, T: [[name, 2.8, a + 2.4, 0, -1]], pins: [{ x: -P, z: 0, dx: -1, dz: 0 }], w: 2 * P - 5, h: 5 };
@@ -2249,7 +2254,7 @@ function drawSymbol(p) {
   s.veil = new THREE.Mesh(s.hot.geometry, veilMat); s.veil.rotation.x = -Math.PI / 2; s.veil.position.y = 0.3; s.veil.renderOrder = 4; s.veil.visible = false; s.veil.raycast = () => {};
   s.group.add(ink, s.hot, s.veil);
   const row = []; s.names = [];
-  for (const [str, h, x, z, al] of d.T) { const [X, Z] = r(x, z), [ax, az] = r(al, 0), m = text(str, h, X, Z, Math.round(ax)); s.group.add(m); s.names.push(m); if (Math.round(az)) row.push({ m, X, Z, out: Math.round(az), w: m.geometry.parameters.width - 0.3 }); }
+  for (const [str, h, x, z, al] of d.T) { const [X, Z] = r(x, z), [ax, az] = r(al, 0), m = text(str, h, X, Z, Math.round(ax), p.flag === 'dnc' ? DNC_GRAY : undefined); if (p.flag === 'dnc' && t % 2) m.rotation.z = Math.PI / 2; s.group.add(m); s.names.push(m); if (Math.round(az)) row.push({ m, X, Z, out: Math.round(az), w: m.geometry.parameters.width - 0.3 }); }
   if (row.some(a => row.some(b => b !== a && b.out === a.out && Math.abs(a.X - b.X) < (a.w + b.w) / 2 + 0.2))) for (const { m, Z, out } of row) { m.rotation.z = Math.PI / 2; m.position.z = Z - out * m.geometry.parameters.width / 2; } // side by side they'd run together: they all read along their pins instead
   if (!p.flag) {
   const big = d.T.length, vertical = s.pins.some(q => q.dz < 0);
@@ -2271,6 +2276,7 @@ function drawSymbol(p) {
 }
 const K = p => p.spec.kind;
 function keepName(p) { const s = p.sym; if (s.shift && !s.lab.x && !s.lab.z) { s.lab.x = s.shift.x; s.lab.z = s.shift.z; } return s.lab; } // about to be moved by hand: measure from the usual place, like every other name
+const DNC_GRAY = '#5d6970';
 function addSymbol(p) { if (p.stock) { p.sym = { turn: 0, page: 1, placed: false, lab: { x: 0, z: 0, size: 1, show: true } }; return; } p.sym = { group: new THREE.Group(), x: 0, z: 0, turn: 0, placed: false, page: 1, lab: { x: 0, z: 0, size: 1, show: true } }; p.sym.group.visible = false; sheet.add(p.sym.group); drawSymbol(p); }
 stock.forEach(addSymbol);
 function newFlag(flag, name) {
@@ -2295,7 +2301,7 @@ function addFlag(flag, at, pin) { // where you clicked, or a little way off the 
   clearPicked(); picked.parts.add(f); return f;
 }
 function copyFlags(list, twin) { // twin: the copies already made of the parts they're wired to
-  for (const f of list) {
+  for (const f of list) if (f.flag !== 'dnc') { // that one comes with its part
     const n = newFlag(f.flag, f.spec.ref), on = links.filter(l => l.a.part === f || l.b.part === f).map(l => (l.a.part === f ? l.b : l.a)).filter(q => twin.has(q.part)), t = on.length && twin.get(on[0].part), o = on[0]?.part;
     Object.assign(n.sym, { turn: f.sym.turn, page: f.sym.page }, t && t.sym.page !== o.sym.page ? { page: t.sym.page } : t && t.sym.placed && { x: f.sym.x + t.sym.x - o.sym.x, z: f.sym.z + t.sym.z - o.sym.z, placed: true }); drawSymbol(n);
     if (f.team && t && o.team === f.team) { n.team = t.team; n.kit = f.kit; }
@@ -2307,39 +2313,53 @@ const BARE = /^(NC|DNC|N\/C)$/, saysNC = q => BARE.test(q.name) && !q.part.spec.
 const atSpot = q => { const s = q.part.sym.pins, c = s[q.part.pins.indexOf(q)]; return q.part.pins.filter((o, i) => s[i].x === c.x && s[i].z === c.z); }, usedPins = () => new Set(links.filter(live).flatMap(l => (l.b ? [l.a, l.b] : [l.a])));
 const isIdle = (q, used = usedPins()) => !q.part.stock && !q.part.flag && !q.part.spec.via && (saysNC(q) || !!q.part.idle?.length && atSpot(q).some(o => q.part.idle.includes(q.part.pins.indexOf(o)))) && !atSpot(q).some(o => used.has(o));
 function setIdle(q, on) { const p = q.part, here = atSpot(q).map(o => p.pins.indexOf(o)), rest = (p.idle ?? []).filter(i => !here.includes(i)); p.idle = on ? [...rest, here[0]].sort((a, b) => a - b) : rest; }
-const OVAL = { w: 9.6, h: 4.8, out: 5, face: null, rim: null, mat: null }; // DNC, for a pin that stays empty: as tall as a port, with letters the same size, and its front where a port's would be (out: that far past the tip)
-function ovalMesh(way, inner) { // way: which side the pin comes in on. inner: how much of the pin to gray, back from its tip
-  if (!OVAL.face) {
-    const pill = (path, g) => { const r = OVAL.h / 2 + g, a = OVAL.w / 2 - OVAL.h / 2; path.absarc(a, 0, r, -Math.PI / 2, Math.PI / 2, false); path.absarc(-a, 0, r, Math.PI / 2, Math.PI * 1.5, false); path.closePath(); return path; };
-    const rim = pill(new THREE.Shape(), 0.19); rim.holes.push(pill(new THREE.Path(), -0.19));
-    OVAL.face = new THREE.ShapeGeometry(pill(new THREE.Shape(), 0), 16).rotateX(-Math.PI / 2); OVAL.rim = new THREE.ShapeGeometry(rim, 16).rotateX(-Math.PI / 2); OVAL.mat = inDark(flatMat('#5d6970'));
-  }
-  const g = new THREE.Group(), face = new THREE.Mesh(OVAL.face, sheetFace.material), rim = new THREE.Mesh(OVAL.rim, OVAL.mat), word = text('DNC', 2.8, 0, 0, 0, '#5d6970'), line = new THREE.Mesh(inkGeometry([[-way * OVAL.w / 2, 0, -way * (OVAL.w / 2 + OVAL.out + inner), 0]], 0.42), OVAL.mat);
-  face.position.y = 0.14; rim.position.y = word.position.y = 0.15; line.position.y = 0.145; g.add(face, rim, word, line); return g; // over the pin, under any wire
+let dncInk = null; const dncMat = () => dncInk ??= inDark(flatMat(DNC_GRAY));
+function newTag(q, i) { // everything a port has, except that no wire can end on it
+  const host = q.part, t = { id: `n${host.id}.${i}`, flag: 'dnc', of: q, i, net: 'DNC', spec: { kind: 'flag', ref: 'DNC' }, onBoard: true, team: 0 }; t.pins = [{ n: '1', part: t }]; t.link = { a: q, b: t.pins[0], shown: true, wire: null };
+  addSymbol(t); t.sym.placed = true; t.sym.ink.color.set(DNC_GRAY); t.line = new THREE.Mesh(new THREE.BufferGeometry(), dncMat()); t.line.position.y = 0.145; sheet.add(t.line); return t;
 }
-function drawIdle(p, used) { // a gray line to a gray oval that says DNC, reading along the pin. Wires go round it (see covers)
+const usualTag = q => { const e = symPin(q); return { x: e.x + e.dx * 10, z: e.z + e.dz * 10, turn: [0, 1, 2, 3].find(t => { const [x, z] = rot(t, 1, 0); return Math.round(x) === Math.round(e.dx) && Math.round(z) === Math.round(e.dz); }) ?? 0 }; }; // its front where a port's would be
+function syncTags() { // one for each pin that stays empty. Moved by hand, it keeps its place beside the part (p.dnc: how far off, as if the part weren't turned); otherwise it's at the end of its pin
+  tags.splice(0, Infinity, ...idlePins().map(q => { const p = q.part, i = p.pins.indexOf(q); p.tags ??= new Map(); if (!p.tags.has(i)) p.tags.set(i, newTag(q, i)); return p.tags.get(i); }));
+  for (const t of tags) {
+    const p = t.of.part, s = t.sym, h = p.sym, u = usualTag(t.of), same = o => Math.abs(o.x - s.x) < 0.01 && Math.abs(o.z - s.z) < 0.01 && o.turn === s.turn;
+    if (t.was && !same(t.was)) { if (same(u)) { if (p.dnc) delete p.dnc[t.i]; } else { const [x, z] = rot(mod4(4 - h.turn), s.x - h.x, s.z - h.z); (p.dnc ??= {})[t.i] = [x, z, mod4(s.turn - h.turn)]; } } // someone moved or turned it
+    const o = p.dnc?.[t.i], [x, z] = o ? rot(h.turn, o[0], o[1]) : [0, 0], to = o ? { x: h.x + x, z: h.z + z, turn: mod4(o[2] + h.turn) } : u;
+    s.page = h.page; s.placed = h.placed; if (to.turn !== s.turn) { s.turn = to.turn; drawSymbol(t); } s.x = to.x; s.z = to.z; t.was = to; t.moved = !!o;
+  }
+  for (const p of parts) if (p.tags) for (const t of p.tags.values()) if (!tags.includes(t)) { t.sym.group.visible = t.line.visible = false; t.was = null; picked.parts.delete(t); }
+}
+function drawTags() { // the line from the pin: straight, or the way a wire would go once it has been moved
+  for (const t of tags) {
+    const l = t.link, on = onPage(t) && t.sym.placed; t.sym.group.visible = t.line.visible = on; t.sym.group.position.set(t.sym.x, 0, t.sym.z); if (!t.sym.placed) continue;
+    const sig = t.moved ? wireSig(l) : `${xz(symPin(t.of))};${xz(symPin(t.pins[0]))}`; if (sig === l.wsig) continue; l.wsig = sig; l.wire = t.moved ? routeWire(l) : [t.of, t.pins[0]].map(q => { const e = symPin(q); return { x: e.x, z: e.z }; });
+    t.line.geometry.dispose(); t.line.geometry = inkGeometry(l.wire.slice(1).map((q, i) => [l.wire[i].x, l.wire[i].z, q.x, q.z]), 0.42);
+  }
+}
+function untag(t) { const p = t.of.part; if (p.dnc) delete p.dnc[t.i]; t.was = null; if (!saysNC(t.of)) setIdle(t.of, false); } // a pin the datasheet calls NC keeps its DNC, back at the end of the pin
+function drawIdle(p, used) { // the pin itself is gray too, all the way to its DNC
   if (p.stock || p.flag || p.spec.via || !((p.bare ??= p.pins.some(saysNC)) || p.idle?.length || p.sym.nc?.size)) return; const s = p.sym; s.nc ??= new Map(); used ??= usedPins();
   p.pins.forEach((q, i) => {
     const c = s.pins[i], on = atSpot(q)[0] === q && isIdle(q, used); let m = s.nc.get(i); if (!on) { if (m) m.visible = false; return; }
-    if (!m) { const far = OVAL.out + OVAL.w / 2; s.nc.set(i, m = ovalMesh(Math.round(c.dx || -c.dz), s.names?.length ? 5 : 3)); m.position.set(c.x + c.dx * far, 0, c.z + c.dz * far); if (Math.round(c.dz)) m.rotation.y = Math.PI / 2; s.group.add(m); } m.visible = true; // a small part has shorter pins
+    if (!m) { const k = s.names?.length ? 5 : 3; s.nc.set(i, m = new THREE.Mesh(inkGeometry([[c.x - c.dx * k, c.z - c.dz * k, c.x, c.z]], 0.42), dncMat())); m.position.y = 0.145; s.group.add(m); } m.visible = true; // a small part has shorter pins
   });
 }
-const ovalBox = e => { const a = 0.5, b = OVAL.out + OVAL.w + 0.3, h = OVAL.h / 2 + 0.1; return e.dx ? { x0: e.x + Math.min(e.dx * a, e.dx * b), x1: e.x + Math.max(e.dx * a, e.dx * b), z0: e.z - h, z1: e.z + h } : { x0: e.x - h, x1: e.x + h, z0: e.z + Math.min(e.dz * a, e.dz * b), z1: e.z + Math.max(e.dz * a, e.dz * b) }; };
+const tagBox = t => { const s = t.sym, e = symPin(t.pins[0]), o = t.moved ? e : symPin(t.of), k = t.moved ? 0 : 0.5, ex = o.x - e.dx * k, ez = o.z - e.dz * k; return { x0: Math.min(s.x - s.w / 2, ex), x1: Math.max(s.x + s.w / 2, ex), z0: Math.min(s.z - s.h / 2, ez), z1: Math.max(s.z + s.h / 2, ez) }; };
 function idlePins() { const used = usedPins(); return parts.filter(p => p.onBoard && !p.stock && !p.spec.via && (p.idle?.length || (p.bare ??= p.pins.some(saysNC)))).flatMap(p => p.pins.filter(q => atSpot(q)[0] === q && isIdle(q, used))); }
 function clearOvals(list) { // power, ground and port symbols that would sit under a DNC move to the nearest free spot. So does a small part, with the symbols that are only its own
-  const pins = idlePins().filter(q => q.part.sym.placed); if (!pins.length) return;
+  syncTags(); const still = tags.filter(t => t.sym.placed && !t.moved); if (!still.length) return; // one you moved yourself is where you want it
   const hit = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.z0 < b.z1 && a.z1 > b.z0, [w, h] = sheetSize(), m = SHEET.margin, g = SHEET.step;
   const box = (f, x = f.sym.x, z = f.sym.z) => { const s = f.sym, r = s.pins.map(c => [x + c.x, z + c.z]), tall = f.flag === 'port' ? 2.35 : s.h / 2; return { x0: Math.min(x - s.w / 2, ...r.map(c => c[0])), x1: Math.max(x + s.w / 2, ...r.map(c => c[0])), z0: Math.min(z - tall, ...r.map(c => c[1])), z1: Math.max(z + tall, ...r.map(c => c[1])) }; };
   for (const f of list) if (f.sym.placed && (f.flag || (f.onBoard && !f.spec.via && f.pins.length < 4))) {
-    const ovals = pins.filter(q => q.part !== f && q.part.sym.page === f.sym.page).map(q => ovalBox(symPin(q))); if (!ovals.some(o => hit(o, box(f)))) continue;
+    const ovals = still.filter(t => t.of.part !== f && t.sym.page === f.sym.page).map(tagBox); if (!ovals.some(o => hit(o, box(f)))) continue;
     const own = f.flag ? [] : flags.filter(o => { const on = links.filter(l => l.b && (l.a.part === o || l.b.part === o)); return on.length && o.sym.page === f.sym.page && on.every(l => l.a.part === f || l.b.part === f); }), set = [f, ...own];
-    const near = symbols().filter(o => !set.includes(o) && o.sym.placed && o.sym.page === f.sym.page && (o.flag || o.onBoard) && !o.spec.via).map(o => { const b = box(o), k = o.flag ? 0 : 1; return { x0: b.x0 - k, x1: b.x1 + k, z0: b.z0 - k, z1: b.z1 + k }; }); let best = null, bc = 1e9;
+    const near = symbols().filter(o => !set.includes(o) && o.flag !== 'dnc' && o.sym.placed && o.sym.page === f.sym.page && (o.flag || o.onBoard) && !o.spec.via).map(o => { const b = box(o), k = o.flag ? 0 : 1; return { x0: b.x0 - k, x1: b.x1 + k, z0: b.z0 - k, z1: b.z1 + k }; }); let best = null, bc = 1e9;
     for (let i = -16; i <= 16; i++) for (let j = -16; j <= 16; j++) { const c = Math.hypot(i, j); if (c >= bc) continue; if (set.every(o => { const b = box(o, o.sym.x + i * g, o.sym.z + j * g); return b.x0 > SHEET.left + m && b.x1 < SHEET.left + w - m && b.z0 > SHEET.z - h / 2 + m && b.z1 < SHEET.z + h / 2 - m && ![...ovals, ...near].some(o => hit(o, b)); })) { bc = c; best = [i, j]; } }
     if (best) for (const o of set) { o.sym.x += best[0] * g; o.sym.z += best[1] * g; }
   }
 }
 const symPin = q => { const s = q.part.sym, i = s.pins[q.part.pins.indexOf(q)]; return { x: s.x + i.x, z: s.z + i.z, dx: i.dx, dz: i.dz }; };
-const reachOf = s => { const m = s.pins.reduce((m, q) => ({ x: Math.max(m.x, Math.abs(q.x)), z: Math.max(m.z, Math.abs(q.z)) }), { x: s.w / 2, z: s.h / 2 }); for (const [i, n] of s.nc ?? []) if (n.visible) { const c = s.pins[i], k = OVAL.out + OVAL.w; m.x = Math.max(m.x, Math.abs(c.x + c.dx * k)); m.z = Math.max(m.z, Math.abs(c.z + c.dz * k)); } return m; };
+const reachOf = s => { const m = s.pins.reduce((m, q) => ({ x: Math.max(m.x, Math.abs(q.x)), z: Math.max(m.z, Math.abs(q.z)) }), { x: s.w / 2, z: s.h / 2 }); for (const [i, n] of s.nc ?? []) if (n.visible) { const c = s.pins[i], k = 15; m.x = Math.max(m.x, Math.abs(c.x + c.dx * k)); m.z = Math.max(m.z, Math.abs(c.z + c.dz * k)); } return m; };
 function keepOnSheet(p) {
   const s = p.sym, r = reachOf(s), [w, h] = sheetSize(), g = SHEET.step;
   const lo = (v) => Math.ceil(v / g) * g, hi = v => Math.floor(v / g) * g, m = SHEET.margin;
@@ -2393,12 +2413,11 @@ function routeWire(l) { // shortest tidy path on the 2.5 mm grid, around symbols
     const s = p.sym;
     for (let x = snapS(s.x - s.w / 2 - 5); x <= s.x + s.w / 2 + 5; x += g) for (let z = snapS(s.z - s.h / 2 - 5); z <= s.z + s.h / 2 + 5; z += g) {
       const c = cell(x, z), ox = Math.abs(x - s.x) - s.w / 2, oz = Math.abs(z - s.z) - s.h / 2;
-      if (c >= 0) extra[c] += Math.max(ox, oz) < (p.flag ? -0.1 : 0.1) ? 1000 : 1.5; // inside the body, or squeezing past its label
+      if (c >= 0) extra[c] += Math.max(ox, oz) < (p.flag && p.flag !== 'dnc' ? -0.1 : 0.1) ? 1000 : 1.5; // inside the body, or squeezing past its label
     }
     for (const q of p.pins) { const e = symPin(q); for (const k of [0, 1]) { const c = cell(e.x - e.dx * k * g, e.z - e.dz * k * g); if (c >= 0 && q !== l.a && q !== l.b) extra[c] += k || !mine(q) ? 200 : 0; } }
   }
-  for (const q of covers) if (q.part.sym.page === on && q.part.sym.placed) { const e = symPin(q); for (let k = 1; k <= 6; k++) for (const s of k > 1 && k < 6 ? [-1, 0, 1] : [0]) { const c = cell(e.x + (e.dx * k + e.dz * s) * g, e.z + (e.dz * k + e.dx * s) * g); if (c >= 0) extra[c] += s ? 12 : 60; } }
-  for (const k of links) if (k !== l && k.shown && k.wire && k.a.part.sym.page === on && together(k) && !mine(k.a)) for (let i = 1; i < k.wire.length; i++) {
+  for (const k of [...links, ...tags.map(t => t.link)]) if (k !== l && k.shown && k.wire && k.a.part.sym.page === on && together(k) && !mine(k.a)) for (let i = 1; i < k.wire.length; i++) {
     const p = k.wire[i - 1], q = k.wire[i], n = Math.round(Math.hypot(q.x - p.x, q.z - p.z) / g), flat = Math.abs(p.z - q.z) < 0.01 ? 0 : 1;
     for (let t = 0; t <= n; t++) { const c = cell(p.x + (q.x - p.x) * t / (n || 1), p.z + (q.z - p.z) * t / (n || 1)); if (c >= 0) along[flat][c] = 1; }
   }
@@ -2466,7 +2485,7 @@ const traceSig = l => `${xz(boardEnd(l, 'a'))};${xz(boardEnd(l, 'b'))};${l.vias.
 // Both parts are off the board but still sitting exactly as their trace was drawn.
 const whole = l => l.routed && !!l.path && !l.a.part.onBoard && !l.b.part.onBoard && l.sig === traceSig(l);
 function kitPath(l) { const t = TRAYS[l.a.part.spec.tray], [dx, dz] = kitOffset(l.a.part), k = kitOf(l.a.part), ox = k.origin[0] + dx, oz = k.origin[1] + dz, [, , , , , path, on = [0]] = k.traces[l.kit]; l.path = path.map(([x, z, via]) => ({ x: t.x + ox + x, z: t.z + oz + z, ...(via ? { via: true } : {}) })); l.vias = l.path.slice(1, -1).map(q => ({ ...q })); l.on = [...on]; l.sig = traceSig(l); }
-const paperSigs = {}; let covers = []; // the pins under a DNC cover: wires keep off the cover
+const paperSigs = {};
 const wireSig = l => `${paperSigs[l.a.part.sym.page]};${xz(symPin(l.a))};${l.b ? xz(symPin(l.b)) : xz(l.end)};${l.a.part.sym.turn};${l.b?.part.sym.turn}`;
 const drawKey = l => `${l.round}${l.w};${l.on};${drills(l).map(v => Object.values(viaSize(l, v)))};${!!l.boxed}`;
 function joinGeometry(list) { // several pieces in one mesh, each with its own material slot
@@ -2601,8 +2620,8 @@ function update() {
     p.sym.group.visible = onPage(p);
     p.sym.group.position.set(p.sym.x, 0, p.sym.z);
   }
-  if (act?.type !== 'sym') covers = idlePins();
-  if (act?.type !== 'sym') for (const q of schematics()) paperSigs[q.id] = covers.filter(c => c.part.sym.page === q.id).map(c => xz(symPin(c))).join() + '|' + symbols().map(p => (p.onBoard && p.sym.page === q.id ? xz(p.sym) + p.sym.turn + (p.flag ? p.sym.w : '') : '')).join() + paper.size + paper.wide;
+  syncTags();
+  if (act?.type !== 'sym') for (const q of schematics()) paperSigs[q.id] = symbols().map(p => (p.onBoard && p.sym.page === q.id ? xz(p.sym) + p.sym.turn + (p.flag ? p.sym.w : '') : '')).join() + paper.size + paper.wide;
   refreshNets();
   const seen = groups([]), copper = groups(links.filter(l => live(l) && l.routed)); rats = [];
   for (const l of links) if (!l.quiet) l.shown = live(l) && seen.join(l); // extra parallel traces don't need a second wire
@@ -2629,7 +2648,7 @@ function update() {
     }
     if (l.inkLine) l.inkLine.visible = wireOn && onPage(l.a.part);
   }
-  drawJoints(); { const used = usedPins(); for (const p of parts) drawIdle(p, used); }
+  drawTags(); drawJoints(); { const used = usedPins(); for (const p of parts) drawIdle(p, used); }
   if (flags.length) { // whatever shares a name still has to meet on the board: the shortest lines that would do it
     const named = new Map(flags.map(f => [nets.find(f.pins[0]), []])), met = groups(links.filter(l => live(l) && !onPaper(l))), dye = new Map(links.filter(live).map(l => [nets.find(l.a), inkOf(l)])); kin = groups(links.filter(l => live(l) && !onPaper(l)));
     for (const p of parts) if (p.onBoard) for (const q of p.pins) named.get(nets.find(q))?.push([q, padRect(q)]);
@@ -2668,7 +2687,7 @@ function update() {
 const history = []; let hist = -1;
 const yours = () => parts;
 const save = () => JSON.stringify({
-  v: 9, parts: yours().map(p => [p.id, p.lab, p.sym.lab, p.x, p.z, p.turn, p.onBoard, p.snapped, p.sym.x, p.sym.z, p.sym.turn, p.sym.placed, p.spec.ref, p.value, p.tint, p.team, { under: p.under, page: p.sym.page, ...(p.drawer ? { drawer: p.drawer.id } : {}), ...(p.slot ? {} : { slot: false }), ...(p.dial !== undefined ? { dial: p.dial } : {}), ...(p.clicks ? { clicks: p.clicks } : {}), ...(p.idle?.length ? { idle: [...p.idle] } : {}), ...(p.stick?.some(Boolean) ? { stick: p.stick } : {}), ...(p.held ? { held: true } : {}), ...(p.blown ? { blown: true } : {}), ...(p.out ? { out: true } : {}), ...(p.live ? { live: { ...p.live } } : {}), ...(p.web ? { web: p.web } : {}), ...(p.spec.port ? { over: p.over, cable: p.cable, cut: p.cut } : {}) }]),
+  v: 9, parts: yours().map(p => [p.id, p.lab, p.sym.lab, p.x, p.z, p.turn, p.onBoard, p.snapped, p.sym.x, p.sym.z, p.sym.turn, p.sym.placed, p.spec.ref, p.value, p.tint, p.team, { under: p.under, page: p.sym.page, ...(p.drawer ? { drawer: p.drawer.id } : {}), ...(p.slot ? {} : { slot: false }), ...(p.dial !== undefined ? { dial: p.dial } : {}), ...(p.clicks ? { clicks: p.clicks } : {}), ...(p.idle?.length ? { idle: [...p.idle] } : {}), ...(p.dnc && Object.keys(p.dnc).length ? { dnc: p.dnc } : {}), ...(p.stick?.some(Boolean) ? { stick: p.stick } : {}), ...(p.held ? { held: true } : {}), ...(p.blown ? { blown: true } : {}), ...(p.out ? { out: true } : {}), ...(p.live ? { live: { ...p.live } } : {}), ...(p.web ? { web: p.web } : {}), ...(p.spec.port ? { over: p.over, cable: p.cable, cut: p.cut } : {}) }]),
   links: links.filter(l => !l.a.part.stock).map(l => ({ a: [l.a.part.id, l.a.part.pins.indexOf(l.a)], b: [l.b.part.id, l.b.part.pins.indexOf(l.b)], routed: l.routed, vias: l.vias, on: l.on, w: l.w, round: l.round, color: l.color, tint: l.tint ?? null, path: l.path, wire: l.wire, hand: l.hand, key: l.key, auto: l.auto, sig: l.sig, wsig: l.wsig, stay: l.stay, kit: l.kit, quiet: !!l.quiet })),
   pages, flags: flags.map(f => ({ id: f.id, kind: f.flag, name: f.spec.ref, page: f.sym.page, x: f.sym.x, z: f.sym.z, turn: f.sym.turn, placed: f.sym.placed, ...(f.team ? { team: f.team } : {}), ...(f.kit !== undefined ? { kit: f.kit } : {}) })),
   things: { trays: Object.fromEntries(TRAYS.filter(inUse).map(t => [t.id, [t.x, t.z, t.out ? 1 : 0, t.drawer.id, ...(ownTray(t) ? [t.w, t.d, t.name] : t.w !== t.w0 || t.d !== t.d0 ? [t.w, t.d] : [])]])), copies: Object.fromEntries(TRAYS.filter(t => t.of && inUse(t)).map(t => [t.id, t.of])), drawers: DRAWERS.map(D => [D.id, D.name, D.table, D.color]), benches: [SIDE.l, SIDE.r], box: [CARTON.x, CARTON.z], paper: [SHEET.shift, SHEET.shiftZ], disk: [DISK.x, DISK.z], ruler: [RULER.x, RULER.z, RULER.turn], tiny: [TINY.x, TINY.z, TINY.turn], meter: [METER.x, METER.z, ...(METER.up ? [1] : [])], psu: [PSU.x, PSU.z, PSU.v, PSU.i, PSU.on ? 1 : 0, PSU.own ? 1 : 0, refOf(PSU.red), refOf(PSU.black)], probe: [METER.mode, refOf(METER.red), refOf(METER.black)], hung: [...HUNG].filter(k => !k.startsWith('decor')).sort(), decor: DECOR.map(O => [O.id, O.kind, O.x, O.z, O.level, O.turn, HUNG.has('decor' + O.id) ? 1 : 0]), sbox: { ...SBOX }, stencils: STENCILS.map(s => [s.side, s.x, s.z, s.on ? 1 : 0]), case: { x0: CASE.x0, x1: CASE.x1, z0: CASE.z0, z1: CASE.z1, h: CASE.h, color: CASE.color, open: CASE.open, own: CASE.own, ownH: CASE.ownH }, mounts: MOUNTS.filter(m => !m.stock).map(m => [m.x, m.z, m.len, m.hole, m.kind === 'snap' ? 1 : 0]), lid: { ...LID }, pi: { ...PI, noHole: [...PI.noHole], cables: [...PI.cables] } },
@@ -2685,7 +2704,7 @@ function shareColors() { // one connection has one color, on every page. Where t
   for (const l of all) l.tint = mine.get(of(l));
   const tinted = new Map(all.map(l => [of(l), inkOf(l)])); for (const f of flags) f.tint = tinted.get(nets.find(f.pins[0])) ?? null;
 }
-function commit() { wake(); { const used = parts.some(p => p.idle?.length) && usedPins(); if (used) for (const p of parts) if (p.idle?.length) p.idle = p.idle.filter(i => !atSpot(p.pins[i]).some(q => used.has(q))); } viaWires(); seat(); boxFollows(); circuitPages(); for (const f of flags) f.net = f.spec.ref; update(); shareColors(); freeSpots(); simSync(); const s = save(); if (s !== history[hist]) { history.splice(++hist, Infinity, s); newEntry(); linkSoon(); } paintDisk(); }
+function commit() { wake(); { const used = parts.some(p => p.idle?.length) && usedPins(); if (used) for (const p of parts) if (p.idle?.length) p.idle = p.idle.filter(i => !atSpot(p.pins[i]).some(q => used.has(q))); for (const p of parts) if (p.dnc) for (const i in p.dnc) if (!isIdle(p.pins[i])) delete p.dnc[i]; } viaWires(); seat(); boxFollows(); circuitPages(); for (const f of flags) f.net = f.spec.ref; update(); shareColors(); freeSpots(); simSync(); const s = save(); if (s !== history[hist]) { history.splice(++hist, Infinity, s); newEntry(); linkSoon(); } paintDisk(); }
 function restore(s) {
   const d = JSON.parse(s);
   links.forEach(forget); worldSig = checkSig = ''; // recheck every trace
@@ -2694,7 +2713,7 @@ function restore(s) {
   parts.splice(0, Infinity, ...back); for (const p of back) p.group.visible = true;
   flags.forEach(park); flags.splice(0, Infinity, ...(d.flags ?? []).map(o => { const f = byId.get(o.id); f.flag = o.kind; f.net = f.spec.ref = o.name; f.team = o.team ?? 0; f.kit = o.kit; Object.assign(f.sym, { page: o.page, x: o.x, z: o.z, turn: o.turn, placed: o.placed }); drawSymbol(f); return f; }));
   pages.splice(0, Infinity, ...(d.pages ?? freshPages())); if (!pageNow()) page = 1;
-  for (const p of picked.parts) if (!back.includes(p) && !flags.includes(p)) picked.parts.delete(p);
+  for (const p of picked.parts) if (!back.includes(p) && !flags.includes(p) && !(p.flag === 'dnc' && back.includes(p.of.part))) picked.parts.delete(p);
   for (const q of picked.pins) if (!back.includes(q.part) && !flags.includes(q.part)) picked.pins.delete(q);
   { const { showColors, ...b } = d.board; Object.assign(BOARD, b); BOARD.glow = b.glow === true; wireLight.value = BOARD.glow ? 1 : anyLight.value; BOARD.paint = b.paint ?? (showColors === false ? 'copper' : 'sim'); } BOARD.holes ??= [0, 1, 2, 3].map(c => ({ id: c, c, s: 'M2.5' })); shapeBoard();
   const older = !d.things.mounts, lidless = !d.things.lid, piless = !d.things.pi; // saved before there were mounts, a ruler and a project box
@@ -2702,7 +2721,7 @@ function restore(s) {
   [SIDE.l, SIDE.r] = d.things.benches; setDrawers(d.things.drawers); for (const [id, of] of Object.entries(d.things.copies)) copyTray(of, [], id); for (const t of TRAYS) { if (t.of && !d.things.copies[t.id]) { if (inUse(t)) dropTray(t); continue; } const [x, z, out, id, w, deep, name] = (d.v >= 4 && d.things.trays[t.id]) || START.trays[t.id]; sizeTray(t, w ?? t.w0, deep ?? t.d0, name ?? t.name); const D = DRAWERS.find(D => D.id === id); if (D || out) putTray(t, x, z, out, D ?? HOME.get(t) ?? AWAY); else sendHome(t); } [RULER.x, RULER.z, RULER.turn] = d.things.ruler; [TINY.x, TINY.z, TINY.turn] = d.things.tiny; [METER.x, METER.z] = d.things.meter; METER.up = !!d.things.meter[2]; HUNG.clear(); for (const k of d.things.hung) HUNG.add(k); setDecor(d.things.decor); [PSU.x, PSU.z, PSU.v, PSU.i] = d.things.psu; PSU.on = !!d.things.psu[4]; PSU.own = !!d.things.psu[5]; if (noPsu) HUNG.add('psu'); Object.assign(SBOX, d.things.sbox); setStencils(d.things.stencils); { const c = d.things.case; Object.assign(CASE, { open: false, own: !(c.x1 - c.x0 === 70 && c.z1 - c.z0 === 50), ownH: c.h !== 25 }, c); } Object.assign(PI, d.things.pi, { noHole: [...d.things.pi.noHole], cables: [...d.things.pi.cables] }); Object.assign(LID, d.things.lid); syncPi(); setLid(LID.on); setMounts(d.things.mounts); [CARTON.x, CARTON.z] = d.things.box; [SHEET.shift, SHEET.shiftZ] = d.things.paper; [DISK.x, DISK.z] = d.things.disk;
   back.forEach((p, i) => {
     let turnTo, more;
-    [, p.lab, p.sym.lab, p.x, p.z, turnTo, p.onBoard, p.snapped, p.sym.x, p.sym.z, p.sym.turn, p.sym.placed, p.spec.ref, p.value, p.tint, p.team, more] = d.parts[i]; const { page: on = 1, ...rest } = more ?? {}; p.sym.page = on; Object.assign(p, { under: false, drawer: null, web: null, slot: true, dial: undefined, clicks: 0, idle: null, stick: null, held: false, blown: false, out: false, live: null }, p.spec.port && { over: p.spec.over, cable: false, cut: true }, rest); if (p.drawer) p.drawer = DRAWERS.find(D => D.id === p.drawer) ?? null;
+    [, p.lab, p.sym.lab, p.x, p.z, turnTo, p.onBoard, p.snapped, p.sym.x, p.sym.z, p.sym.turn, p.sym.placed, p.spec.ref, p.value, p.tint, p.team, more] = d.parts[i]; const { page: on = 1, ...rest } = more ?? {}; p.sym.page = on; Object.assign(p, { under: false, drawer: null, web: null, slot: true, dial: undefined, clicks: 0, idle: null, dnc: null, stick: null, held: false, blown: false, out: false, live: null }, p.spec.port && { over: p.spec.over, cable: false, cut: true }, rest); if (p.drawer) p.drawer = DRAWERS.find(D => D.id === p.drawer) ?? null;
     p.turn = turnTo;
     drawNames(p);
   });
@@ -2785,7 +2804,7 @@ function nearestPad(at, slackPx, only) {
 function nearestPin(at, slackPx) {
   let best = null, bd = Math.max(1.4, slackPx / pxPerMm(at.dist));
   if (bd > 2.4) bd = 2.4; // pins are 5 mm apart
-  for (const p of symbols()) if (onPage(p)) for (const q of p.pins) { const s = symPin(q), d = Math.hypot(at.x - s.x, at.z - s.z); if (d < bd) { bd = d; best = q; } }
+  for (const p of symbols()) if (onPage(p) && p.flag !== 'dnc') for (const q of p.pins) { const s = symPin(q), d = Math.hypot(at.x - s.x, at.z - s.z); if (d < bd) { bd = d; best = q; } }
   return best;
 }
 const noParts = () => hid.has('parts'); // are the parts on the board out of sight?
@@ -2872,8 +2891,7 @@ function pickAny() {
   if (q) return { kind: 'pin', pin: q };
   const name = pickLabel(s, true);
   if (name) return name;
-  for (const p of [...flags, ...parts]) if (onPage(p) && Math.abs(s.x - p.sym.x) < p.sym.w / 2 + 1 && Math.abs(s.z - p.sym.z) < p.sym.h / 2 + 1) return { kind: 'sym', p, at: s };
-  for (const c of covers) if (onPage(c.part)) { const b = ovalBox(symPin(c)); if (s.x > b.x0 && s.x < b.x1 && s.z > b.z0 && s.z < b.z1) return { kind: 'pin', pin: c }; } // DNC stands for its pin
+  for (const p of [...flags, ...tags, ...parts]) if (onPage(p) && Math.abs(s.x - p.sym.x) < p.sym.w / 2 + 1 && Math.abs(s.z - p.sym.z) < p.sym.h / 2 + 1) return { kind: 'sym', p, at: s };
   let w = null, wd = Math.max(1, 5 / pxPerMm(s.dist));
   for (const l of links) if (l.shown && l.wire && l.inkLine?.visible) { const d = pathPoint(l.wire, s.x, s.z).d; if (d < wd) { wd = d; w = l; } }
   return w ? { kind: 'wire', l: w, at: s } : { kind: 'paper' };
@@ -3012,8 +3030,8 @@ function drop() {
   if (a.moved && a.type === 'move') { for (const t of [a.what, ...a.more.map(m => m.o)]) if (!(t === THINGS[0] && hatOn()) && !t.S?.on) settle(t, 1); if (hatOn()) makeRoom(THINGS[0]); if (a.start && THINGS.some(o => o !== a.what && zoneOf(o) === zoneOf(a.what) && o.kind !== 'ruler' && touching(a.what.rect(), o.rect(), 0))) { putTray(a.what.tray, ...a.start); nudge('There’s no room for it there'); } } // on the Pi it stays put, and what it hangs over gives way
   if (a.type === 'move' || a.type === 'edge' || a.type === 'hole' || a.type === 'case') { THINGS.forEach(t => { t.cargo = null; }); arrange(); }
   if (a.moved && a.type === 'part') { const set = a.group ? a.group.items.map(i => i.p) : [a.p]; for (const l of links) if (l.routed && l.auto && live(l) && set.includes(l.a.part) !== set.includes(l.b.part)) { const w = newLink(l.a, l.b, true).w; if (l.w < w - 1e-6) { l.w = w; l.sig = ''; } } }
-  if (a.moved && a.type === 'sym') for (const f of a.group ? a.group.items.map(i => i.p) : [a.p]) if (f.flag) { // dropped with its end on a pin: that connects it
-    const s = symPin(f.pins[0]), q = symbols().filter(p => p !== f && onPage(p) && !picked.parts.has(p)).flatMap(p => p.pins).find(q => { const r = symPin(q); return Math.hypot(r.x - s.x, r.z - s.z) < 1; }); if (q) connect(f.pins[0], q, false);
+  if (a.moved && a.type === 'sym') for (const f of a.group ? a.group.items.map(i => i.p) : [a.p]) if (f.flag && f.flag !== 'dnc') { // dropped with its end on a pin: that connects it
+    const s = symPin(f.pins[0]), q = symbols().filter(p => p !== f && p.flag !== 'dnc' && onPage(p) && !picked.parts.has(p)).flatMap(p => p.pins).find(q => { const r = symPin(q); return Math.hypot(r.x - s.x, r.z - s.z) < 1; }); if (q) connect(f.pins[0], q, false);
   }
   if (a.moved) tidyLoose();
   if (a.type === 'trace' && a.via) { update(); relax(a.l); a.l.sig = traceSig(a.l); }
@@ -3164,6 +3182,7 @@ function turnGroup(a) { // a quarter turn around the middle of the group
 function nextRef(ref) { const base = ref.replace(/\d+$/, '') || 'X', used = new Set(yours().map(p => p.spec.ref.toLowerCase())); let n = 1; while (used.has((base + n).toLowerCase())) n++; return base + n; }
 function park(p) { for (const o of [p.group, p.pads, p.label, p.ring, p.shade, p.sym.group]) if (o) o.visible = false; }
 function deleteParts(list) {
+  for (const t of list) if (t.flag === 'dnc') { picked.parts.delete(t); if (!list.includes(t.of.part)) untag(t); } list = list.filter(p => p.flag !== 'dnc');
   for (const f of flags) if (f.team && !list.includes(f) && list.some(p => p.team === f.team) && !parts.some(p => p.team === f.team && !list.includes(p))) list = [...list, f]; // the last of its circuit is going
   links.filter(l => list.includes(l.a.part) || list.includes(l.b.part)).forEach(disconnect);
   for (const p of list) { const from = p.flag ? flags : parts; from.splice(from.indexOf(p), 1); picked.parts.delete(p); p.pins.forEach(q => picked.pins.delete(q)); park(p); }
@@ -3227,7 +3246,7 @@ function copyParts(src, how = 'beside', inner = (made4.get(src[0]?.stock && kitO
   for (const q of src) {
     const p = newPart({ ...q.spec, ref: nextRef(q.spec.ref) });
     addSymbol(p); addExtras(p); addRing(p); parts.push(p); twin.set(q, p);
-    Object.assign(p, { value: q.value, tint: q.tint, dial: q.dial, clicks: q.clicks, idle: q.idle && [...q.idle], stick: q.stick && [...q.stick], held: q.held, out: q.out, live: q.stock && q.spec.gives ? { v: q.spec.gives, flip: false } : q.live && { ...q.live }, web: q.web && { ...q.web }, lab: { ...q.lab }, over: q.over, cable: q.cable || !!(q.stock && q.spec.gives), cut: q.cut, slot: q.slot }); p.sym.lab = { ...q.sym.lab }; p.sym.turn = q.sym.turn; if (how === 'beside' && q.onBoard) p.sym.page = q.sym.page; if (own.has(q.team)) p.sym.page = own.get(q.team);
+    Object.assign(p, { value: q.value, tint: q.tint, dial: q.dial, clicks: q.clicks, idle: q.idle && [...q.idle], dnc: q.dnc && structuredClone(q.dnc), stick: q.stick && [...q.stick], held: q.held, out: q.out, live: q.stock && q.spec.gives ? { v: q.spec.gives, flip: false } : q.live && { ...q.live }, web: q.web && { ...q.web }, lab: { ...q.lab }, over: q.over, cable: q.cable || !!(q.stock && q.spec.gives), cut: q.cut, slot: q.slot }); p.sym.lab = { ...q.sym.lab }; p.sym.turn = q.sym.turn; if (how === 'beside' && q.onBoard) p.sym.page = q.sym.page; if (own.has(q.team)) p.sym.page = own.get(q.team);
     if (q.team) { if (!teams.has(q.team)) teams.set(q.team, ++team); p.team = teams.get(q.team); }
     if (q.stock) p.group.position.set(q.x, trayY(TRAYS[q.spec.tray]) + TRAY_FLOOR, q.z); else p.group.position.copy(q.group.position);
     Object.assign(p, { x: q.x, z: q.z, turn: q.turn, angle: q.angle, roll: q.roll });
@@ -3900,6 +3919,9 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
     finder();
     row('', [['Show on the board', null, () => { closeMenu(); clearPicked(); for (const p of l) picked.parts.add(p); zoomTo({ kind: 'board' }); wake(); }]]);
     everywhere();
+  } else if (h.kind === 'component' && h.p.flag === 'dnc') {
+    const t = h.p, own = saysNC(t.of); m.append(Object.assign(document.createElement('h2'), { textContent: 'Do not connect' })); note(pinName(t.of) + (own ? '. The datasheet calls this pin NC.' : ''));
+    row('', [['Turn', null, again(() => turnSymbol(t))], ...(t.moved ? [['Put back', null, once(() => { delete t.of.part.dnc[t.i]; t.was = null; })]] : []), ...(own ? [] : [['Remove', null, once(() => deleteParts([t]))]])]);
   } else if (h.kind === 'component' && h.p.flag) {
     const f = h.p, mine = links.filter(l => l.a.part === f || l.b.part === f), same = flags.filter(o => netKey(o) === netKey(f)).length;
     m.append(Object.assign(document.createElement('h2'), { textContent: `${FLAGS[f.flag]} symbol` }));
@@ -5861,7 +5883,7 @@ function openSave(str) { // puts a saved bench back; returns false, with nothing
         p = newPart({ ...spec }); addSymbol(p); addExtras(p); addRing(p); made.push(p);
       }
       const o = a[16] ?? {}, port = p.spec.port && a[16]?.over !== undefined; a.length = 16;
-      a[16] = { under: !!a[6] && (o.under === true || (!(s.v >= 3) && p.spec.kind === 'pi40')), page: sheetId(o.page), ...(o.drawer !== undefined && !a[6] ? { drawer: o.drawer } : {}), ...(o.slot === false ? { slot: false } : {}), ...(typeof o.dial === 'number' && o.dial >= 0 && o.dial <= 1 ? { dial: o.dial } : {}), ...(p.spec.encoder && Number.isInteger(o.clicks) && Math.abs(o.clicks) <= 4e5 ? { clicks: o.clicks } : {}), ...(Array.isArray(o.idle) && o.idle.length && o.idle.every(i => Number.isInteger(i) && i >= 0 && i < p.pins.length) ? { idle: [...new Set(o.idle)].sort((a, b) => a - b) } : {}), ...(p.spec.stick && Array.isArray(o.stick) && o.stick.length === 2 && o.stick.every(v => typeof v === 'number' && Math.abs(v) <= 1) ? { stick: o.stick } : {}), ...(o.held === true ? { held: true } : {}), ...(o.blown === true ? { blown: true } : {}), ...(p.spec.cell && (o.out === true || !s.things.psu) ? { out: true } : {}), ...(o.live && jackOf(p) && Number.isFinite(o.live.v) && o.live.v > 0 && o.live.v <= 30 ? { live: { v: o.live.v, flip: o.live.flip === true } } : {}), ...(cleanWeb(o.web) ? { web: cleanWeb(o.web) } : {}), ...(port ? { over: Math.max(0, Math.min(p.spec.reach, o.over)), cable: o.cable !== false, cut: o.cut !== false } : {}) }; sides.set(p.id, a[16].under);
+      a[16] = { under: !!a[6] && (o.under === true || (!(s.v >= 3) && p.spec.kind === 'pi40')), page: sheetId(o.page), ...(o.drawer !== undefined && !a[6] ? { drawer: o.drawer } : {}), ...(o.slot === false ? { slot: false } : {}), ...(typeof o.dial === 'number' && o.dial >= 0 && o.dial <= 1 ? { dial: o.dial } : {}), ...(p.spec.encoder && Number.isInteger(o.clicks) && Math.abs(o.clicks) <= 4e5 ? { clicks: o.clicks } : {}), ...(o.dnc && typeof o.dnc === 'object' ? (d => (d.length ? { dnc: Object.fromEntries(d) } : {}))(Object.entries(o.dnc).filter(([i, v]) => /^\d+$/.test(i) && +i < p.pins.length && Array.isArray(v) && v.length === 3 && v.every(Number.isFinite) && Math.abs(v[0]) < 1000 && Math.abs(v[1]) < 1000 && [0, 1, 2, 3].includes(v[2]))) : {}), ...(Array.isArray(o.idle) && o.idle.length && o.idle.every(i => Number.isInteger(i) && i >= 0 && i < p.pins.length) ? { idle: [...new Set(o.idle)].sort((a, b) => a - b) } : {}), ...(p.spec.stick && Array.isArray(o.stick) && o.stick.length === 2 && o.stick.every(v => typeof v === 'number' && Math.abs(v) <= 1) ? { stick: o.stick } : {}), ...(o.held === true ? { held: true } : {}), ...(o.blown === true ? { blown: true } : {}), ...(p.spec.cell && (o.out === true || !s.things.psu) ? { out: true } : {}), ...(o.live && jackOf(p) && Number.isFinite(o.live.v) && o.live.v > 0 && o.live.v <= 30 ? { live: { v: o.live.v, flip: o.live.flip === true } } : {}), ...(cleanWeb(o.web) ? { web: cleanWeb(o.web) } : {}), ...(port ? { over: Math.max(0, Math.min(p.spec.reach, o.over)), cable: o.cable !== false, cut: o.cut !== false } : {}) }; sides.set(p.id, a[16].under);
       ids.set(a[0], p.id); a[0] = p.id; a[12] = String(a[12]).slice(0, 14); a[13] = String(a[13]).slice(0, 14);
     }
     if (s.flags && (!Array.isArray(s.flags) || s.flags.length > 2000)) throw Error('odd symbols');
@@ -6706,13 +6728,14 @@ function softMake(w, h) {
     const deep = 'uniform highp sampler2D depth; uniform vec2 range; uniform vec4 lens; float away(vec2 p) { return range.x * range.y / (range.y - texture2D(depth, p).x * (range.y - range.x)); } vec3 spot(vec2 p) { float z = away(p); return vec3((p * lens.xy + lens.zw) * z, -z); }\n';
     const u = SOFT.u = { depth: { value: null }, map: { value: null }, soft: { value: null }, range: { value: new THREE.Vector2() }, lens: { value: new THREE.Vector4() }, px: { value: new THREE.Vector2() }, half2: { value: new THREE.Vector2() }, way: { value: new THREE.Vector2() } };
     SOFT.look = mat(u, deep + `uniform sampler2D map; uniform vec2 px;
+      vec2 mid(vec2 q) { return (floor(q / px + .25) + .5) * px; } // the middle of a point of the picture. At half the size every spot falls right between two, and rounding then picks one or the other in bands
       void main() {
-        vec3 p = spot(uv0); float z = -p.z; if (z > 6000.) { gl_FragColor = vec4(0., 0., 0., 1.); return; }
-        vec3 l = p - spot(uv0 - vec2(px.x, 0.)), r = spot(uv0 + vec2(px.x, 0.)) - p, d = p - spot(uv0 - vec2(0., px.y)), t = spot(uv0 + vec2(0., px.y)) - p;
+        vec2 at = mid(uv0); vec3 p = spot(at); float z = -p.z; if (z > 6000.) { gl_FragColor = vec4(0., 0., 0., 1.); return; }
+        vec3 l = p - spot(at - vec2(px.x, 0.)), r = spot(at + vec2(px.x, 0.)) - p, d = p - spot(at - vec2(0., px.y)), t = spot(at + vec2(0., px.y)) - p;
         vec3 n = normalize(cross(abs(l.z) < abs(r.z) ? l : r, abs(d.z) < abs(t.z) ? d : t)); // which way this bit faces, from the nearest neighbours on the same surface
         float R = clamp(z * .06, 2., 60.), wide = R / z / lens.x, bias = z * .0009 + .02, dark = 0., turn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) * 6.2832; vec3 near = vec3(0.);
         for (int i = 0; i < 20; i++) {
-          float k0 = (float(i) + .5) / 20., big = mod(float(i), 2.) < .5 ? 1. : .26, k = big * (.12 + .88 * k0), rr = R * big, a = float(i) * 2.39996 + turn; vec2 q = uv0 + vec2(cos(a), sin(a) * px.y / px.x) * wide * k; if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) continue;
+          float k0 = (float(i) + .5) / 20., big = mod(float(i), 2.) < .5 ? 1. : .26, k = big * (.12 + .88 * k0), rr = R * big, a = float(i) * 2.39996 + turn; vec2 q = mid(at + vec2(cos(a), sin(a) * px.y / px.x) * wide * k); if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) continue;
           vec3 v = spot(q) - p; float dd = dot(v, v), up = dot(v, n) - bias, f = max(0., 1. - dd / (rr * rr)); if (up <= 0. || f <= 0.) continue; float g = up / sqrt(dd + .01) * f;
           dark += g; vec3 c = texture2D(map, q).rgb; near += c * c * g;
         }
@@ -7044,6 +7067,7 @@ function frame() {
     const chosen = picked.parts.has(f), on = hot(f.pins[0]), s = f.sym; s.hot.visible = chosen || hotPart === f; s.hot.material = chosen ? (isFirst(f) ? leadMat : pickMat) : hotMat;
     s.ink.color.set(voltHue(f.pins[0]) ?? f.tint ?? INK); s.dots[0].visible = on || picked.pins.has(f.pins[0]); s.dots[0].material.color.set(on ? HOT : PICK);
   }
+  for (const t of tags) { const chosen = picked.parts.has(t), s = t.sym; s.hot.visible = chosen || hotPart === t; s.hot.material = chosen ? (isFirst(t) ? leadMat : pickMat) : hotMat; }
   glowRow(hover?.list ?? (hotSet.length ? hotSet : null));
   for (const l of draft ? [...links, draft] : links) {
     const on = l === draft || hot(l.a);
@@ -7082,7 +7106,7 @@ function frame() {
   if (!shown) { shown = true; window.splash?.done(); }
 }
 
-window.bench = { ovalBox, idlePins, clearOvals, symPin, drawSymbol, keepName, isIdle, setIdle, saysNC, newLink, connect, disconnect, POWER, circuit, crates, CRATE, STUDIO, morePictures, crateCanvas, unbox, slimLink, fullLink, packRows, unpackRows, recipeSum, kitRows, KITS, shorten, lengthenAll, alike, look, lightNow, LIGHTS, LENT, openLink, get nudgeText() { return nudgeText; }, addVia, resizeVia, seriesOf, symbols, viaOf, RING, ringNow, get ringShown() { return ringShown; }, get leadNow() { return leadNow; }, knobOf, nthValue, valueNth, writeValue, amount, rectGap, cornersOf, bigRings, tallness, openMenu, MENU, FPS, setIcons: ICONS, SOFT, softOn, PACKS, packTrays, ROPES, get woes() { return woes; }, get tabs() { return tabSpots; }, voltTag, FLOW, PUFFS, SPARKS, voltHue, shorted, flowSolve, flowGraphs, SIM, PSU, METER, LEADS, powerUp, clipOn, volt, troubles, simulates, simRun, simSync, applyLook, step, DECOR, DECOR_KINDS, jackOf, plugIn, giving, shortSpot, addDecor, dropDecor, ledLights, sparkle, renderer, flameLights, flames, connect, get rats() { return rats; }, inkOf, HUES, ratFor, withoutCorner, blocked, KITS, copyFlags, justParts, FIND, findText, readAt, addDatasheet, webOf, turnPage, get DOC() { return DOC; }, get pageSpots() { return pageSpots; }, get history() { return history; }, joints, commit, copyParts, mates, update, showPage, deleteParts, shelfSpot: m => { const q = shelf.find(q => q.model === m), V = DEVICES[m], b = new THREE.Box3().setFromObject(q.body), g = q.body.getWorldPosition(new THREE.Vector3()); return [g.x + V.w * 0.5, g.y + PI_T, g.z + V.d * 0.5]; }, drawerMid: D => D.box.getWorldPosition(new THREE.Vector3()).y - DRAWER.front / 2, LENS, LAMP, bulb, sun, eye, lamp, drawScene, DEVICES, SOCKETS, piThing, stowDevice, get cutouts() { return cutouts; }, lidHoles, makeHat, takeDevice, setLid, moveTo, settle, arrange, piIn, comesThrough, lowest, lidPlate, decal, toFit, tallest, stillThere, CTRL, ctrlFor, showLayer, standOut, get stand() { return stand; }, get glass() { return glass; }, get flipped() { return flipped; }, linkCode, linkFor, LINK, clearPicked, HUNG, METER, meter, hangUp, sheet, paperSpot, zoneOf, roomOf, boardLoops, blocks, zoomTo, pages, flags, get page() { return page; }, get tabSpots() { return tabSpots; }, get bomSpots() { return bomSpots; }, bomFile, get openEnds() { return openEnds; }, TAB, hid, flipSide, resizeStrip, spotOf, freePi, stock, DRAWERS, DRAWER, toggleDrawer, moveTray, trayY, ready, litNow, SIDE, BENCH, tableX, matAt, addBench, isOut, drawerFloor, FRONT_Z, startView, get openDrawer() { return DRAWERS.find(D => D.open); }, get gliding() { return !!glide; }, controls, get piLegs() { return piLegs(); }, facing, topSpot, face, len, boardTop, addHole,  get nudged() { return performance.now() < nudged ? nudgeText : ''; }, get clip() { return clip; }, loose, pick, get parts() { return [...stock, ...parts]; }, toScreen, camera, padRect, symPin, SHEET, get links() { return links; }, paper, look, renderer, get resting() { return resting; }, get eased() { return eased; }, BOARD, TRAYS, THINGS, clashes, problems, runs, drills, viaSize, deck, get flipped() { return flipped; }, get glass() { return glass; }, DISK, MOUNTS, RULER, TINY, SBOX, STENCILS, pasteOf, stencilFiles, stencilPrint, lineSet, get drilled() { return drilled(); }, unseenAt, CASE, LID, lidBody, holes, boardIn, level, get riseNow() { return riseNow; }, boardFiles, zip, packSave, openSave, notReady, rulesOf, FABS, history, picked, CARTON, lid, get issues() { return issues; }, labelBox, get act() { return act; }, PI, piBody, get piNow() { return piNow; }, hatOn, portsNow, cutsNow, get bumps() { return bumps; }, caseWalls, lidLip, recessOf, get solid() { return solid; }, loadSolid, printFiles, printNotes, contents, clear }; // for poking at from the browser console
+window.bench = { tags, tagBox, usualTag, turnSymbol, idlePins, clearOvals, symPin, drawSymbol, keepName, isIdle, setIdle, saysNC, newLink, connect, disconnect, POWER, circuit, crates, CRATE, STUDIO, morePictures, crateCanvas, unbox, slimLink, fullLink, packRows, unpackRows, recipeSum, kitRows, KITS, shorten, lengthenAll, alike, look, lightNow, LIGHTS, LENT, openLink, get nudgeText() { return nudgeText; }, addVia, resizeVia, seriesOf, symbols, viaOf, RING, ringNow, get ringShown() { return ringShown; }, get leadNow() { return leadNow; }, knobOf, nthValue, valueNth, writeValue, amount, rectGap, cornersOf, bigRings, tallness, openMenu, MENU, FPS, setIcons: ICONS, SOFT, softOn, PACKS, packTrays, ROPES, get woes() { return woes; }, get tabs() { return tabSpots; }, voltTag, FLOW, PUFFS, SPARKS, voltHue, shorted, flowSolve, flowGraphs, SIM, PSU, METER, LEADS, powerUp, clipOn, volt, troubles, simulates, simRun, simSync, applyLook, step, DECOR, DECOR_KINDS, jackOf, plugIn, giving, shortSpot, addDecor, dropDecor, ledLights, sparkle, renderer, flameLights, flames, connect, get rats() { return rats; }, inkOf, HUES, ratFor, withoutCorner, blocked, KITS, copyFlags, justParts, FIND, findText, readAt, addDatasheet, webOf, turnPage, get DOC() { return DOC; }, get pageSpots() { return pageSpots; }, get history() { return history; }, joints, commit, copyParts, mates, update, showPage, deleteParts, shelfSpot: m => { const q = shelf.find(q => q.model === m), V = DEVICES[m], b = new THREE.Box3().setFromObject(q.body), g = q.body.getWorldPosition(new THREE.Vector3()); return [g.x + V.w * 0.5, g.y + PI_T, g.z + V.d * 0.5]; }, drawerMid: D => D.box.getWorldPosition(new THREE.Vector3()).y - DRAWER.front / 2, LENS, LAMP, bulb, sun, eye, lamp, drawScene, DEVICES, SOCKETS, piThing, stowDevice, get cutouts() { return cutouts; }, lidHoles, makeHat, takeDevice, setLid, moveTo, settle, arrange, piIn, comesThrough, lowest, lidPlate, decal, toFit, tallest, stillThere, CTRL, ctrlFor, showLayer, standOut, get stand() { return stand; }, get glass() { return glass; }, get flipped() { return flipped; }, linkCode, linkFor, LINK, clearPicked, HUNG, METER, meter, hangUp, sheet, paperSpot, zoneOf, roomOf, boardLoops, blocks, zoomTo, pages, flags, get page() { return page; }, get tabSpots() { return tabSpots; }, get bomSpots() { return bomSpots; }, bomFile, get openEnds() { return openEnds; }, TAB, hid, flipSide, resizeStrip, spotOf, freePi, stock, DRAWERS, DRAWER, toggleDrawer, moveTray, trayY, ready, litNow, SIDE, BENCH, tableX, matAt, addBench, isOut, drawerFloor, FRONT_Z, startView, get openDrawer() { return DRAWERS.find(D => D.open); }, get gliding() { return !!glide; }, controls, get piLegs() { return piLegs(); }, facing, topSpot, face, len, boardTop, addHole,  get nudged() { return performance.now() < nudged ? nudgeText : ''; }, get clip() { return clip; }, loose, pick, get parts() { return [...stock, ...parts]; }, toScreen, camera, padRect, symPin, SHEET, get links() { return links; }, paper, look, renderer, get resting() { return resting; }, get eased() { return eased; }, BOARD, TRAYS, THINGS, clashes, problems, runs, drills, viaSize, deck, get flipped() { return flipped; }, get glass() { return glass; }, DISK, MOUNTS, RULER, TINY, SBOX, STENCILS, pasteOf, stencilFiles, stencilPrint, lineSet, get drilled() { return drilled(); }, unseenAt, CASE, LID, lidBody, holes, boardIn, level, get riseNow() { return riseNow; }, boardFiles, zip, packSave, openSave, notReady, rulesOf, FABS, history, picked, CARTON, lid, get issues() { return issues; }, labelBox, get act() { return act; }, PI, piBody, get piNow() { return piNow; }, hatOn, portsNow, cutsNow, get bumps() { return bumps; }, caseWalls, lidLip, recessOf, get solid() { return solid; }, loadSolid, printFiles, printNotes, contents, clear }; // for poking at from the browser console
 </script>
 </body>
 </html>
