@@ -28,6 +28,7 @@
   #menu button:hover { background: #435059; } #menu button:disabled { opacity: .38; cursor: default; }
   #menu :focus-visible { outline: 2px solid #ffd34d; outline-offset: 1px; }
   #menu button[aria-pressed=true] { background: #f0f3f4; color: #1d2326; }
+  #menu .layers { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 4px; } #menu .layers button { justify-content: flex-start; } #menu .layers .eye { justify-content: center; padding: 0; } #menu .layers .off { color: #93a0a7; } #menu .layers button:not(.eye)[aria-pressed=true] { background: #1479c4; color: #fff; }
   #menu .bad { color: #ff8a82; }
   #menu .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: pre; }
   #menu .bars { flex: 1 1 100%; display: grid; grid-auto-rows: 1fr; gap: 2px; } #menu .chip { flex: none; width: 12px; height: 12px; border-radius: 3px; border: 1px solid #fff5; background: var(--x); } #menu .bars button, #menu .bars button:hover { min-width: 0; min-height: 28px; padding: 0; border: 1px solid #fff3; border-radius: 4px; background: var(--x); }
@@ -96,7 +97,7 @@ window.DEMOS = [
   ['police-lights', 'Police lights', '#b2.bVK_ixNBFJ7vEu_0SCLRwkKLE67zFZnGfgP-KE40KAp2k91xd8hmN-wPE1OFKxQL_wE9OLHzGjuxS0BsVFBUsDORAxuLM4hwNkZms7e3Jxbzhu_Ne2--970HwU56ZFKLOnSLXHLIpyZFFJJNXVIwWPmK7ypTrrjKdqIQjccbABqDjxXAYIeirvJC8MHW9AkB_MfnUwB_89sBOAP4--0v0NfdAsAnn7Sd58_t6MXCnkewBX4WghUd6Vrp-2k0GP5_Rg9LWf7keRn71ZKXDDH880-GBtNiPuvpUj7ywWIOTV4dzkdqux_5ZzlBTHdwolejHqd-jfqcTN_1A_J75PfBx5oiH307D_Dx8J7WZLx-UStYrLux3BNu86ut66wGsSsDipR3h9oykgF1Ar8pyYk9m0wRSnKVhcZcz82do7r01s15t6l3Nr2h2b0-d8D7bL0L8J1HtWwOid9guH5ApCQlj3NDM1ihE8YQrKxb5eTMOwWf_FwD-PCXoem8W03Wo-4KswXBlns1LYsn2hJ89vK4Zrh7BjAWINjSbeqIjgxSNQWrhKovqassSXagLBhscU1GkQxQ1TuRcBaspCxqKc9Kq6bkjoSmI9siUqYGVzMgqunoDFZo-m191S9fgmDVfBkSceSnm2ocg8FK10RLefZKFAdeqD9PKPLZh0q64cPtCxkevd3QKg_u9wG--x3Zzifbwf4C'],
   ['weather-station', 'Weather station', '#b2.hVVdaBxVFL5ns5u0TU1MS6sYf7IvInhacyM--CTTWpVSLaGUgG83O9fskN2ZdWbWbBfBQYotorIPwUopxrxoW38aqzULVbKilqAvYgX71ASlxR809kFNRYyemTt3Z5MtWdiZuefM-b7znXPvGRCs38YcjmMJn8IC5tHBUfTRwzGcQAsM1jsihZ-X7oDnC99ybBhu1FMAw8HFHgCDpZ2CNIEH09frQwB86Y8tAPyDI2MAnAHwr3-4DHR7oQOAL35L1zdOwP_hLPFXUB2jRQl88cM3T24D4FdeuheAH3u70A4puJYG4FEiIWqUFL0oWIoPwXDIYrDUwaHYF1pEpunarV3htcV1fzM7ZdtYsnZ4Tm5c-so0HHy-leg6KlgF-gnGgC9dvQWAn7nwIkTpZKEPeG1hWi0jk8FSezkY3WCwzEje8qXKfFPZNqWLJTEmIZusVPD9RvLfKXAUXafsSxMnMC9sE58uW9LHMpaEn9dyLt-lqxNZwgpHeFngv--E6EHpIHD-1iT176-VoxDH8uDKhjiK1w5vaLWL3la6sCVxqZd616ObPXLfGrqX05ou-KZT2-tnb15HvGNj8cbiI0TWLpfIpXbQqS5NuTyZ0YHRjqPeNb66I6k7obKF6Qa6G8c3k-5z9wDwud-KhBcynvyum3L4guo7_67axfzHU9s14Mx8em292armRvpqT7Sp9bHpB1bXujG9pSnwnS5FOvMzrBXYJNJnbC1RJGX2_N1aHOEt1tNa2syrbUQ03t-5Cj0uXlsh9YuZ1UJmnt-qJ8ul5eZseO31ll4lwJVl8aOb1qOb_ayfRtphtwkw35xjl06nNdvR9zopKnkEToQzIV79uymxYonn8BqdcsH6KoNY4VgdxCpHp4JOFfjKxw_pVkz99Aopnzq_F4Av_D1Axf70WYrc7pYL0kXfsg9hTngSC5aJJUtNRz4VhjdOP6n6GVlXro0Q9Jd74sl5a5I_jzmn4LjoTNiPAZ8K3wqu01Ce-3OS0pi7-giB_npb-B141BWHIEtDrDJIB9IWNM0Xjn8S1tVIgWDbKoOE7ZR99C1pYk6MFqQXS4zEZSGrR27m4IFdO3aDYF3PYEmUpKsKKViPZ1UlTlimxDHXMsFgnfuk70sX-ig-bIRgmy0Txy3bVLnEg9zL5WVR-FaOFgf0QvSrbtCXyCnSbdf-x6krSRgUZd9RW8C4HQzWvX_fnocHvJwrpU36B9SeCJ09-uMpbc9xQ22kgNfmn1Nn5Mzcg3odnK2F--ufC1Tf5V9AbzBqT_d_'],
   ['smoke-test', 'Smoke test', '#b2.jVVNbBtFFJ4Xx2kcQloXpLSQUOcIfUKeigLKiRX5QSiAXEQrldPEntor27tmvBv_qEjmUpCgEpQbQsQ3KAIhEOFHQvIqUFG4pIIeivipAQkhLqWCAxwgaGZ27V3HEfVhbL99873v--bNW2DkoIVZLGIFT2EJC2jjKjpYxRqaYJDxRxqpVZuJHGQIQMY7vwdk1OGibFqsBAaZXGJVJ3XKrfJ5aoBBZhdLPOsIu9RwzGwqyyosazq2mL_nvvTmxhIYcTDIvvT96aMpwatmVT6iRTDI1NFUuZxaWVyYXxacW36tTOuzWwAYidWxCfLDCAGqHtH1554EoARgDpJAvSuvgQyeHQuCBhl5mIKRAIPETxRMh6s4IwddK8cFVlieo73GBWbZaolj1nUkTvtVCdO9HANIwlxAYFwXTwD1nk_KMu-vhWq33vhUbrr2ciJUe4nKVXpyk194ol-4V2knvncnAH3nJRGw0BW-_1ZWaCt1ftggIw_KGmOBtX6dvbuDv3j-3h64ytDg5_7sg_thCX4EjOSNoLa_eUCq_8KJUv78hREAeulMLEL5mLaleOPAnX8KUboauLVxIEJ3IThr3T-D2EodI_uLppVDi5W5bgDZVwaJV-waF2CQ0cP0yPGgCXzTr76-H4BNS6fzwnatHBgktvzoQpDmnf1Qfb0yqdNuA-P2AQjFdcczbfvwZ1pj97u7ADJdRYBMM1xFYbsOz2ENi7yBzHVsLEPG-2gksIKqa6r-61W1I209Le9tPH06fTotu9rPUPdo89I-ADYT3aZN07_V4YWBZvsQBICe6dwq-U2G-e2O1ro-GkSS-pTu2D25HVznwdTuhfGI2B5HP3EmihDG1Kr9xgkJiuC3fkpE8LW5Q1m3_50YQmW4QNkjoVTtxTB5H9wcPUvFuZ9IZoc3w1OuyZ1-S_Rc2el9WLov_tCQtMFziPYS1ZvDR_LVBoShQr7ttGeAQ7-jLv6cCIOEtgwa9_8yhpgYbEqF62qmv18cl4NI7uzziXYBRHoEIvJBUyDT9TTWKTbT2KSYtUu2QLuOdhNoR5HwflmSk-29Z2TNzsdPSEdjx3gOqPfDIQC6vVGUMDPCLXGBjmk1sFJ1seBaecyyKseSmYOM9mX92l6J-OZJX6yObl8_IQl_uehHdUNvfWLJ9e-31ZD5eio8NqIHPjBMwueoVoPEy9zhAhg5EBZbCOTWrIeAXlV93P1jRc7RzrPqDf3WY8FNMMjosmANmJMvx3paIsjJHGzb_uuwzJl4vGwXecrhVQcY2bOGFVbhwr93jExVzSbHmpnjmBemHM5jK9yRzNT7W9_Ozrt3-yLXf8z3_nu_nZNWeZtbktivWxAWzhL_AQ'],
-  ['game-controller', 'Game controller', '#b2.lVkLdBNVGr7_zOTRNPRdWiDQFPUUylQzTVLaAupgS0GsbVNKRSiQtgPEPtKmLZSes2sWOYWuYru67vqoNnVdXcVj8ayirkfIARRc1uVhd30eKeqR1x6sRxR8dvefmSQz6bS49-QkmXv_-_3f_e7rv3fATaY1s3VsA9vCbmAb2U2sl61l29k2dgvrAZ4YS7daa71uXz1UEICKYHAuAE90HW21OXX4p63RUy-gXVu7p66hsIoDnsQ5rU1N1tuKiwqrN3naBeD1oQ8xums7txZWVnOK_7mK_3bFf4cKqsQnCM3AE3M4xyXUA0-mhJ8XN3YIqip8U63gwyq1HV1dTd52r6-wFB1PryxbkZNrt7b73M1tnjYxv3TxCnuBzTFpaR7wCcAnAk9SZZvSssolxSsK-TK7w2bjgScplWVFOVyu3Vrv8dYLhYud-VxBNebb8m1Oa527xV3nQUTOduDlJcCTRFuezW71CbIjztYAxamYQj-S4hX-Q8kAbkJ3sl3AnXrTCMAF-gGzCHDBTzIAuN1DzQBc8FUKIBMygQvuegUAuP0XmwA4gpk8oW7lgE_DfpN6BvPd5JqO5nrBx7a4Nwqsp75RYBs9mwXWu1nwsXXu2kaBretoh0TZY0XwWQMANzJM_w_W_xWDTHbp0fOjZszfOwXz341DYP1mdkOjp0W2SJRrJUJmuEHQBdzY1zSAOw04CXns0IYQYaxx8QkquhV0ZbVTbMY0uQEp0Q3YJDTWRxiL31Jl2e9U4I6dRbpXBpIk3wMjKQDcqW1Llb733IcVBw7MUihYxalcx0e5VuiEPSG3yf9pTLgTLcAd_oCRvPr_OHuc19HRz9Fr32B8qJNFv0Vqv6aI34hLDQfoWHYgDw100f0Sujj2-gy1i1yli9kauEdCuMEfU1GZx1coiB9_JYgtHj2SqUa1_7-oZxcoUd_pRdQvH4xRozquhjp2Xi-jvrccNRgqUKAG_9SNCoz23wOqccX9YtTA_atwXH6xZDxq4OjDatSr6hpGHQncOBFqMGoKXFVW_wWVAOrOkkH7gneoQCdXlUCnPJcjsJdPzFPCSouOrKs84rC7nPK6Iy3jE3KODNw3N4SFkHs9Ai8LrIDPk-Bp3BOuDn7lgG1icElnBfZ8CZsR95erg0uy7PjBPV4WSW0FdL6sirRTTYgd2B4jD7qn5mBPdueqp_OHD-EU8Q-7QwuziF561cHsv0xJuH85h0vc0DO8SpDA-dPi-icu76H1r0LcuiP75S-B39lj0oCXRZHgI6JU5Coc5E3sIBu4YL-8cwTE1XuoZ7nKgf_FN6jwxhTmbwfe-ctov_ovXI6GHl4SkRWthx-IoCpoO4CfPynunjMy7p69CwG4975bpOpFGdff06Vk6wSeGMLxxSTop4ZlLY6cmQvAnTl8o4r1aO8LWmOkqAB4og-FKZPAn_mNTP7KZdxLdry1TDG8A_sORjbpCPgtOFR0cqgzCfbIhyCPk324He74jzIAON77KwwKdnap1HYhNOO8nmvQQK4SkQWLJduSDfbeIxSAkIYJnKNfpPVk3W34hD5AgfPUI3ftzDoJhTN7AZwjw_RgPxAdrYPrIBWc_gcuwYluem7S_Png3H-x6Xg3PcfcORec5PQwTVGEwHVQTChXLqFcDkK58gjlyie0i7NBMU9ozmYrIbTdblsKxdMwgZMACLMxIXw00ang6D1CnYiPI1MjZN-z7Myad5K6eyU4D-8q6cnaej8wjhBVXZgqRgwnuumFOTkJ4Aweu_ZEN22-0XazaHh6mCYAIbJ2QrmchHLNJ5SrAMlyUFxSQujcXNvtyLlhErK5gZ-oEzwV_q3wf-TEPSGpwdNczza7mwQpCsIQlSf6jT5vRzMG6HTJ7UVyx3AjP7SFxom7HPgK4F2hotE__4Q_Y--6ETRtPCjb3uHDAwDT4vW1Kyr2PdcjxrnyLolDxF0J_Ao0XVlVuTjKbuAP_mi7qigTkYPKItrZqbdWX8Vi_2tVYYtytRc5wJMIT1A4cHpjuMwVVSZJpF0mEsMyomvxbsHTTxhZXl-Gtm2RLFZi38xzrgyX9-ymQjNNLq8Ol0kTXNIuuufkwl7c3KIr7kFv3MDlPA2hvmkJx6DaSooGQy-kRglJDJUrlt2yPOeOkKH_6-fwZ-iznHE2q6Jsev-dFbYJ1-97-6QoIYaYclm4nrxuHkea0Y2Tw-hTv7tFYzhLZWIUf1e5lCrLy-HWlVJasbICbq2WEtG7qkoX31Zc7YJCsXahPKMtC0tKSkoWWa1QOPZS-oluOt5c5Frf_OuiZjVmhZRETJeU7tQAS05OTtbbEqBw9KcCEcySnV-UHXezLK_0XeG_cI94sDS72VrW5-1oF-rZLaHjzMjH2dLaLD_7n54Z2nITpWV4dbjou3kq04B4jNI0DTyUozYNHdiiDYMvXq9hqIk58s4NGqbicWwc0_M2DdMRPGWPYyqGXtGm4ilrHNcn7VpcfzZpcN3n0OJ6b6IGV1x0x3N9JkmDK8668VxxyxnH9cF8lamiwjiuoXOUylT8Hsf1H4Uq05Eei3a3BkInPpWhpvvg9kVqU_EeQmuoaBrKFxBRTRIPXdGm2k164yYN09D1hrpRH9ysZarZqG94DVPxcmUcV1xslPKLR2aN9vtfKFLP1JfTJxD_78Vq599blYbrs1dHEpmhXBTY1g6P0M5uZjtYbzPbRKZqFHawTTVyWl1DUjQsmtaSaZoVETNUl6RP4LipZn1NzbqaGijPFunbsoNfLBnsB8ZoTkhJt1ivndO63NMgbOTszvmVra2trXxrwSJ3XdkNNyxYtmxRU2kZ2LIJBn7hNF38pjBZk2aZqQR8ZPCRISaGKBz9mDrYDwlMis4QG6M3WuMoIj7ExOozxURRJtPMWFOcwThzZsZMrPEqNdiP0RgtJsAP0AAAxAwmmG4ihKYJDZhLCDAzshOtKUjwnCHCzxROJD0uPS5dnUyqDkNxpLR2zdq14u_6mpo1mL1m3fr1ayKNGdm2VKlaW8VNlQvK1rnrhOVVbW3F_IJl7mXLvNWLStdxq1q50tXRqjGiYAzDMIRKMGN4TAjRE4ohFMGHiKPASMpgP6QzsVMS4-PBGEfSpiWnWmdZps82ZWRk6AmYp5AZZj1lNiZlxM8wh1WjCUpGRNEAQBYwnUbJMJugbumEAWq61RqlWUQyU3q0YnEmUzpgDYs4Ncutkjs9tokhhNB6mmYYI0MzhFCMmWGYFKPJDDaLZGcGIzGZ9CZiNjImitaDGQil1xuJWQ82y_a_UvZLM3frP6Leh93MY_RnzNeGSzGX4JzuJerd2NeZz6cfND5_zYVYywXjUeoj3b3Gg8Z7TT_EHtWBdRZUSnE-BWBHrSki_RIMwZGqzLhSHlUA9vBiWD4r-KxhsB8MNE0bxBQbyxgYo4HQBoPeIObR2AbRihhoQhE61kAbYgmJ0RGdgUFVY0EHNsvzDuGfsF3_Lf2xKe-3-k9NP8dc1G-jHL_X3QePmlovUjsTDkx5K_NR3d-uPWB64PonMs7HfZ-2Nw4WBnbpzxnKSPkAEJJV_ghFsmDhoT6oP0eZY7tSco9Pu2fGx6mvxz-VD3n-r5jBjCxCTAB52OgM_dTE5FmwSmoZzgRCUQwUBPoBn4HgjAHIl57FUYh6JJ8xnDV0dR6mAhQpPwxH4EMYpOdklZPOL6F4H4AtiQjmvqTR1FkpffTOKe_HPH_dwkPp9yX4s0boUTge_1Q25Af6dGcNj0NM5xZiexigKkyBiMcpAAcBcIy8aRzMyErOAcfnud_QTMy3FOS9_4zunKH4e-pTmFIFucFnDa9tw6vf0ScZqU8cMlsgkCtiDNOD-rqf4-rBvqfpnCFZWm6l2wcp-OB-zMZ4DEMs5cag3noj2ztuQurNPrL441aivpOOWGJEEvGAjiNPeJsfqYdXHuEnosTHAGgCRDIhghpd3TY148naplZB3TZ1a0IsxQv0tE4b28mxXTa2i2PrvI1eH-vtZL34PuIKBq7-vQ14GnoazyBjO7LwrZe-vMPX0iiEXrjsx4s-N0n2dTQKPrbd07yVrXO34duTeqiQpuLAl3iJH3zuTnmHlXLHvqpW7rtukq7ksinEZkvz0tBdX-BgKx40xNPzKXF_Ft-w8ES3uNFd1wCZ-Eag04YIeGYOVRs7KRrFl7ibBGudt7nd521sFHzgJobNbIu7Be8cxc5yk7g2T5fAbvHUC-xGnwfP7frbhPZ2wSe9rhGt5HbjKB07Whh-9j92UeyVl9_G-PLsMVBG8O60_wI'],
+  ['game-controller', 'Game controller', '#b2.jVkJdFNlFv7v_16ztbRN05LYUhsQLFNfNS9t0k3QlJZalCnpQgWV9LV9hUyX1LSB2jPOZNTDchDBBWWwY9NxREEPMDOCzHEhLApuw2JHjmvDyHEAEcq44dqZ_72X5GVp4T89r3nvv_937_3uv9z7HnDoqi6mhWlnupk2poNZxriYZqaX6WFWME6wIdX8e4zNLs7dCnYEYA98nAdgQwmenub8FvKjp8PZyhO5nl5nS3tpAws2lGwxdnYab6usKG1c5uzlwaYI_iEV19x3T2ldIyv7bZb9LpD9LoyAqnLzfBfYUFLoSS3fCjY0KXRf3uHhI4bYOpt5NxnS7Onv73T1utyl84nizLqa-nxzgbHXzXX1OHuE5_PL6wtKTIUT9lrBlgo2LdhQhiQzv6ZubmV9qa2moNBksoENpdfVVOSz5gJjq9PVypeWW4rZkkby3FRsshhbuG6uxUkQWdP-XXPBhrQmq6nA6OYlRaypHeZmkIa0rNlkjeypFHqkINi9B3UAHKL6mH5gR15XAbC-ASCPELD-T3MA2Od3dAGw_j0YYCpMBda_7iUAYPee7wRgEXloQ3geCzYDCaUYLPKcQ9d4ulp5N9PNLeUZZ2sHz3Q4l_OMaznvZlq45g6eafH0glbSaPdvVQKwgWHq_7DeizSxZJ2CaN6cRJ7vnkSev5dMgBXLmbYOZ7ckoZVGEeuCDkE_sGNfUQCcAVgReexgW9BgMuL8UzjaC6qu0SK4kSk5kB7twDK-ozVssXAVB0t69cAeOU3MvTSYJuoeDKQDsCP33SLXvfNBMnBw_9UyBhvYCNUpUaplPJFISD55_60OBTEb2EMf0KJW7xPTYrR6H_maaN0wlBIMsqC3IlKvJqw3rDJIah-wJx5KkFQQ1ZIKaXIQJc8dIEqOvJwVqcQsV3JNNLLcdP9PGYSbP9XLTB89-Ibg85HpkagFl0M9HIV6ukyG6j-5iaAOCrNMhlp4OdSxswoJ9cSthIMdJXLUp1cSBkYH7oeImcVeMarvoUVkZn4-NxbV9_amSNTL8hpCDfhmj4fqj1oEl6U1ioDIYEmgG_y3R4BOzOp0aS2HQb87dp0cVNx0JFal-UaCZZH2HXFnv_z08r7eFqJBinkYXqJXBm8V4SlyTFwe_NJ-0_jgIssy7CIRmxaOnCtYGAItq37kYmkRuZZBF0usiIfXuNi-B9TSlPvLTBLHleaIxTz64UayQLzDHIS2WBvC8y87lXf-B4u4q39IBmB3PGuT2bxz7UUILbvg7mcXzvLwAToBuPe7IPgaTQg8zPbR7W-E4cOU2M0yBdaJZ_e3koKdr6aSc-Op6ggFvtcO4NA-GrK_AGxXiLr6Cx0Ae2FkTphULbAbTj8ZRpWZXQi24ivjetMIC8CuX3tzRAx9w48IMVzTL7fWAjakDCUcE6CPDEtn6KXAtQDsie9nRVg9un57vBlSUQI2pAjmLRPAP3FBMv5Z4di4cH52BLxEtXhIh-HnkMmSIGU_E6AHPgT5cbjqnDwBOLr-XhLc1f0RfNcSaNpyPdseB3mhgNyWLTSwBj6E00pXFkJvAbQZhAZW75bsNbn3w4z38TCuB-uqc22rc7fAPO1W8ANY_Xvw0AAgDIDhWpgMVnIoH1tJ5RiKiiaDde_5zqMrqZnJy3-VCFZ0cpjCGCEiORfhWjPCtYUI11oRri1GVC1rIhczzC1HFGsyVSOqoMA0D2FzEczNFBpYEUDbNUIjygQnGgQneNEHy_rDGIAXbbeMnpiyOpd6DPNeAMuhdVVrcms2gyYNLIFhat8ejBAAzIAMsEhWW4uKFGDxH5l-bCWVPNt0syB4cphCAAhmQCXCtQUI11oQri1CuLaE2MtCZXU1osxmk52Y3Q6VoqkWBMCLlmaARQxk4LVCknaktTu7WpkurpMX0yGSq9qQYqnb5ekiyTtV9esKKUJs4Mee4ITh6sBWD7aGYNfoMz-Tf2PvcQRUHwvK9HrcpDigu13uXtnADdvWCAmvdFiSucItBBvJyOmFDXXlUXKDj3uj5W6PEhFsiJCIVjbyxh2Xkdj7j4aQRF2kltHRU2GDx-kcPLk01NcQ1SdSFL9PMIz0oYRu1wpSGYWQpa1mx30rRIlFJDbXWRaG-tc8j4NLTupfHOoTV7rIXXTkpM715JSLHriTaGMHv7PGIeqb7lAqGp9JQWDH9owoIpGyrr56zq35Ic-8X20j_3Z8lh8jsyhKZv37uSGZO0IOnD0pUPioOtR3Z2jGPv0Scc5HioFo56RseuThObGkSH3CgfGbOrEtrKuDeYvE1rioHuYtFhtS1DbML7-tcnEDlAqjS6UVbLDa7XZ71WQFlI69aDi2kpqUXFHb1PU783JwhjChul5sjfVQ3SC2uxqgREAqCSGRDYWaDCWjP5cIQFPyiivyiiVmxavd-8X9QnGZxDHNjNvl6eVbmRXBksb7vZTxBe-3ZAcPXq24FS8Jdvk25keICuzFF_X_9fpI0WDRFi0YePeGOIJxMb1nTXFEhZIsxlIhp4oWDZBKO8bSPxfEERXqrBhbyc4Ya-svmji2fmSJZ-tabRxbySqKtfXZtDi2Plocz1ZytMTYGiyP7LKZMA6v75TGERWuMbYGS7mgljVT4ofV_8CsOIJx1YslkkxUeBcRb6rEFRSuMS69elMc0fgufXBzHNHgK45Ip76xxRON6xTZPGJEhRcsMbZur4ikXyia4_jve6sycqXuMoxDfrDcDCr_wSgXbMpbEmposnxPYO72OPlexsN0OhzIEKdnudhHWpNjCUqPI9LJORzoqriorq7g4GZHswNljaOAiDU1OWBBnmC-KS9w3y1DA0CrklLTDVOM03vsN9WV1Ti4Fv7Whoaensrqnhq2bFbVTS7OMcvFsnVgykMk3ws2GmGMMU3TNMIoNQ2jNBohjJECIUz-hxX5f8oYGoBUOj1BmahWKJLgqqwM_dVTMg1GlWrq1KnTpkImpGZrsnXaZI1SnU1GCKklIKBIA4oCgPBvCgyIQoCkewroTEZr1BEDzyhD9mnCzYAMyQZDskFjCDdNRMAcodbi4DiRS0eTw-FA-jh0Eipbmh1NTU1hJ72D1XI2PTWdLme7paikrJH1eDyV822eOXU17N0sf0ePraDAHs1mpnDFQrs6yYgxSsU0jTQohk1fIH1oAAx04iRtSsr0aak0TlNMphKUahXk5OTkJNA5iiQ8KcugTcvJVlNZITYpgS8kMSgwiiiNIUlDoUxCJqIoUCGKonGm0TgulwbCo7wlC1wac8CULSzZBTnei7SgDhNMRCmQUklRKopKpSkVhVCSiqZVYMoOWpWENBoFjZJUGlBhDca0AohChUYBpuxtQ2BeqXgFDlLvUT-ljKQPKl5UfD3Jm7--7Cslexx_Bocht29DxWCV94YjecifNEaNqH2KHWow6QLD1LGU3JLcG1HJgpnpupm5uTeWpZelg0n3cSKvzc7YrVRnZ7QeVzye-V98POd4zvn8tzK3T_l81vFEIP5L3hj9a7VDA6DX6fQ6vV6v1-qzsvR6nT5Rr1en6PVZOkqfmKIm7mxVkngqKYSBSkyklRQgNaISaJRIAUIUpsGU_UJhwSvq1UnnlC_ohxUHVT_pXrxrOO1c-v5pD9C_P6c8pduETxleSP27crNyOHvznQ_iYXjst4_CnI-UMNu3TnFGWYMOwQmM0GewIHdBzcwvAWYf3AD8GfwJfkj1S9onOP2f6m_VvyR1PZVw9tpPk6DEe5E-lpKPqJoa3cwqKPbvoh6m-tIP0u-oDsGWhD6wBoapoRyk1amXgNWXw-_GARXyXzeaCIX-Pfhhij0Em3Rg9v-N3vcyAJh9A7BvqxKD2fdH_Mx5KflgLx0ntZgYUExjLNQ8hA0yySxknpM5DGWbHlG9Cf9SbKTfxV-qyLV8I_2l6pMEKBRlEJSiw3A0YYzu0qxAX6d8M2lzAhRtOkOfUc6onYH7MSwUldCIxrRQA0paEFiF5YTJUpEsIU-FKg7AjADqJWmEoVB4aD1lbmWHJx_Qlb1iAbNvnWIfWWBmX84f7sXBt_bPvUoBFIojCV4Bklwmx4CQqMlzhsizPvKUCveRTwDhPvIpIHz2EKVhTJIChe_I2Rm6QxD1-jyMSNKxMCLJuMZBRFdoVaT9UTZGWDURC1duZVCf8A5f32di-lim38T0s0yLq8PlZlx9jIt8ErlEUmzv7nZSh20h1c_YqlzyLU6xwOPu7uCD33z2kneNHNK5PR28m-l1dt3DtHA95ANOK9jFDGLwgvCmattiKbLi07GLjfL8gEMGuS3Lgtas6Lol-LrRd-BuUuIIdfuIkB4IH3lsKKG8g2tph6nko0SfiSCQaj04bOy4IJRSxXXyxhZXV6_b1dHBu4FDyuVMN9dNXnsKoeNQco-zn2dWOFt5ZqnbSd4YKG7je3t5N2jJlxtBSvKbTNOxt0tD994nzwsx2vUmWbenj4C8gOAM_wM'],
 ];
 // The first screen. It's a plain script, so it's there while everything else is still loading.
 (() => {
@@ -332,6 +333,7 @@ const deck = new THREE.Group(); scene.add(deck);
 let glass = 0.25, flipped = false, flipNow = 0;
 let stand = null; const dim = k => !!stand && stand !== k; // the layer that stands out right now, with everything else faded
 const hid = new Set(), HIDEABLE = { parts: 'Parts', silk: 'Silkscreen', mask: 'Solder mask', solder: 'Solder', traces: 'Traces' }; // what you're not looking at right now
+const gone = new Set(), goneNow = () => parts.filter(p => gone.has(p) && p.onBoard), showAll = () => { gone.clear(); wake(); }; // single parts on the board you've put out of sight. Like the layers, that's only a way of looking
 let riseNow = 0; // how far mounts, or the floor of the project box, hold the board off the mat right now
 const topY = () => BOARD.t + riseNow; // where the top of the board is on the bench
 const shut = () => BOARD.locked || covered(); // nothing can be put down on it
@@ -352,6 +354,7 @@ function turnDeck(k) {
   deck.position.set(x - (x * c - y * n), y + 0.06 + riseNow + flipNow * standoff() + n * (BOARD.w / 2 + mountLength()) - (x * n + y * c), 0);
   planes.board.constant = -(topY() + (flipped ? 0.06 + standoff() : 0));
 }
+const hiddenWords = n => `${n} hidden part${n > 1 ? 's' : ''}`;
 function showLayer(k) { if (!hid.delete(k)) { hid.add(k); if (stand === k) stand = null; } paintBoard(); wake(); }
 function standOut(k) { stand = stand === k ? null : k; if (stand) hid.delete(k); paintBoard(); wake(); }
 function setGlass(v) {
@@ -715,7 +718,7 @@ const to220 = names => ({ boxes: [box('black', 10, 9, 4.4, 0, 4), box('steel', 1
 const big220 = { label: 'TO-220 regulator', size: '10 × 4.4 mm, standing', w: 10.2, d: 4.6, h: 19.4, silk: rim4(5.2, -2.4, 2.4) };
 const dip = names => { const n = names.length / 2, l = n * 2.54 - 0.4, at = i => [i < n ? -3.81 : 3.81, ((i < n ? i : 2 * n - 1 - i) - (n - 1) / 2) * 2.54]; return { boxes: [box('black', 6.35, 3.3, l, 0, 0.6), box('mark', 0.7, 0.02, 0.7, -2.2, 3.9, 1.1 - l / 2), rod('dark', 1.6, 0.03, 0, 3.9, 0.3 - l / 2 + 0.6, 'y'), ...names.flatMap((_, i) => { const [x, z] = at(i), s = Math.sign(x); return [box('tin', 0.25, 2.3 + BOARD.t + LEAD, 0.5, x, -BOARD.t - LEAD, z), box('tin', 0.8, 0.25, 1.2, x - s * 0.3, 2.1, z), box('tin', 0.25, 1.6, 1.2, x, 0.6, z)]; })], pads: names.map((m, i) => thru(i + 1, ...at(i), 1.6, 0.8, m)) }; }; // DIP-8 to 28_W7.62mm
 const DIP = (value, names, what) => { const l = names.split(' '), n = l.length / 2; return { kind: 'dip', key: `DIP:${value}`, ref: 'U1', value, label: `DIP-${l.length} ${what}`, size: 'rows 7.62 mm apart', w: 9.3, d: n * 2.54, h: 3.9, silk: rim4(2.8, -n * 1.27 - 0.1), make: () => dip(l) }; };
-const button = { kind: 'sw', key: 'SW1', ref: 'SW1', tag: 'Button', label: 'Push button', size: '6 × 6 mm', w: 8.6, d: 6.6, h: 5, joined: true, silk: [[-2, -3.2, 2, -3.2], [-2, 3.2, 2, 3.2]], make: () => ({ boxes: [box('black', 6, 3.4, 6, 0, 0.1), box('steel', 6, 0.2, 6, 0, 3.5), rod('dark', 3.5, 1.4, 0, 4.3, 0, 'y'), ...[-1, 1].flatMap(x => [-1, 1].map(z => leg(x * 3.25, z * 2.25, 1.5, 0.7)))], pads: [thru(1, -3.25, -2.25, 2, 1.1, 'A'), thru(2, 3.25, -2.25, 2, 1.1, 'A'), thru(3, -3.25, 2.25, 2, 1.1, 'B'), thru(4, 3.25, 2.25, 2, 1.1, 'B')] }) }; // SW_PUSH_6mm
+const button = { kind: 'sw', key: 'SW1', ref: 'SW1', tag: 'Button', label: 'Push button', size: '6 × 6 mm', w: 8.6, d: 6.6, h: 5, joined: true, push: { from: 3.8, by: 1.1 }, silk: [[-2, -3.2, 2, -3.2], [-2, 3.2, 2, 3.2]], make: () => ({ boxes: [box('black', 6, 3.4, 6, 0, 0.1), box('steel', 6, 0.2, 6, 0, 3.5), rod('dark', 3.5, 1.4, 0, 4.3, 0, 'y'), ...[-1, 1].flatMap(x => [-1, 1].map(z => leg(x * 3.25, z * 2.25, 1.5, 0.7)))], pads: [thru(1, -3.25, -2.25, 2, 1.1, 'A'), thru(2, 3.25, -2.25, 2, 1.1, 'A'), thru(3, -3.25, 2.25, 2, 1.1, 'B'), thru(4, 3.25, 2.25, 2, 1.1, 'B')] }) }; // SW_PUSH_6mm
 const trimmer = { kind: 'pot', twist: { x: -0.87, y: 0, z: 0, from: 5.1 }, label: 'Trimmer potentiometer', size: '9.5 × 9.5 mm', w: 9.6, d: 9.6, h: 5.2, silk: rim4(4.95, -4.95), make: () => ({ boxes: [box('blue', 9.53, 4.8, 9.53, 0, 0.1), rod('white', 3.4, 0.4, -0.87, 4.95, 0, 'y'), box('dark', 2.6, 0.03, 0.6, -0.87, 5.15), leg(0.02, 2.54, 0.2, 0.5), leg(2.56, 0, 0.2, 0.5), leg(0.02, -2.54, 0.2, 0.5)], pads: [thru(1, 0.02, 2.54, 1.44, 0.8), thru(2, 2.56, 0, 1.44, 0.8, 'WIPER'), thru(3, 0.02, -2.54, 1.44, 0.8)] }) }; // Potentiometer_Bourns_3386P_Vertical
 const crystal = { kind: 'xtal', label: 'Crystal', size: 'HC-49S, legs 4.88 mm apart', w: 11.2, d: 4.8, h: 3.6, silk: rim4(5.75, -2.6), make: () => ({ boxes: [box('steel', 6.4, 3.4, 4.65, 0, 0.1), rod('steel', 4.65, 3.4, -3.2, 1.8, 0, 'y'), rod('steel', 4.65, 3.4, 3.2, 1.8, 0, 'y'), leg(-2.44, 0, 0.2, 0.5), leg(2.44, 0, 0.2, 0.5)], pads: [thru(1, -2.44, 0, 1.5, 0.8), thru(2, 2.44, 0, 1.5, 0.8)] }) }; // Crystal_HC49-4H_Vertical
 const slide = { kind: 'sw', slide: true, key: 'slide', ref: 'SW1', tag: 'Slide switch', label: 'Slide switch', size: 'C&K OS102011MS2QN1', w: 11, d: 4.6, h: 6.7, pegs: [-1, 1].map(s => ({ x: s * 4.1, z: 0, d: 1.5 })), silk: [[-4.41, -2.26, 4.41, -2.26], [-4.41, 2.26, 4.41, 2.26]], // SW_Slide_SPDT_Straight_CK_OS102011MS2Q. The slider sits over the two pins it joins
@@ -878,8 +881,11 @@ const CELLS = {
 const CAP = { red: 0xc23a30, yellow: 0xd9b52e, blue: 0x2c5fa8, green: 0x2f8f4e }; for (const c in CAP) COLORS[c] ??= { color: CAP[c], roughness: 0.55 };
 const capped = c => ({ ...button, key: undefined, tag: undefined, label: 'Push button with a round cap', w: 9.4, d: 9.4, h: 9, make: () => { const b = button.make(); return { ...b, boxes: [...b.boxes, rod(c, 9, 3, 0, 7, 0, 'y'), rod(c, 8.4, 0.5, 0, 8.7, 0, 'y')] }; } });
 const NUMBER = { ...button, key: undefined, tag: undefined, label: 'Push button with a square cap', w: 10.2, d: 10.2, h: 8.6, print: [3.4, 8.55, 7], make: () => { const b = button.make(); return { ...b, boxes: [...b.boxes, box('white', 10, 3, 10, 0, 5.5)] }; } };
-const KEY = { kind: 'sw', label: 'Mechanical key switch', size: 'Cherry MX, 19.05 mm apart', house: [[0, 0, 14, 14]], w: 18.8, d: 18.8, h: 19, pegs: [{ x: 0, z: 0, d: 4 }, { x: -5.08, z: 0, d: 1.7 }, { x: 5.08, z: 0, d: 1.7 }], silk: rim4(7.2, -7.2), make: () => ({ boxes: [box('black', 13.9, 6, 13.9, 0, 0.1), box('black', 15.6, 1, 15.6, 0, 5), box('black', 11.5, 4.6, 11.5, 0, 6), box('blue', 6.5, 3.6, 6.5, 0, 10.6), box('white', 18, 3.4, 18, 0, 11.4), box('white', 15.8, 2, 16, 0, 14.8), box('white', 14, 1.6, 14.4, 0, 16.8), leg(2.54, -5.08, 0.2, 0.7), leg(-3.81, -2.54, 0.2, 0.7)], pads: [thru(1, 2.54, -5.08, 2.2, 1.5), thru(2, -3.81, -2.54, 2.2, 1.5)] }) };
-const STICK = chipSpec('Thumbstick', '2 axes and a button', 25, 28, 32, { l: [1, 4, 0, 3, 6, 9], r: [2, 5, 7] }, { stick: true, twist: { x: 0, y: 8, z: 0, from: 11.9 }, ties: ['SEL', 'BTN'], pegs: [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([x, z]) => ({ x: x * 7.62, z: z * 6.67, d: 1.4 })), silk: rim4(8.6, -8.6) }, () => ({ boxes: [box('black', 16, 11, 16, 0, 0.3), box('dark', 4, 9, 9, -9.6, 0.3), box('dark', 9, 9, 4, 0, 0.3, 9.6), box('steel', 8, 6, 3, 0, 0.3, -9.4), rod('dark', 13, 3, 0, 12, 0, 'y'), rod('dark', 5, 9, 0, 17, 0, 'y'), rod('black', 26, 4, 0, 24, 0, 'y'), { c: 'black', ball: 11, x: 0, y: 25, z: 0 }], pads: [['VCC', -2.54, 10.16], ['X', 0, 10.16], ['GND', 2.54, 10.16], ['VCC', -10.16, -2.54], ['Y', -10.16, 0], ['GND', -10.16, 2.54], ['SEL', -3.175, -12.5], ['SEL', 3.175, -12.5], ['BTN', -3.175, -8], ['BTN', 3.175, -8]].map(([m, x, z], i) => thru(i + 1, x, z, i < 6 ? 1.65 : 1.8, i < 6 ? 0.9 : 1.1, m)) }));
+const KEY = { kind: 'sw', label: 'Mechanical key switch', size: 'Cherry MX, 19.05 mm apart', push: { from: 10, by: 2.8 }, house: [[0, 0, 14, 14]], w: 18.8, d: 18.8, h: 19, pegs: [{ x: 0, z: 0, d: 4 }, { x: -5.08, z: 0, d: 1.7 }, { x: 5.08, z: 0, d: 1.7 }], silk: rim4(7.2, -7.2), make: () => ({ boxes: [box('black', 13.9, 6, 13.9, 0, 0.1), box('black', 15.6, 1, 15.6, 0, 5), box('black', 11.5, 4.6, 11.5, 0, 6), box('blue', 6.5, 3.6, 6.5, 0, 10.6), box('white', 18, 3.4, 18, 0, 11.4), box('white', 15.8, 2, 16, 0, 14.8), box('white', 14, 1.6, 14.4, 0, 16.8), leg(2.54, -5.08, 0.2, 0.7), leg(-3.81, -2.54, 0.2, 0.7)], pads: [thru(1, 2.54, -5.08, 2.2, 1.5), thru(2, -3.81, -2.54, 2.2, 1.5)] }) };
+COLORS.rubber ??= { color: 0x2b2d30, roughness: 0.82 };
+const STICK_CAP = { c: 'rubber', dia: 19, l: 11.6, x: 0, y: 16.8, z: 0, axis: 'y', lathe: [[6.9, 11.2], [6.5, 12], [5, 13], [3.5, 13.7], [3.1, 14.4], [3.1, 17.6], [4.2, 18.6], [7.6, 19.3], [9.1, 19.9], [9.5, 20.7], [9.5, 21.5], [9.15, 22.25], [8.6, 22.6], [8, 22.55], [7.5, 22.2], [6.6, 21.7], [4.5, 21.35], [2, 21.2], [0, 21.15]] }; // a slim neck out of a dome, and a round cap that's hollow on top with a raised rim
+const STICK_ROOM = rod('black', 25.2, 22.7, 0, 11.35, 0, 'y'); // a round hole in the lid, with room to tilt
+const STICK = chipSpec('Thumbstick', '2 axes and a button', 25, 28, 22.7, { l: [1, 4, 0, 3, 6, 9], r: [2, 5, 7] }, { stick: true, twist: { x: 0, y: 8, z: 0, from: 11.9 }, ties: ['SEL', 'BTN'], pegs: [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([x, z]) => ({ x: x * 7.62, z: z * 6.67, d: 1.4 })), silk: rim4(8.6, -8.6) }, () => ({ boxes: [box('black', 16, 11, 16, 0, 0.3), box('dark', 4, 9, 9, -9.6, 0.3), box('dark', 9, 9, 4, 0, 0.3, 9.6), box('steel', 8, 6, 3, 0, 0.3, -9.4), STICK_CAP, ...[0, 1, 2, 3].map(i => rod('dark', 1.1, 0.5, Math.sin(i * Math.PI / 2) * 8.45, 22.65, Math.cos(i * Math.PI / 2) * 8.45, 'y'))], pads: [['VCC', -2.54, 10.16], ['X', 0, 10.16], ['GND', 2.54, 10.16], ['VCC', -10.16, -2.54], ['Y', -10.16, 0], ['GND', -10.16, 2.54], ['SEL', -3.175, -12.5], ['SEL', 3.175, -12.5], ['BTN', -3.175, -8], ['BTN', 3.175, -8]].map(([m, x, z], i) => thru(i + 1, x, z, i < 6 ? 1.65 : 1.8, i < 6 ? 0.9 : 1.1, m)) }));
 // Relay, and a screw terminal with three wires
 const RELAY = chipSpec('Relay', '5 V coil, Songle SRD', 19.8, 15.6, 15.5, { l: [2, 5], r: [3, 1, 4], wide: 25 }, { drawn: 'relay', silk: rim4(9.8, -7.75), print: [2, 15.55, 15] }, () => ({ boxes: [box('blue', 19.1, 15, 15.3, 0, 0.4), leg(-8.5, 0, 0.5, 1), leg(-6.55, 6.05, 0.5, 0.7), leg(5.65, 6.05, 0.5, 1), leg(5.7, -6, 0.5, 1), leg(-6.55, -5.95, 0.5, 0.7)], pads: [thru(1, -8.5, 0, 2.8, 1.3, 'COM'), thru(2, -6.55, 6.05, 2.4, 1, 'COIL1'), thru(3, 5.65, 6.05, 2.8, 1.3, 'NO'), thru(4, 5.7, -6, 2.8, 1.3, 'NC'), thru(5, -6.55, -5.95, 2.4, 1, 'COIL2')] }));
 const TERMINAL3 = socket({ ref: 'J11', label: 'Screw terminal, 3 wires', size: '5.08 mm pitch', h: 13.8, opens: '+y', body: [-2.54, 12.7, -5.2, 4.6], pads: [0, 1, 2].map(i => [i + 1, String(i + 1), i * 5.08, 0, 2.6, 2.6, 1.3]),
@@ -1172,12 +1178,13 @@ function rectGap(a, b) { // how far apart, 0 when they touch
 }
 const slim = (r, n) => ({ ...r, hw: r.hw - n, hd: r.hd - n, ...(r.k ? { k: { ...r.k, hw: r.k.hw - n, hd: r.k.hd - n } } : {}) }), hits = (a, b) => (a.k || b.k ? !rectGap(slim(a, 5e-3), slim(b, 5e-3)) : Math.abs(a.x - b.x) < a.hw + b.hw - 1e-3 && Math.abs(a.z - b.z) < a.hd + b.hd - 1e-3);
 const byId = new Map(); // every part ever made this session, so undo can bring one back
+const lathed = b => b.shape ??= new THREE.LatheGeometry(b.lathe.map(([r, y]) => new THREE.Vector2(r, y - b.y)), 40); // turned on a lathe: [how wide, how high] from the bottom up
 function newPart(spec) {
   const group = new THREE.Group(), pads = new THREE.Group(), mats = {};
   const { boxes, pads: pinList } = spec.make(), inTrays = !!spec.stock;
   const add = (b, parent) => {
     const m = mats[b.c] ??= new THREE.MeshStandardMaterial(COLORS[b.c]);
-    const mesh = new THREE.Mesh(b.ball ? new THREE.SphereGeometry(b.ball, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2) : b.dia ? new THREE.CylinderGeometry(b.dia / 2, b.dia / 2, b.l, 28) : new THREE.BoxGeometry(b.w, b.h, b.d), m);
+    const mesh = new THREE.Mesh(b.lathe ? lathed(b) : b.ball ? new THREE.SphereGeometry(b.ball, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2) : b.dia ? new THREE.CylinderGeometry(b.dia / 2, b.dia / 2, b.l, 28) : new THREE.BoxGeometry(b.w, b.h, b.d), m);
     mesh.position.set(b.x, b.dia || b.ball ? b.y : b.y + b.h / 2, b.z); if (b.axis === 'z') mesh.rotation.x = Math.PI / 2; if (b.axis === 'x') mesh.rotation.z = Math.PI / 2;
     mesh.castShadow = parent === group;
     mesh.receiveShadow = true;
@@ -1186,10 +1193,11 @@ function newPart(spec) {
   };
   boxes.forEach(b => add(b, group));
   let twist = null; if (spec.twist) { const { x, y, z, from } = spec.twist; twist = new THREE.Group(); twist.position.set(x, y, z); for (const m of group.children.filter(m => m.position.y >= from)) { twist.add(m); m.position.sub(twist.position); } group.add(twist); }
+  let push = null; if (spec.push) { push = new THREE.Group(); for (const m of group.children.filter(m => m.position.y >= spec.push.from)) push.add(m); group.add(push); } // what goes down when you press it
   if (!inTrays) scene.add(group, pads);
   const home = TRAYS[spec.tray], [lx, lz] = spec.lab ? rot(4 - (spec.turn ?? 0), ...spec.lab) : [null, null];
   const p = { id: byId.size, lab: { x: lx, z: lz, size: 1, turn: 0, show: true }, spec, group, pads, mats: Object.values(mats), matsByName: mats, x: home.x + spec.at[0], z: home.z + spec.at[1], value: spec.value ?? '', tint: spec.tint ?? 'White', team: 0, turn: spec.turn ?? 0, onBoard: false, under: false, snapped: false, wobble: 0, angle: (spec.turn ?? 0) * Math.PI / 2, over: spec.over ?? OVERHANG, cable: false, cut: true, slot: true, drawer: null };
-  p.twist = twist;
+  p.twist = twist; p.push = push;
   p.pins = pinList.map(d => {
     const r = Math.min(d.w, d.d) / 2 - 0.001, face = d.hole && roundedRect(-d.w / 2, d.w / 2, -d.d / 2, d.d / 2, d.square ? 0.05 : r); if (face) face.holes.push(pillPath(...d.hole));
     const mesh = new THREE.Mesh(face ? new THREE.ExtrudeGeometry(face, { depth: 0.04, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -0.02).rotateX(-Math.PI / 2) : new THREE.BoxGeometry(d.w, 0.04, d.d), new THREE.MeshStandardMaterial({ ...COLORS.gold, side: d.hole ? THREE.DoubleSide : THREE.FrontSide }));
@@ -1348,8 +1356,8 @@ function newLink(a, b, routed) {
 }
 function connect(a, b, routed) {
   let l = links.find(l => (l.a === a && l.b === b) || (l.a === b && l.b === a));
-  if (l) { if (routed && !l.routed) addTrace(l); if (!routed) l.quiet = false; return l; }
-  if (!routed) { const drawn = groups(links.filter(k => live(k) && !k.quiet)); if (drawn.find(a) === drawn.find(b)) return null; }
+  if (l) { if (routed && !l.routed) addTrace(l); if (!routed) l.quiet = l.loose = false; return l; }
+  if (!routed) { const drawn = groups(links.filter(k => live(k) && !k.quiet && !k.loose)); if (drawn.find(a) === drawn.find(b)) return null; }
   const quiet = routed && sameNet(a, b); // already joined on paper, maybe only by name, so it needs no wire of its own
   l = Object.assign(newLink(a, b, routed), { quiet });
   const joined = links.find(k => k.color && live(k) && (sameNet(k.a, a) || sameNet(k.a, b)));
@@ -1358,7 +1366,15 @@ function connect(a, b, routed) {
   if (joined) setNetColor(l, joined.color);
   return l;
 }
-function disconnect(l) { links = links.filter(k => k !== l); forget(l); refreshNets(); }
+function needLines(list) { // which of these connections need a line on paper: wires first, and the others only for what those and the names don't join yet
+  const seen = groups([]), out = new Set(), put = l => { if (live(l) && seen.join(l)) out.add(l); }; for (const l of list) if (!l.quiet && !l.loose) put(l);
+  for (const p of symbols()) for (const [i, j] of p.sym.same ?? []) seen.join({ a: p.pins[i], b: p.pins[j] });
+  seen.joinNames(); for (const l of list) if ((l.quiet || l.loose) && (l.loose && !l.quiet || (!l.a.part.spec.via && !l.b?.part.spec.via))) put(l); return out;
+}
+function disconnect(l) { // what's still joined some other way gets a dashed line, not a wire you never drew
+  const net = links.filter(k => live(k) && sameNet(k.a, l.a)), was = net.includes(l) ? needLines(net) : null; links = links.filter(k => k !== l); forget(l);
+  if (was?.has(l)) for (const k of needLines(net.filter(k => k !== l))) if (!was.has(k)) k.loose = true; refreshNets();
+}
 
 // ---------- geometry helpers ----------
 const segPoint = (ax, az, bx, bz, x, z) => {
@@ -2426,11 +2442,11 @@ function routeWire(l) { // shortest tidy path on the 2.5 mm grid, around symbols
     }
     for (const q of p.pins) { const e = symPin(q); for (const k of [0, 1]) { const c = cell(e.x - e.dx * k * g, e.z - e.dz * k * g); if (c >= 0 && q !== l.a && q !== l.b) extra[c] += k || !mine(q) ? 200 : 0; } }
   }
-  for (const k of [...links, ...tags.map(t => t.link)]) if (k !== l && k.shown && k.wire && k.a.part.sym.page === on && together(k) && !mine(k.a)) for (let i = 1; i < k.wire.length; i++) {
+  for (const k of [...links, ...tags.map(t => t.link)]) if (k !== l && k.shown && k.wire && !k.loose && k.a.part.sym.page === on && together(k) && !mine(k.a)) for (let i = 1; i < k.wire.length; i++) {
     const p = k.wire[i - 1], q = k.wire[i], n = Math.round(Math.hypot(q.x - p.x, q.z - p.z) / g), flat = Math.abs(p.z - q.z) < 0.01 ? 0 : 1;
     for (let t = 0; t <= n; t++) { const c = cell(p.x + (q.x - p.x) * t / (n || 1), p.z + (q.z - p.z) * t / (n || 1)); if (c >= 0) along[flat][c] = 1; }
   }
-  const joined = l.b && links.some(k => k !== l && k.shown && k.wire && (k.a === l.b || k.b === l.b));
+  const joined = l.b && links.some(k => k !== l && k.shown && k.wire && !k.loose && (k.a === l.b || k.b === l.b));
   const start = cell(a.x, a.z), goal = cell(b.x, b.z), D = [[1, 0], [0, 1], [-1, 0], [0, -1]];
   if (start < 0 || goal < 0 || start === goal) return tidy([a, { x: b.x, z: a.z }, b]);
   const cost = new Float32Array(nx * nz * 4).fill(1e9), from = new Int32Array(nx * nz * 4).fill(-1), heap = [];
@@ -2459,6 +2475,20 @@ function routeWire(l) { // shortest tidy path on the 2.5 mm grid, around symbols
   return tidy(out);
 }
 
+// A pin can end on the middle of a wire. It joins one of the pins at its ends, and is drawn along the wire from where you let go.
+function wireUnder(at, from, reach = 2.4) {
+  let best = null, bd = reach; const drawn = groups(links.filter(k => live(k) && k.shown && !k.loose));
+  for (const l of links) if (l.shown && l.wire && !l.loose && l.b && l.inkLine?.visible && drawn.find(l.a) !== drawn.find(from)) for (let i = 1; i < l.wire.length; i++) {
+    const p = l.wire[i - 1], q = l.wire[i], d = segPoint(p.x, p.z, q.x, q.z, at.x, at.z); if (d >= bd) continue; bd = d;
+    const fit = k => Math.max(Math.min(p[k], q[k]), Math.min(Math.max(p[k], q[k]), snapS(at[k]))); best = { l, i, x: fit('x'), z: fit('z') };
+  }
+  return best;
+}
+function joinWire(q, { l: w, i, x, z }) {
+  const P = { x, z }, lead = routeWire({ a: q, b: null, end: P }), long = l => l.slice(1).reduce((n, o, k) => n + Math.hypot(o.x - l[k].x, o.z - l[k].z), 0), flat = l => l.map(o => ({ x: o.x, z: o.z }));
+  const ways = [[w.b, [P, ...w.wire.slice(i)]], [w.a, [P, ...w.wire.slice(0, i).reverse()]]].map(([to, rest]) => { const r = tidy(rest), a = lead.at(-2), turn = a && r[1] ? (P.x - a.x) * (r[1].x - P.x) + (P.z - a.z) * (r[1].z - P.z) : 0; return { to, pts: tidy(flat([...lead, ...r.slice(1)])), back: turn < -1e-6, n: long(r) }; }).filter(o => o.to !== q).sort((a, b) => a.back - b.back || a.n - b.n);
+  const go = ways[0], l = go && connect(q, go.to, false); if (!l) return null; l.hand = l.a === q ? go.pts : [...go.pts].reverse(); l.wsig = ''; return l;
+}
 // A wire you moved keeps its shape. When a part moves, only the ends follow. Null when that would run back through a part.
 function fitHand(l) {
   const h = l.hand, n = h.length - 1, a = symPin(l.a), b = symPin(l.b), near = (p, q) => Math.abs(p - q) < 0.01, ax = a.x - h[0].x, az = a.z - h[0].z; let pts;
@@ -2472,7 +2502,7 @@ function fitHand(l) {
 }
 function alongside(l, base, k) { // other wires of the same connection drawn on top of this stretch: you see one line, so they move as one
   const flat = (p, q) => Math.abs(p.z - q.z) < 0.01, key = flat(base[k], base[k + 1]) ? 'z' : 'x', way = key === 'z' ? 'x' : 'z', lo = Math.min(base[k][way], base[k + 1][way]), hi = Math.max(base[k][way], base[k + 1][way]), out = [];
-  for (const o of links) if (o !== l && o.shown && o.wire && o.inkLine?.visible && sameNet(o.a, l.a)) {
+  for (const o of links) if (o !== l && o.shown && o.wire && !o.loose && o.inkLine?.visible && sameNet(o.a, l.a)) {
     const i = o.wire.slice(1).findIndex((q, i) => { const p = o.wire[i]; return (flat(p, q) ? 'z' : 'x') === key && Math.abs(p[key] - base[k][key]) < 0.01 && Math.min(hi, Math.max(p[way], q[way])) - Math.max(lo, Math.min(p[way], q[way])) > 0.1; });
     if (i >= 0) out.push({ l: o, base: o.wire.map(q => ({ ...q })), k: i });
   }
@@ -2495,7 +2525,7 @@ const traceSig = l => `${xz(boardEnd(l, 'a'))};${xz(boardEnd(l, 'b'))};${l.vias.
 const whole = l => l.routed && !!l.path && !l.a.part.onBoard && !l.b.part.onBoard && l.sig === traceSig(l);
 function kitPath(l) { const t = TRAYS[l.a.part.spec.tray], [dx, dz] = kitOffset(l.a.part), k = kitOf(l.a.part), ox = k.origin[0] + dx, oz = k.origin[1] + dz, [, , , , , path, on = [0]] = k.traces[l.kit]; l.path = path.map(([x, z, via]) => ({ x: t.x + ox + x, z: t.z + oz + z, ...(via ? { via: true } : {}) })); l.vias = l.path.slice(1, -1).map(q => ({ ...q })); l.on = [...on]; l.sig = traceSig(l); }
 const paperSigs = {};
-const wireSig = l => `${paperSigs[l.a.part.sym.page]};${xz(symPin(l.a))};${l.b ? xz(symPin(l.b)) : xz(l.end)};${l.a.part.sym.turn};${l.b?.part.sym.turn}`;
+const wireSig = l => `${paperSigs[l.a.part.sym.page]};${xz(symPin(l.a))};${l.b ? xz(symPin(l.b)) : xz(l.end)};${l.a.part.sym.turn};${l.b?.part.sym.turn}${l.loose ? '~' : ''}`;
 const drawKey = l => `${l.round}${l.w};${l.on};${drills(l).map(v => Object.values(viaSize(l, v)))};${!!l.boxed}`;
 function joinGeometry(list) { // several pieces in one mesh, each with its own material slot
   const g = new THREE.BufferGeometry(); let n = 0;
@@ -2549,11 +2579,11 @@ function glowGeometry(l, w, out) { // a flat band along a trace, on whichever la
 function drawWire(l) {
   if (!l.inkLine) { l.inkLine = new THREE.Mesh(new THREE.BufferGeometry(), inDark(flatMat(WIRE), wireLight)); l.inkLine.position.y = 0.16; sheet.add(l.inkLine); }
   l.inkLine.geometry.dispose();
-  l.inkLine.geometry = inkGeometry(l.dash == null ? l.wire.slice(1).map((q, i) => [l.wire[i].x, l.wire[i].z, q.x, q.z]) : dashed(l.wire, l.dash), 0.5);
+  l.inkLine.geometry = inkGeometry(l.dash == null ? l.wire.slice(1).map((q, i) => [l.wire[i].x, l.wire[i].z, q.x, q.z]) : dashed(l.wire, l.dash, l.loose ? THIN : DASH), l.loose ? 0.4 : 0.5);
   l.drawnWire = l.wire; l.drawnDash = l.dash;
 }
-const DASH = { on: 3, all: 5 };
-function dashed(pts, shift) { // the same line in short pieces. Raising shift makes them move along it
+const DASH = { on: 3, all: 5 }, THIN = { on: 1.5, all: 2.7 }; // THIN: a straight line for a connection whose wire isn't drawn
+function dashed(pts, shift, DASH) { // the same line in short pieces. Raising shift makes them move along it
   const out = []; let from = 0;
   for (let i = 1; i < pts.length; i++) {
     const a = pts[i - 1], b = pts[i], n = Math.hypot(b.x - a.x, b.z - a.z), at = s => [a.x + (b.x - a.x) * s / n, a.z + (b.z - a.z) * s / n]; if (n < 1e-6) continue;
@@ -2584,7 +2614,7 @@ function drawRats() { // the same connection is dashed on the board and on paper
   for (const r of rats) { r.on = picked.rats.has(r.key); r.run = r.on || chosen.some(l => ratFor(r, l)); if (r.run) ratsRun = true; }
   for (const l of links) if (l.inkLine) {
     const open = live(l) && l.shown && !l.routed && rats.some(r => ratFor(r, l)), run = open && (chosen.includes(l) || rats.some(r => r.on && ratFor(r, l)));
-    l.dash = !open ? null : run && !calmly.matches ? now * 9 % DASH.all : 0; if (l.inkLine.visible && (l.drawnDash ?? null) !== l.dash) drawWire(l);
+    l.dash = l.loose ? (chosen.includes(l) && !calmly.matches ? now * 9 % THIN.all : 0) : !open ? null : run && !calmly.matches ? now * 9 % DASH.all : 0; if (l.inkLine.visible && (l.drawnDash ?? null) !== l.dash) drawWire(l);
   }
   guide.material.uniforms.run.value = calmly.matches ? 0 : now * 32 % 13; guide.visible = rats.length > 0; guide.material.uniforms.lit.value = Math.min(1, anyLight.value + flames.value.reduce((n, f) => n + f.w / (1 + ((f.x - BOARD.cx) ** 2 + f.y ** 2 + (f.z - BOARD.cz) ** 2) / 16000), 0));
   const c = new THREE.Color(), hue = {}, list = rats.map(r => { c.set((r.l ? inkOf(r.l) : r.color) ?? 0xfff3b8); c.getHSL(hue); c.setHSL(hue.h, hue.s < 0.3 ? hue.s : Math.max(0.8, hue.s), Math.max(0.64, hue.l)); return [r.ra.x, r.ra.z, r.rb.x, r.rb.z, c.r, c.g, c.b, r.run ? 1 : 0, r.on ? 1 : 0]; }), sig = JSON.stringify([BOARD.t, list]);
@@ -2613,7 +2643,7 @@ const wireInk = inDark(flatMat(WIRE));
 const joints = new THREE.Group(); let jointSig = ''; sheet.add(joints);
 function drawJoints() { // where three or more stretches of one connection meet, so a corner and a crossing can't be mistaken for each other
   const spots = new Map(), g = SHEET.step, mark = (l, x, z, dx, dz) => { const k = [Math.round(x / g), Math.round(z / g), Math.round(dx) + ',' + Math.round(dz)], s = k[0] + ',' + k[1]; if (!spots.has(s)) spots.set(s, new Map()); const net = nets.find(l.a), m = spots.get(s); if (!m.has(net)) m.set(net, { dirs: new Set(), color: voltHue(l.a) ?? inkOf(l) ?? WIRE }); m.get(net).dirs.add(k[2]); };
-  for (const l of links) if (l.shown && l.wire && l.inkLine?.visible) {
+  for (const l of links) if (l.shown && l.wire && !l.loose && l.inkLine?.visible) {
     for (let i = 1; i < l.wire.length; i++) { const a = l.wire[i - 1], b = l.wire[i], n = Math.round(Math.hypot(b.x - a.x, b.z - a.z) / g); if (!n) continue; const dx = Math.sign(Math.round((b.x - a.x) * 10)), dz = Math.sign(Math.round((b.z - a.z) * 10)); for (let t = 0; t <= n; t++) { const x = a.x + (b.x - a.x) * t / n, z = a.z + (b.z - a.z) * t / n; if (t < n) mark(l, x, z, dx, dz); if (t) mark(l, x, z, -dx, -dz); } }
     for (const q of [l.a, l.b]) if (q) { const e = symPin(q); mark(l, e.x, e.z, -e.dx, -e.dz); }
   }
@@ -2632,10 +2662,8 @@ function update() {
   syncTags();
   if (act?.type !== 'sym') for (const q of schematics()) paperSigs[q.id] = symbols().map(p => (p.onBoard && p.sym.page === q.id ? xz(p.sym) + p.sym.turn + (p.flag ? p.sym.w : '') : '')).join() + paper.size + paper.wide;
   refreshNets();
-  const seen = groups([]), copper = groups(links.filter(l => live(l) && l.routed)); rats = [];
-  for (const l of links) if (!l.quiet) l.shown = live(l) && seen.join(l); // extra parallel traces don't need a second wire
-  for (const p of symbols()) for (const [i, j] of p.sym.same ?? []) seen.join({ a: p.pins[i], b: p.pins[j] });
-  seen.joinNames(); for (const l of links) if (l.quiet) l.shown = live(l) && !l.a.part.spec.via && !l.b?.part.spec.via && seen.join(l);
+  const lines = needLines(links), copper = groups(links.filter(l => live(l) && l.routed)); rats = [];
+  for (const l of links) l.shown = lines.has(l); // extra parallel traces don't need a second wire
   for (const l of draft ? [...links, draft] : links) {
     if (l.a.part.stock && l.lies && l !== draft && l.copper) { const p = l.a.part, t = trayOf(p), k = l.lies; if (k[0] === t.x && k[1] === t.z && k[2] === p.group.position.y && k[3] === p.x && k[4] === p.z && k[5] === BOARD.fab && k[6] === BOARD.layers && l.copper.parent === t.group) continue; } // still in its tray, as it was
     const on = live(l), wireOn = (l === draft ? !l.routed : l.shown) && together(l);
@@ -2652,7 +2680,7 @@ function update() {
     if (l.copper) { l.copper.visible = l.routed && ((on && !hid.has('traces')) || l.boxed); l.copper.position.y = l.boxed ? l.a.part.group.position.y - BOARD.t : 0; if (l.a.part.stock) { const t = trayOf(l.a.part); if (l.copper.parent !== t.group) t.group.add(l.copper); l.copper.position.x = -t.x; l.copper.position.z = -t.z; l.lies = l.boxed && !on ? [t.x, t.z, l.a.part.group.position.y, l.a.part.x, l.a.part.z, BOARD.fab, BOARD.layers] : null; continue; } ride(l.copper, !l.boxed); if (l.rings) { l.rings.visible = l.copper.visible; l.rings.position.y = l.copper.position.y; ride(l.rings, !l.boxed); } }
     if (wireOn) {
       const sig = wireSig(l);
-      if (sig !== l.wsig) { l.wire = (l.hand && l.b && fitHand(l)) || routeWire(l); l.wsig = sig; }
+      if (sig !== l.wsig) { l.wire = l.loose && l.b ? [l.a, l.b].map(q => { const e = symPin(q); return { x: e.x, z: e.z }; }) : (l.hand && l.b && fitHand(l)) || routeWire(l); l.wsig = sig; }
       if (l.drawnWire !== l.wire || !l.inkLine) drawWire(l);
     }
     if (l.inkLine) l.inkLine.visible = wireOn && onPage(l.a.part);
@@ -2698,7 +2726,7 @@ const STEP = { at: -1e9, join: false }; // when the last step was made, and whet
 const yours = () => parts;
 const save = () => JSON.stringify({
   v: 9, parts: yours().map(p => [p.id, p.lab, p.sym.lab, p.x, p.z, p.turn, p.onBoard, p.snapped, p.sym.x, p.sym.z, p.sym.turn, p.sym.placed, p.spec.ref, p.value, p.tint, p.team, { under: p.under, page: p.sym.page, ...(p.drawer ? { drawer: p.drawer.id } : {}), ...(p.slot ? {} : { slot: false }), ...(p.dial !== undefined ? { dial: p.dial } : {}), ...(p.clicks ? { clicks: p.clicks } : {}), ...(p.idle?.length ? { idle: [...p.idle] } : {}), ...(p.dnc && Object.keys(p.dnc).length ? { dnc: p.dnc } : {}), ...(p.stick?.some(Boolean) ? { stick: p.stick } : {}), ...(p.held ? { held: true } : {}), ...(p.blown ? { blown: true } : {}), ...(p.out ? { out: true } : {}), ...(p.live ? { live: { ...p.live } } : {}), ...(p.web ? { web: p.web } : {}), ...(p.spec.port ? { over: p.over, cable: p.cable, cut: p.cut } : {}) }]),
-  links: links.filter(l => !l.a.part.stock).map(l => ({ a: [l.a.part.id, l.a.part.pins.indexOf(l.a)], b: [l.b.part.id, l.b.part.pins.indexOf(l.b)], routed: l.routed, vias: l.vias, on: l.on, w: l.w, round: l.round, color: l.color, tint: l.tint ?? null, path: l.path, wire: l.wire, hand: l.hand, key: l.key, auto: l.auto, sig: l.sig, wsig: l.wsig, stay: l.stay, kit: l.kit, quiet: !!l.quiet })),
+  links: links.filter(l => !l.a.part.stock).map(l => ({ a: [l.a.part.id, l.a.part.pins.indexOf(l.a)], b: [l.b.part.id, l.b.part.pins.indexOf(l.b)], routed: l.routed, vias: l.vias, on: l.on, w: l.w, round: l.round, color: l.color, tint: l.tint ?? null, path: l.path, wire: l.wire, hand: l.hand, key: l.key, auto: l.auto, sig: l.sig, wsig: l.wsig, stay: l.stay, kit: l.kit, quiet: !!l.quiet, ...(l.loose ? { loose: true } : {}) })),
   pages, flags: flags.map(f => ({ id: f.id, kind: f.flag, name: f.spec.ref, page: f.sym.page, x: f.sym.x, z: f.sym.z, turn: f.sym.turn, placed: f.sym.placed, ...(f.team ? { team: f.team } : {}), ...(f.kit !== undefined ? { kit: f.kit } : {}) })),
   things: { trays: Object.fromEntries(TRAYS.filter(inUse).map(t => [t.id, [t.x, t.z, t.out ? 1 : 0, t.drawer.id, ...(ownTray(t) ? [t.w, t.d, t.name] : t.w !== t.w0 || t.d !== t.d0 ? [t.w, t.d] : [])]])), copies: Object.fromEntries(TRAYS.filter(t => t.of && inUse(t)).map(t => [t.id, t.of])), drawers: DRAWERS.map(D => [D.id, D.name, D.table, D.color]), benches: [SIDE.l, SIDE.r], box: [CARTON.x, CARTON.z], paper: [SHEET.shift, SHEET.shiftZ], disk: [DISK.x, DISK.z], ruler: [RULER.x, RULER.z, RULER.turn], tiny: [TINY.x, TINY.z, TINY.turn], meter: [METER.x, METER.z, ...(METER.up ? [1] : [])], psu: [PSU.x, PSU.z, PSU.v, PSU.i, PSU.on ? 1 : 0, PSU.own ? 1 : 0, refOf(PSU.red), refOf(PSU.black)], probe: [METER.mode, refOf(METER.red), refOf(METER.black)], hung: [...HUNG].filter(k => !k.startsWith('decor')).sort(), decor: DECOR.map(O => [O.id, O.kind, O.x, O.z, O.level, O.turn, HUNG.has('decor' + O.id) ? 1 : 0]), sbox: { ...SBOX }, stencils: STENCILS.map(s => [s.side, s.x, s.z, s.on ? 1 : 0]), case: { x0: CASE.x0, x1: CASE.x1, z0: CASE.z0, z1: CASE.z1, h: CASE.h, color: CASE.color, open: CASE.open, own: CASE.own, ownH: CASE.ownH }, mounts: MOUNTS.filter(m => !m.stock).map(m => [m.x, m.z, m.len, m.hole, m.kind === 'snap' ? 1 : 0]), lid: { ...LID }, pi: { ...PI, noHole: [...PI.noHole], cables: [...PI.cables] } },
   paper, board: { x0: BOARD.x0, x1: BOARD.x1, z0: BOARD.z0, z1: BOARD.z1, color: BOARD.color, paint: BOARD.paint, ...(BOARD.glow ? { glow: true } : {}), fab: BOARD.fab, layers: BOARD.layers, finish: BOARD.finish, holes: BOARD.holes, locked: BOARD.locked, ox: BOARD.ox, oz: BOARD.oz },
@@ -2818,8 +2846,8 @@ function nearestPin(at, slackPx) {
   return best;
 }
 const noParts = () => hid.has('parts'); // are the parts on the board out of sight?
-const inSight = p => p.drawer ? isOut(p.drawer) : !p.onBoard || (!noParts() && !veiled(p) && (facing(p) || seesIn()));
-const unseenAt = q => { const l = !noParts() ? [] : parts.filter(p => p.onBoard && (facing(p) || seesIn())).map(p => { const f = foot(p); return { p, n: f.w * f.d + (facing(p) ? 0 : 1e6), on: Math.abs(q.x - p.x) < f.w / 2 + 0.15 && Math.abs(q.z - p.z) < f.d / 2 + 0.15 }; }).filter(o => o.on); return l.sort((a, b) => a.n - b.n)[0]?.p ?? null; }; // a hidden part, from where it would sit
+const inSight = p => p.drawer ? isOut(p.drawer) : !p.onBoard || (!noParts() && !gone.has(p) && !veiled(p) && (facing(p) || seesIn()));
+const unseenAt = q => { const l = !noParts() && !gone.size ? [] : parts.filter(p => p.onBoard && (noParts() || gone.has(p)) && (facing(p) || seesIn())).map(p => { const f = foot(p); return { p, n: f.w * f.d + (facing(p) ? 0 : 1e6), on: Math.abs(q.x - p.x) < f.w / 2 + 0.15 && Math.abs(q.z - p.z) < f.d / 2 + 0.15 }; }).filter(o => o.on); return l.sort((a, b) => a.n - b.n)[0]?.p ?? null; }; // a hidden part, from where it would sit
 const trayY = t => (t.out ? 0 : drawerFloor(t.drawer)), ready = t => t.out || isOut(t.drawer), reachable = o => !o.stock || ready(trayOf(o)); // can you get at what's in it?
 const topSpot = p => (p.stock ? [p.x, trayY(TRAYS[p.spec.tray]) + TRAY_FLOOR + p.spec.h, p.z] : p.onBoard ? [face(p).x, boardTop() + (facing(p) ? p.spec.h : 0), p.z] : [p.group.position.x, p.group.position.y + p.spec.h, p.group.position.z]); // the top of a part, on the bench
 const blunt = () => (pointer.touch ? 2 : 1);
@@ -2947,7 +2975,7 @@ function begin(h) {
   if (h.kind === 'pad' || h.kind === 'pin') return { type: 'draw', from: h.pin, board: h.kind === 'pad', to: null };
   if (h.kind === 'hole') { const at = under('board'), q = holeAt(h.i); return at && !flipped ? { type: 'hole', i: h.i, ox: q.x - at.x, oz: q.z - at.z, limit: edgeLimits(), room: boardIn() ? besideWalls() : matAt(BOARD.cx), boxed: boardIn(), box: { ...CASE }, homes: homesNow(), loose: (piThing.cargo = []) } : null; }
   if (h.kind === 'edge') { const at = under('board'); return at && { type: 'edge', sx: h.sx, sz: h.sz, at, start: { x0: BOARD.x0, x1: BOARD.x1, z0: BOARD.z0, z1: BOARD.z1 }, limit: edgeLimits(), room: boardIn() ? besideWalls() : matAt(BOARD.cx), boxed: boardIn(), box: { ...CASE }, homes: homesNow(), loose: (piThing.cargo = []) }; }
-  if (h.kind === 'wire') { const base = h.l.wire.map(q => ({ ...q })), d = base.slice(1).map((q, i) => segPoint(base[i].x, base[i].z, q.x, q.z, h.at.x, h.at.z)); const k = d.indexOf(Math.min(...d)); return { type: 'wire', l: h.l, at: h.at, all: [{ l: h.l, base, k }, ...alongside(h.l, base, k)] }; }
+  if (h.kind === 'wire' && h.l.loose) return null; if (h.kind === 'wire') { const base = h.l.wire.map(q => ({ ...q })), d = base.slice(1).map((q, i) => segPoint(base[i].x, base[i].z, q.x, q.z, h.at.x, h.at.z)); const k = d.indexOf(Math.min(...d)); return { type: 'wire', l: h.l, at: h.at, all: [{ l: h.l, base, k }, ...alongside(h.l, base, k)] }; }
   if (h.kind === 'trace' || h.kind === 'via') return { type: 'trace', l: h.l, i: h.i, layer: h.l.on[h.run ?? 0], at: h.at, via: null };
   return null;
 }
@@ -2999,7 +3027,7 @@ function drag() {
     if (!draft) { draft = newLink(act.from, null, act.board); draft.b = undefined; }
     if (act.board && draft.b !== to) { draft.w = newLink(act.from, to, true).w; draft.b = to; draft.on = [flipped ? 3 : 0]; draft.vias = []; fitLayers(draft); }
     draft.b = to;
-    draft.end = act.board ? { x: inX(on.x, 0.5), z: inZ(on.z, 0.5) } : { x: at.x, z: at.z };
+    act.onto = act.board || to ? null : wireUnder(at, act.from); draft.end = act.onto ? { x: act.onto.x, z: act.onto.z } : act.board ? { x: inX(on.x, 0.5), z: inZ(on.z, 0.5) } : { x: at.x, z: at.z };
   }
 }
 function unbox(k, tray) { // onto a clear spot on the bench, close to the board
@@ -3029,7 +3057,7 @@ function drop() {
   if (a.moved && a.type === 'part') tuck(a.group ? a.group.items.map(i => i.p) : [a.p], inOwn(a.p));
   if (a.moved && a.was && !a.p.onBoard && (a.D ?? null) === a.home && inOwn(a.p) === a.homeTray) { const names = [...a.was].map(([o, p]) => [p, o.spec.ref]); deleteParts([...a.was.keys()]); for (const [p, name] of names) { p.spec.ref = name; drawNames(p); } } // back in the same drawer, so you were only tidying up
   if (a.type === 'draw') {
-    if (draft) { const d = draft; draft = null; forget(d); if (a.to) { const l = connect(a.from, a.to, a.board); if (l && a.board && !l.path) l.key = d.key; } }
+    if (draft) { const d = draft; draft = null; forget(d); if (a.to) { const l = connect(a.from, a.to, a.board); if (l && a.board && !l.path) l.key = d.key; } else if (a.onto) joinWire(a.from, a.onto); }
   }
   if (a.type === 'edge' || a.type === 'hole') for (const l of links) for (const q of l.vias) { const m = (q.via ? viaSize(l, q).d : l.w) / 2 + edgeGap(); q.x = inX(q.x, m); q.z = inZ(q.z, m); }
   if (a.moved && a.type === 'mount' && a.m.hole < 0) placeMount(a.m);
@@ -3041,7 +3069,7 @@ function drop() {
   if (a.type === 'move' || a.type === 'edge' || a.type === 'hole' || a.type === 'case') { THINGS.forEach(t => { t.cargo = null; }); arrange(); }
   if (a.moved && a.type === 'part') { const set = a.group ? a.group.items.map(i => i.p) : [a.p]; for (const l of links) if (l.routed && l.auto && live(l) && set.includes(l.a.part) !== set.includes(l.b.part)) { const w = newLink(l.a, l.b, true).w; if (l.w < w - 1e-6) { l.w = w; l.sig = ''; } } }
   if (a.moved && a.type === 'sym') for (const f of a.group ? a.group.items.map(i => i.p) : [a.p]) if (f.flag && f.flag !== 'dnc') { // dropped with its end on a pin: that connects it
-    const s = symPin(f.pins[0]), q = symbols().filter(p => p !== f && p.flag !== 'dnc' && onPage(p) && !picked.parts.has(p)).flatMap(p => p.pins).find(q => { const r = symPin(q); return Math.hypot(r.x - s.x, r.z - s.z) < 1; }); if (q) connect(f.pins[0], q, false);
+    const s = symPin(f.pins[0]), q = symbols().filter(p => p !== f && p.flag !== 'dnc' && onPage(p) && !picked.parts.has(p)).flatMap(p => p.pins).find(q => { const r = symPin(q); return Math.hypot(r.x - s.x, r.z - s.z) < 1; }); if (q) connect(f.pins[0], q, false); else { const on = wireUnder(s, f.pins[0], 0.6); if (on) joinWire(f.pins[0], on); }
   }
   if (a.moved) tidyLoose();
   if (a.type === 'trace' && a.via) { update(); relax(a.l); a.l.sig = traceSig(a.l); }
@@ -3269,7 +3297,7 @@ function copyParts(src, how = 'beside', inner = (made4.get(src[0]?.stock && kitO
   }
   for (const l of inner) {
     const n = newLink(twin.get(l.a.part).pins[l.a.part.pins.indexOf(l.a)], twin.get(l.b.part).pins[l.b.part.pins.indexOf(l.b)], l.routed);
-    Object.assign(n, { w: l.w, auto: l.auto, round: l.round, color: l.color, key: l.key, kit: l.kit, quiet: !!l.quiet });
+    Object.assign(n, { w: l.w, auto: l.auto, round: l.round, color: l.color, key: l.key, kit: l.kit, quiet: !!l.quiet, loose: !!l.loose });
     if (shift && l.routed && l.path && (live(l) || whole(l) || here)) { const move = q => ({ ...q, x: q.x + shift[0], z: q.z + shift[1] }); n.vias = l.vias.map(move); n.on = [...l.on]; n.path = l.path.map(move); n.sig = traceSig(n); }
     links.push(n);
   }
@@ -3495,7 +3523,7 @@ function turnTo(a, at) { // at: the angle its handle should have. Everything is 
 const stickSim = p => { if (!SIM.on) return; for (const e of SIM.els) if (e.p === p && e.t === 'r') { const d = Math.max(0.002, Math.min(0.998, (1 + (p.stick ?? [0, 0])[e.tag[0] === '0' ? 0 : 1]) / 2)), g = 1e-4 / (e.tag[1] === 'a' ? 1 - d : d); if (g !== e.g) { e.g = g; SIM.still = false; } } }; // only what the stick changes, so the lights keep up with it
 const pushStick = p => { const y = topSpot(p)[1], s = level(y), was = p.stick ?? [0, 0], [u, w] = loc(p, was[0], -was[1]), size = 12; return s && { type: 'ring', what: 'stick', live: true, was: p.stick, of: { p }, x: s.x - (flipped ? -u : u) * size, y, z: s.z - w * size, size, off: [0, 0] }; };
 function dragRing(a) {
-  if (a.live) SIM.press = null; // tilting it isn't pressing it
+  if (a.live) SIM.press = SIM.down = null; // tilting it isn't pressing it
   if (a.what === 'stick') { // it goes anywhere inside the circle, and stays where you leave it
     const s = ringAim(a); if (!s) return; let u = (s.x - a.x - a.off[0]) / a.size, w = (s.z - a.z - a.off[1]) / a.size; const n = Math.hypot(u, w), p = a.of.p; if (n > 1) { u /= n; w /= n; } if (!a.side && flipped) u = -u;
     let [x, y] = a.side ? [u, w] : rot(-p.turn, u, w); if (!a.side && p.under) x = -x; const near = v => (Math.abs(v) < 0.06 ? 0 : Math.round(v * 100) / 100); p.stick = [near(x), near(-y)]; a.moved = true; stickSim(p); wake(); return;
@@ -3569,6 +3597,7 @@ canvas.addEventListener('pointerdown', e => {
   const h = e.button === 1 ? null : pick();
   if (e.button === 2) { e.stopImmediatePropagation(); menuFor(h); return; }
   if (e.button === 0 && SIM.on && !h?.p?.spec.slide && ['part', 'sym'].includes(h?.kind) && !picked.parts.has(h.p) && SIM.els.some(q => q.p === h.p && q.t === 'sw' && q.main)) { SIM.press = h.p; SIM.still = false; wake(); } // a push button on a live board
+  if (e.button === 0 && ['part', 'sym'].includes(h?.kind) && !h.p.stock && !h.p.flag && !picked.parts.has(h.p) && (h.p.push || h.p.twist)) { SIM.down = h.p; wake(); } // it goes down under your finger, power or not
   press = e.button === 0 ? { id: e.pointerId, x: e.clientX, y: e.clientY, h, far: false } : null;
   if (press && pointer.touch) holdTimer = setTimeout(() => {
     if (!press || press.far) return;
@@ -3590,9 +3619,10 @@ canvas.addEventListener('pointermove', e => {
   if (!(e.buttons & 1)) return drop();
   if (e.button === 2 && e.buttons & 2) turnHeld();
 }, true);
+const isDown = p => !p.spec.slide && p.spec.kind !== 'pot' && (!!p.held || SIM.down === p);
 function flick(p) { p.held = !p.held; commit(); SIM.still = false; wake(); } // a slide switch stays where you put it, power or not. A double-click, to highlight it, puts it back
 const release = e => {
-  if (act && e.pointerId !== act.id) return; if (SIM.press) { SIM.press = null; SIM.still = false; wake(); }
+  if (act && e.pointerId !== act.id) return; if (SIM.down) { SIM.down = null; wake(); } if (SIM.press) { SIM.press = null; SIM.still = false; wake(); }
   clearTimeout(holdTimer);
   looking = false;
   const tap = e.type === 'pointerup' && press && !press.far && !act?.moved ? press : null;
@@ -3629,7 +3659,7 @@ const ICONS = Object.fromEntries(Object.entries({
   inrow: 'M2 12h20M4 8h4v8H4zM10 6h4v12h-4zM16 8h4v8h-4z', incol: 'M12 2v20M8 4h8v4H8zM6 10h12v4H6zM8 16h8v4H8z', evenly: 'M3 4v16M21 4v16M9 8h6v8H9zM5 12h2M17 12h2', globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c3 3 3.5 6 3.5 9s-.5 6-3.5 9c-3-3-3.5-6-3.5-9S9 6 12 3', sheet: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6', edit: 'M4 20l1-4L16 5l3 3L8 19z', part: 'M7 5h10v14H7zM3 8h4M3 12h4M3 16h4M17 8h4M17 12h4M17 16h4', plug: 'M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4', tag: 'M4 6h16M12 6v13M9 19h6', edge: 'M4 4v16M9 8h11v8H9M4 12h5', drop: 'M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z', path: 'M4 19h5l6-6V5M4 19a1.5 1.5 0 1 0 0 .1M15 5a1.5 1.5 0 1 0 0-.1', ring: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6', wide: 'M3 6h18M3 18h18M12 9v6M10 11l2-2 2 2M10 13l2 2 2-2', check: 'M4 12l5 6L20 5', layers: 'M12 4l9 5-9 5-9-5zM3 14l9 5 9-5', out: 'M12 15V3M8 7l4-4 4 4M5 13v7h14v-7', open: 'M3 6h6l2 3h10v10H3z',
 }).map(([k, d]) => [k, `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`]));
 const MENU_TABS = { main: ['part', 'Main options'], connect: ['plug', 'Connect'], links: ['globe', 'Links'], label: ['tag', 'Label and page'], fit: ['edge', 'How it fits'], see: ['eye', 'What you see'], color: ['drop', 'Color'], trace: ['path', 'Traces'], size: ['wide', 'Thickness and corners'], holes: ['ring', 'Holes and mounts'], page: ['sheet', 'Paper'], check: ['check', 'Limits'], make: ['layers', 'How it’s made'], open: ['open', 'Open a saved board'], out: ['out', 'Share and export'] };
-const MENU_ICONS = [[/^Duplicate/, 'dup'], [/^Copy$/, 'copy'], [/^Place on /, 'under'], [/^(Turn|Rotate)$/, 'turn'], [/^Disconnect/, 'cut'], [/^Remove( group| via)?$/, 'bin'], [/^Undo$/, 'undo', 2], [/^Redo$/, 'redo', 2], [/^Clear highlight$/, 'clear'], [/^Group$/, 'group'], [/^Ungroup$/, 'ungroup'], [/^(Smaller|Thinner)$/, 'minus', 1], [/^(Bigger|Thicker)$/, 'plus', 1], [/^In a row$/, 'inrow', 1], [/^In a column$/, 'incol', 1], [/^Space evenly$/, 'evenly', 1], [/^Reset$/, 'reset'], [/^Hide$/, 'hide'], [/^Show$/, 'eye'], [/^Datasheet$/, 'globe sheet'], [/^Add datasheet to/, 'clip'], [/^Use other links$/, 'edit'], [/^(Find at |Product page|Open it in a new tab)/, 'globe', 2]]; // 1: never needs its word, 2: always keeps it
+const MENU_ICONS = [[/^Duplicate/, 'dup'], [/^Copy$/, 'copy'], [/^Place on /, 'under'], [/^(Turn|Rotate)$/, 'turn'], [/^Disconnect/, 'cut'], [/^Remove( group| via)?$/, 'bin'], [/^Undo$/, 'undo', 2], [/^Redo$/, 'redo', 2], [/^Clear highlight$/, 'clear'], [/^Group$/, 'group'], [/^Ungroup$/, 'ungroup'], [/^(Smaller|Thinner)$/, 'minus', 1], [/^(Bigger|Thicker)$/, 'plus', 1], [/^In a row$/, 'inrow', 1], [/^In a column$/, 'incol', 1], [/^Space evenly$/, 'evenly', 1], [/^Reset$/, 'reset'], [/^Hide( group)?$/, 'hide'], [/^Show( group)?$/, 'eye'], [/^Datasheet$/, 'globe sheet'], [/^Add datasheet to/, 'clip'], [/^Use other links$/, 'edit'], [/^(Find at |Product page|Open it in a new tab)/, 'globe', 2]]; // 1: never needs its word, 2: always keeps it
 const BRANDS = { Adafruit: '#f4f4f4', DigiKey: '#ff8078', 'OSH Park': '#c79bf0', JLCPCB: '#82b4ff', PCBWay: '#6fd69a' }; // about the colors they use themselves, light enough to read here
 const MENU = { at: null, kind: '', tab: 'main' }; // the tab stays open while you change things in it
 function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
@@ -3647,10 +3677,10 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
     let bars = null, last = '';
     for (const [label, on, fn, color, off] of items) {
       const b = Object.assign(document.createElement('button'), { onclick: fn, disabled: !!off }), quiet = t => b.append(Object.assign(document.createElement('span'), { className: 'vh', textContent: t }));
-      const [, art, word = 0] = (on === null && MENU_ICONS.find(([r]) => r.test(label))) || [], probe = /^(Supply|Meter) ([+−])$/.exec(label), brand = BRANDS[label.replace('Find at ', '')]; if (on !== null) b.setAttribute('aria-pressed', on);
+      const [, art, word = 0] = (on === null && MENU_ICONS.find(([r]) => r.test(label))) || [], probe = /^(Supply|Meter|Cable|Antenna) ([+−]|in|out)$/.exec(label), brand = BRANDS[label.replace('Find at ', '')]; if (on !== null) b.setAttribute('aria-pressed', on);
       if (color !== undefined && /^(Made of|Metal finish)$/.test(title)) { b.style.setProperty('--x', '#' + new THREE.Color(color).getHexString()); b.append(Object.assign(document.createElement('span'), { className: 'chip' }), label); d.append(b); continue; } // a color doesn't tell which metal it is
       if (color !== undefined) { b.title = label; quiet(label); b.style.setProperty('--x', '#' + new THREE.Color(color).getHexString()); bars ??= d.appendChild(Object.assign(document.createElement('div'), { className: 'bars' })); bars.append(b); continue; }
-      if (probe) { d.classList.add('probes'); if (probe[1] !== last) d.append(Object.assign(document.createElement('em'), { textContent: last = probe[1] })); b.className = 'jack' + (probe[2] === '+' ? ' plus' : ''); b.title = label; quiet(probe[1] + ' '); b.append(probe[2]); }
+      if (probe) { d.classList.add('probes'); if (probe[1] !== last) d.append(Object.assign(document.createElement('em'), { textContent: last = probe[1] })); if (probe[2].length < 2) b.className = 'jack' + (probe[2] === '+' ? ' plus' : ''); b.title = label; quiet(probe[1] + ' '); b.append(probe[2]); }
       else {
         if (art) b.innerHTML = art.split(' ').map(k => ICONS[k]).join(''); if (/^Remove|^Delete/.test(label)) b.classList.add('bad');
         if (art && word < 2 && (word || items.length > 2)) { b.classList.add('icon'); b.title = label; quiet(label); } else if (brand) { b.classList.add('co'); b.style.setProperty('--b', brand); if (label !== label.replace('Find at ', '')) quiet('Find at '); b.append(label.replace('Find at ', '')); } else b.append(label);
@@ -3719,8 +3749,10 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
     const l = m.appendChild(document.createElement('label')), i = document.createElement('input');
     l.className = 'slide'; i.type = 'range'; i.min = 0; i.max = 100; i.value = glass * 100; i.oninput = () => setGlass(i.value / 100);
     l.append('Transparency', i);
-    tab('see'); row('Show', Object.entries(HIDEABLE).map(([k, t]) => [t, !hid.has(k), () => { showLayer(k); openMenu(h, at); }, undefined, k === 'solder' && !real()])); tab('main');
+    tab('see'); row('Show', []).className = 'layers'; { const d = m.lastChild, put = (k, name, on, lit, eye, pick) => { const b = Object.assign(document.createElement('button'), { innerHTML: ICONS[on ? 'eye' : 'hide'], title: (on ? 'Hide: ' : 'Show: ') + name.toLowerCase(), onclick: eye }), c = Object.assign(document.createElement('button'), { textContent: name, title: pick ? (lit ? 'Show everything alike again' : 'Make this layer stand out') : 'Show them again', onclick: pick ?? eye }); b.className = 'eye'; b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', name); if (pick) c.setAttribute('aria-pressed', lit); if (!on) c.className = 'off'; d.append(b, c); }, then = fn => () => { fn(); openMenu(h, at); }; for (const [k, t] of Object.entries(HIDEABLE)) if (k !== 'solder' || real()) put(k, t, !hid.has(k), stand === k, then(() => showLayer(k)), then(() => standOut(k))); const n = goneNow().length; if (n) put('gone', hiddenWords(n), false, false, then(showAll)); } tab('main');
   };
+  const hideThem = (list, what) => (list.every(p => p.onBoard) ? [[(list.every(p => gone.has(p)) ? 'Show' : 'Hide') + what, null, () => { closeMenu(); const on = list.every(p => gone.has(p)); for (const p of list) gone[on ? 'delete' : 'add'](p); if (!on) { clearPicked(); nudge(`Hidden. ${optWord(true)} its spot to show it again`); } wake(); }]] : []);
+  const cabling = (p, plug, pull) => { const t = CORDS[p.spec.port.cable].wire ? 'Cable' : 'Antenna'; row('', [[`${t} in`, !!p.cable, again(plug)], [`${t} out`, !p.cable, again(pull)]]); };
   const units = () => row('Measure in', ['mm', 'mil'].map(u => [u, look.units === u, again(() => { look.units = u; applyLook(); })]));
   const thickness = list => { // how wide these traces are. Automatic follows the pads, and goes thinner to fit through a gap
     const w = list[0].w, same = list.every(l => Math.abs(l.w - w) < 1e-6 && !l.auto), set = n => again(() => list.forEach(l => { l.auto = false; l.w = Math.round(n * 1e4) / 1e4; })), by = n => set(Math.max(0.1, Math.min(5, w + n)));
@@ -3917,7 +3949,7 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
       if (ls.some(l => l.routed)) corners(ls.filter(l => l.routed), 'Corners');
     }
     tab('main');
-    row('', [...(ps.length ? [['Duplicate', null, once(() => copyFlags(fs, copyParts(ps)))], copyOf(all), ...(!shut() && ps.every(p => p.onBoard) ? [[`Place on ${ps[0].under ? 'top' : 'bottom'}`, null, once(() => flipSide(ps))]] : []), ...(!h.sheetSide && canTurn(ps) ? [['Rotate', null, once(() => { RING.turn = { set: ps }; })]] : [])] : []), ...(all.length ? [['Remove', null, once(() => deleteParts(all))]] : []), ...(ls.length ? [['Disconnect these', null, once(() => ls.forEach(disconnect))]] : []), ['Clear highlight', null, once(clearPicked)]]);
+    row('', [...(ps.length ? [['Duplicate', null, once(() => copyFlags(fs, copyParts(ps)))], copyOf(all), ...(!shut() && ps.every(p => p.onBoard) ? [[`Place on ${ps[0].under ? 'top' : 'bottom'}`, null, once(() => flipSide(ps))]] : []), ...(!h.sheetSide && canTurn(ps) ? [['Rotate', null, once(() => { RING.turn = { set: ps }; })]] : []), ...hideThem(ps, '')] : []), ...(all.length ? [['Remove', null, once(() => deleteParts(all))]] : []), ...(ls.length ? [['Disconnect these', null, once(() => ls.forEach(disconnect))]] : []), ['Clear highlight', null, once(clearPicked)]]);
   } else if (h.kind === 'bench' || h.kind === 'mat') {
     title(h.kind === 'bench' ? 'Bench' : 'Mat'); tab('color'); row('Look', ['Realistic', 'Simple'].map(t => [t, look.style === t, again(() => { look.style = t; applyLook(); })]));
     if (real() && anyLight.value < 0.3) slide('Room light', 'room', 0, 2.2); // the lamp has this too, but good luck finding it in the dark
@@ -3991,7 +4023,7 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
     if (p.onBoard && p.spec.slide) row('Slider', [['Joins 1 and 2', !p.held, again(() => { p.held = false; })], ['Joins 2 and 3', !!p.held, again(() => { p.held = true; })]]);
     else if (p.onBoard && (kind === 'sw' || /Vibration switch|Rotary|Thumbstick/.test(p.spec.label))) row('Button', [['Let go', !p.held, again(() => { p.held = false; })], ['Hold it down', !!p.held, again(() => { p.held = true; })]]);
     if (p.spec.cell && p.onBoard) row(p.spec.cell.name, [['In its holder', !p.out, again(() => { p.out = false; })], ['Taken out', !!p.out, again(() => { p.out = true; })]]);
-    { const j = p.onBoard && jackOf(p); if (j) { tab('connect'); row('Power it from here', [['Off', !p.live, again(() => plugIn(p, 0))], ...j.volts.map(v => [`${v} V`, p.live?.v === v, again(() => plugIn(p, v))])]); if (p.live && j.either) row('Plus is on', [['Pin 1', !p.live.flip, again(() => { p.live.flip = false; })], ['Pin 2', p.live.flip, again(() => { p.live.flip = true; })]]); tab('main'); } }
+    { const j = p.onBoard && jackOf(p); if (j) { tab('connect'); const corded = !!p.spec.port?.cable; if (corded) { cabling(p, () => plugIn(p, p.live?.v ?? (j.volts.includes(5) ? 5 : j.volts[0])), () => plugIn(p, 0)); if (p.live && j.volts.length > 1) row('Voltage', j.volts.map(v => [`${v} V`, p.live.v === v, again(() => plugIn(p, v))])); } else row('Power it from here', [['Off', !p.live, again(() => plugIn(p, 0))], ...j.volts.map(v => [`${v} V`, p.live?.v === v, again(() => plugIn(p, v))])]); if (p.live && j.either) row('Plus is on', [['Pin 1', !p.live.flip, again(() => { p.live.flip = false; })], ['Pin 2', p.live.flip, again(() => { p.live.flip = true; })]]); tab('main'); } }
     if (p.blown) row('', [[p.spec.kind === 'c' ? 'Put in a new capacitor' : 'Put in a new fuse', null, again(() => { p.blown = false; for (const k of [...SIM.state.keys()]) if (k === p.id + 'fuse' || k === p.id + 'c') SIM.state.delete(k); })]]);
     if (h.near && p.onBoard) { tab('connect'); row(`Connect to ${pinName(h.near)}`, LEADS.map(C => [C.name, leadPin(C) === h.near, again(() => clipOn(C, leadPin(C) === h.near ? null : h.near))])); m.prepend(...[...m.children].slice(-2)); tab('main'); }
     const two = halves(); field('Name', p.spec.ref, '', t => { if (!t || yours().some(q => q !== p && q.spec.ref.toLowerCase() === t.toLowerCase())) return false; p.spec.ref = t; drawNames(p); }, 14, two);
@@ -4008,7 +4040,7 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
         l.className = 'slide'; i.type = 'range'; i.min = 0; i.max = p.spec.reach; i.step = 0.1; i.value = p.over; i.oninput = () => { p.over = +i.value; arrange(); say(); }; i.onchange = again(() => {}); l.append(name, i); say();
       }
       if (boxed && Math.abs(off) > 0.05) { note(off > 0 ? `Its front is ${len(off, 1)} behind the outside of the project box${recessOf(q) > HOLE_REACH ? ', too far for a hole' : ', so the hole is big enough for the plug'}.` : `It sticks ${len(-off, 1)} out of the project box.`); if (to >= 0 && to <= p.spec.reach) row('', [['Make it flush', null, again(() => { p.over = to; arrange(); })]]); }
-      if (p.spec.port.cable) row(CORDS[p.spec.port.cable].wire ? 'Cable' : 'Antenna', [['Plugged in', p.cable, again(() => { p.cable = true; })], ['Unplugged', !p.cable, again(() => { p.cable = false; p.live = null; })]]);
+      if (p.spec.port.cable && !jackOf(p)) cabling(p, () => { p.cable = true; }, () => { p.cable = false; });
       if (p.snapped) row('Hole in the project box', [['Automatic', p.cut, again(() => { p.cut = true; })], ['None', !p.cut, again(() => { p.cut = false; })]]); tab('main');
     }
     if (kind === 'pin' && p.onBoard && !BOARD.locked) {
@@ -4019,7 +4051,7 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
     tab('label'); if (p.onBoard) labelRow([p], h.sheetSide);
     if (h.sheetSide) sheets(mates(p)); tab('main');
     const set = mates(p), own = justParts(set), what = set.length > 1 ? ' group' : '';
-    const does = [['Duplicate' + what, null, once(() => copyFlags(set.filter(q => q.flag), copyParts(own)))], copyOf(set), ...(p.onBoard && !shut() ? [[`Place on ${p.under ? 'top' : 'bottom'}`, null, once(() => flipSide(own))]] : []), ...(!h.sheetSide && canTurn(own) ? [['Rotate', null, once(() => { RING.turn = { set: own }; })]] : []), ...(h.sheetSide && set.length < 2 ? [['Turn', null, again(() => turnSymbol(p))]] : []), ['Remove' + what, null, once(() => deleteParts(set))]];
+    const does = [['Duplicate' + what, null, once(() => copyFlags(set.filter(q => q.flag), copyParts(own)))], copyOf(set), ...(p.onBoard && !shut() ? [[`Place on ${p.under ? 'top' : 'bottom'}`, null, once(() => flipSide(own))]] : []), ...(!h.sheetSide && canTurn(own) ? [['Rotate', null, once(() => { RING.turn = { set: own }; })]] : []), ...(h.sheetSide && set.length < 2 ? [['Turn', null, again(() => turnSymbol(p))]] : []), ...hideThem(own, what), ['Remove' + what, null, once(() => deleteParts(set))]];
     if (anyPicked()) does.push(['Clear highlight', null, once(clearPicked)]);
     if (p.team) does.push(['Ungroup', null, once(() => mates(p).forEach(q => { q.team = 0; }))]);
     if (mine.length) does.push(['Disconnect everything', null, once(() => mine.forEach(disconnect))]);
@@ -4044,7 +4076,7 @@ function openMenu(h, at = { x: pointer.x, y: pointer.y }) {
   } else if (h.kind === 'rat') {
     const r = h.rat; title(`${pinName(r.a)} to ${pinName(r.b)}`); sub = 'Not traced yet'; row('', [['Draw the trace', null, once(() => { if (r.l) addTrace(r.l); else connect(r.a, r.b, true); })], ...(r.l ? [['Disconnect', null, once(() => disconnect(r.l))]] : [])]);
     const l = r.l ?? links.find(l => live(l) && sameNet(l.a, r.a)); if (l) traceColor(l);
-  } else if (h.kind === 'wire') { traceColor(h.l); row('', [...(h.l.routed || onPaper(h.l) ? [] : [['Draw the trace', null, once(() => addTrace(h.l))]]), ...(h.l.hand ? [['Tidy this wire', null, once(() => { h.l.hand = null; h.l.wsig = ''; })]] : []), ['Disconnect', null, once(() => disconnect(h.l))]]); }
+  } else if (h.kind === 'wire') { traceColor(h.l); row('', [...(h.l.routed || onPaper(h.l) ? [] : [['Draw the trace', null, once(() => addTrace(h.l))]]), ...(h.l.loose ? [['Draw the wire', null, once(() => { h.l.loose = h.l.quiet = false; h.l.hand = null; h.l.wsig = ''; })]] : [['Remove wire, keep connection', null, once(() => { h.l.loose = true; h.l.wsig = ''; })]]), ...(h.l.hand && !h.l.loose ? [['Tidy this wire', null, once(() => { h.l.hand = null; h.l.wsig = ''; })]] : []), ['Disconnect', null, once(() => disconnect(h.l))]]); }
   else if (h.kind === 'via') {
     const v = drills(h.l)[h.i], { d, hole } = viaSize(h.l, v), round = n => Math.round(n * 100) / 100;
     title('Via'); fixes(issues.filter(i => i.l === h.l));
@@ -4167,7 +4199,7 @@ function labels() {
     else if (act?.D && act.moved) tag(n, `Into the drawer “${act.D.name}”`, pointer, -40);
     else if (over && overBoard(over.x, over.z)) tag(n, 'Take the lid off to put parts on the board', pointer, -40);
     else if ((h.kind === 'lid' && !LID.name) || h.type === 'lid') tag(n, h.type ? (LID.on ? 'Lid on' : h.over ? 'Line it up with the box' : 'Lid') : `Lid, ${pointer.touch ? 'press and hold' : 'right-click'} to name it`, pointer, -30);
-    else if (h.type === 'draw') tag(n, h.to ? `${pinName(h.from)} to ${pinName(h.to)}` + (h.board ? `, ${len(draft.w)}` : '') : pinName(h.from), pointer, -30);
+    else if (h.type === 'draw') tag(n, h.onto ? `${pinName(h.from)} to this wire` : h.to ? `${pinName(h.from)} to ${pinName(h.to)}` + (h.board ? `, ${len(draft.w)}` : '') : pinName(h.from), pointer, -30);
     else if (h.kind === 'pad') tag(n, pinName(h.pin) + voltTag(h.pin) + (gripMoves(h.pin) ? ', drag to line up' : ''), padAt(h.pin), -26);
     else if (h.kind === 'pin') tag(n, pinName(h.pin) + voltTag(h.pin) + (isIdle(h.pin) ? ', do not connect' : '') + (gripMoves(h.pin) ? ', drag to line up' : ''), pinAt(h.pin), -24);
     else if (h.group) tag(n, `${h.group.items.length} parts`, pointer, -40);
@@ -4205,6 +4237,7 @@ function labels() {
     else if (h.kind === 'via' || (h.type === 'trace' && h.i !== undefined)) { const v = drills(h.l)[h.i]; if (v) { const { d, hole } = viaSize(h.l, v); tag(n, `Via, ${len(d)} with a ${len(hole)} hole` + (h.l.bad ? ', trace needs fixing' : ''), pointer, -30); } }
     else if (h.kind === 'rat') tag(n, `${pinName(h.rat.a)} to ${pinName(h.rat.b)}, not traced yet${voltTag(h.rat.a)}`, pointer, -30);
     else if (h.kind === 'trace' || h.type === 'trace') tag(n, `${len(h.l.w)} trace${h.corner ? ' corner' : ''}` + (h.run !== undefined && h.l.on[h.run] ? `, ${LAYERS[h.l.on[h.run]].toLowerCase()} layer` : '') + (h.l.bad && offBoardLayer(h.l) ? ', not on a 2 layer board' : h.l.bad ? ', too close to other copper or an edge' : '') + voltTag(h.l.a), pointer, -30);
+    else if (h.kind === 'wire' && h.l.loose) tag(n, `${pinName(h.l.a)} to ${pinName(h.l.b)}, no wire drawn`, pointer, -30);
     else if (h.kind === 'wire' && SIM.on) tag(n, voltTag(h.l.a).slice(3), pointer, -30);
   }
   const held = act?.type === 'part' && act.moved ? act.p : null, show = !!held && held.onBoard;
@@ -4338,7 +4371,7 @@ function dressPart(p) { // things that sit on the board next to a part, or under
   for (const o of [p.group, p.ring, p.shade]) if (o && o.parent !== to) to.add(o);
   ride(p.pads, true); ride(p.label, true);
   const g = p.group.position, f = foot(p), ground = restingOn(p), lift = Math.max(0, g.y - ground);
-  p.shade.visible = real() && !eased && !p.spec.via && !p.spec.strips && !p.under && !(p.onBoard && (noParts() || dim('parts') || veiled(p))); p.label.visible = p.onBoard && p.lab.show && !hid.has('silk') && !dim('silk'); p.group.visible = !(p.onBoard && (noParts() || veiled(p))); p.solder.visible = real() && !hid.has('solder') && !dim('solder') && !(p.onBoard && veiled(p)); p.outline.visible = real() && !hid.has('silk') && !dim('silk');
+  p.shade.visible = real() && !eased && !p.spec.via && !p.spec.strips && !p.under && !(p.onBoard && (noParts() || gone.has(p) || dim('parts') || veiled(p))); p.label.visible = p.onBoard && p.lab.show && !hid.has('silk') && !dim('silk'); p.group.visible = !(p.onBoard && (noParts() || gone.has(p) || veiled(p))); p.solder.visible = real() && !hid.has('solder') && !dim('solder') && !(p.onBoard && veiled(p)); p.outline.visible = real() && !hid.has('silk') && !dim('silk');
   p.shade.position.set(g.x, ground + (p.onBoard ? 0.048 : 0.03), g.z); p.shade.rotation.y = p.angle; p.shade.material.opacity = 0.6 / (1 + lift * 1.6);
   const away = 0.35 + p.lab.size / 2;
   let x = p.x, z = p.z - f.d / 2 - away;
@@ -4417,13 +4450,13 @@ const SHAPES = { box: new THREE.BoxGeometry(1, 1, 1).toNonIndexed(), rod: new TH
 function modelOf(k) {
   const pos = [], nor = [], col = [], M = new THREE.Matrix4(), P = new THREE.Matrix4(), N = new THREE.Matrix3(), a = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler(), at = new THREE.Vector3(), size = new THREE.Vector3(), c = new THREE.Color(), room = new THREE.Box3();
   const add = (shape, x, y, z, w, h, d, axis, color) => {
-    e.set(axis === 'z' ? Math.PI / 2 : 0, 0, axis === 'x' ? Math.PI / 2 : 0); M.compose(at.set(x, y, z), q.setFromEuler(e), size.set(w, h, d)).premultiply(P); N.getNormalMatrix(M); c.set(color); const g = SHAPES[shape].attributes;
+    e.set(axis === 'z' ? Math.PI / 2 : 0, 0, axis === 'x' ? Math.PI / 2 : 0); M.compose(at.set(x, y, z), q.setFromEuler(e), size.set(w, h, d)).premultiply(P); N.getNormalMatrix(M); c.set(color); const g = (SHAPES[shape] ?? shape).attributes;
     for (let i = 0; i < g.position.count; i++) { a.fromBufferAttribute(g.position, i).applyMatrix4(M); pos.push(a.x, a.y, a.z); room.expandByPoint(a); a.fromBufferAttribute(g.normal, i).applyMatrix3(N).normalize(); nor.push(a.x, a.y, a.z); col.push(c.r, c.g, c.b); }
   };
   for (const [spec, , value, x, z, turn] of k.parts) {
     P.makeRotationY((turn ?? 0) * Math.PI / 2).setPosition(x, 0, z); const { boxes, pads } = spec.make(), bands = bandsOf(value) ?? [];
     const paint = b => (b.c === 'lens' ? LED_GLOW[spec.tint] ?? COLORS.lens.color : /^band/.test(b.c) ? bands[b.c[4] - 1] ?? COLORS.beige.color : COLORS[b.c]?.color ?? 0xffffff);
-    for (const b of boxes) if (b.ball) add('ball', b.x, b.y, b.z, b.ball, b.ball, b.ball, 0, paint(b)); else if (b.dia) add('rod', b.x, b.y, b.z, b.dia, b.l, b.dia, b.axis, paint(b)); else add('box', b.x, b.y + b.h / 2, b.z, b.w, b.h, b.d, 0, paint(b));
+    for (const b of boxes) if (b.lathe) add(b.flat ??= lathed(b).toNonIndexed(), b.x, b.y, b.z, 1, 1, 1, 0, paint(b)); else if (b.ball) add('ball', b.x, b.y, b.z, b.ball, b.ball, b.ball, 0, paint(b)); else if (b.dia) add('rod', b.x, b.y, b.z, b.dia, b.l, b.dia, b.axis, paint(b)); else add('box', b.x, b.y + b.h / 2, b.z, b.w, b.h, b.d, 0, paint(b));
     for (const d of pads) add('box', d.x, 0.03, d.z, d.w, 0.06, d.d, 0, COLORS.gold.color);
   }
   P.identity(); for (const [, , , , w, path, on = [0]] of k.traces) { let n = 0; path.slice(1).forEach((q, i) => { const p = path[i], dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz); if (l && !on[n]) { P.makeRotationY(-Math.atan2(dz, dx)).setPosition((p[0] + q[0]) / 2, 0, (p[1] + q[1]) / 2); add('box', 0, 0.02, 0, l + w * 0.8, 0.04, w, 0, 0x3fa268); } if (q[2]) n++; }); }
@@ -4692,7 +4725,7 @@ function simulates(p) {
   if (['conn', 'pin', 'pi40', 'via'].includes(k) || /socket|Antenna/i.test(name)) return 'wire';
   return p.pins.some(q => SUPPLY_PIN.test(q.name)) && p.pins.some(q => GROUND_PIN.test(q.name)) ? 'load' : 'no';
 }
-const rumble = p => { if (!/Vibration motor/.test(p.spec.label)) return 0; const e = SIM.els.find(e => e.motor && e.p === p), a = e ? Math.abs(e.i) : 0; return a < 0.035 ? 0 : Math.min(1, a / 0.1); }; // it starts at about 2 V
+const rumble = p => { if (!/Vibration motor/.test(p.spec.label)) return 0; const e = SIM.els.find(e => e.motor && e.p === p), a = e ? Math.abs(e.i) : 0; return a < 0.055 ? 0 : Math.min(1, a / 0.075); }; // it starts at 2.3 V
 const SIM_WORDS = { yes: 'Simulated.', rough: 'Simulated, simplified.', load: 'Not simulated yet. It only counts as something that uses power.', wire: 'Passes power and signals through.', value: 'Needs a value before it can be simulated.', no: 'Not simulated yet.' };
 const simFaded = p => SIM.on && p.onBoard && ['load', 'value', 'no'].includes(simulates(p));
 
@@ -4719,7 +4752,7 @@ function simBuild() { // from the schematic to a list of nodes and what sits bet
     else if (k === 'npn') add('q', { b: N('B'), c: N('C'), e: N('E'), pol: /3906|2907|PNP/i.test(val + name) ? -1 : 1, bf: 180, Is: 7e-15, main: true });
     else if (p.spec.slide) { const n = p.pins.map(q => of.get(q)); add('sw', { a: n[1], b: n[0], shut: () => !p.held, tag: 'a' }); add('sw', { a: n[1], b: n[2], shut: () => !!p.held, main: true }); }
     else if (k === 'sw') { const [a, b] = pin('A') ? [N('A'), N('B')] : two; add('sw', { a, b, shut: () => !!p.held || SIM.press === p, main: true }); }
-    else if (/Vibration motor/.test(name)) add('r', { a: two[0], b: two[1], g: 1 / 50, main: true, motor: true }); // 100 mA at 5 V
+    else if (/Vibration motor/.test(name)) add('r', { a: two[0], b: two[1], g: 1 / 40, main: true, motor: true }); // 75 mA at 3 V
     else if (/Vibration/.test(name)) add('sw', { a: two[0], b: two[1], shut: () => !!p.held || SIM.press === p, main: true });
     else if (p.spec.stick) { const n = p.pins.map(q => of.get(q)), [x, y] = p.stick ?? [0, 0]; [[0, x], [3, y]].forEach(([i, v]) => { const d = Math.max(0.002, Math.min(0.998, (1 + v) / 2)); add('r', { a: n[i], b: n[i + 1], g: 1e-4 / (1 - d), tag: i + 'a' }); add('r', { a: n[i + 1], b: n[i + 2], g: 1e-4 / d, tag: i + 'b' }); }); add('sw', { a: n[6], b: n[8], shut: () => !!p.held || SIM.press === p, main: true }); }
     else if (/Rotary/.test(name)) { const on = l => () => l.includes((((p.clicks ?? 0) % 4) + 4) % 4); add('sw', { a: N('A'), b: N('COM'), shut: on([1, 2]), tag: 'A' }); add('sw', { a: N('B'), b: N('COM'), shut: on([2, 3]), tag: 'B' }); add('sw', { a: N('PUSH'), b: N('PUSH2'), shut: () => !!p.held || SIM.press === p, main: true }); }
@@ -4947,7 +4980,7 @@ function jackOf(p) { // where power could come in through this connector: its pl
 const showSlider = p => { p.matsByName.slideA.visible = !p.held; p.matsByName.slideB.visible = !!p.held; };
 const giving = p => p.onBoard && (p.spec.cell ? !p.out : !!p.live && !!jackOf(p)) && links.some(l => l.a.part === p || l.b.part === p); // it has power of its own, and something to give it to
 function plugIn(p, v) { // power through a connector, or none
-  const j = jackOf(p); if (!j) return; if (!v) { p.live = null; return; } const grounded = q => flags.some(f => f.flag === 'ground' && sameNet(q, f.pins[0]));
+  const j = jackOf(p); if (!j) return; if (!v) { p.live = null; if (p.spec.port?.cable) p.cable = false; return; } const grounded = q => flags.some(f => f.flag === 'ground' && sameNet(q, f.pins[0]));
   p.live = { v, flip: p.live ? p.live.flip : !!j.either && grounded(j.plus) && !grounded(j.minus) }; if (p.spec.port?.cable) p.cable = true;
 }
 function simSync() { // after every change on the bench
@@ -4969,6 +5002,7 @@ function troubles() { // what would go wrong on a real bench
     if ((e.t === 'q' || e.t === 'm') && e.w > (p.spec.h > 8 ? 2 : 0.6)) say(p, `${ref} gets too hot: ${inUnits(e.w, 'W')}`, true);
     if (e.t === 'r' && e.main && RATED[p.spec.label] && e.w > RATED[p.spec.label] * 1.05) say(p, `${ref} gets too hot: ${inUnits(e.w, 'W')}, made for ${RATED[p.spec.label]} W`, e.w > RATED[p.spec.label] * 1.8);
     if (e.t === 'reg' && e.w > 1.5) say(p, `${ref} gets hot: ${inUnits(e.w, 'W')}`, e.w > 2.5); if (e.polar && p.blown) say(p, `${ref} has popped`); else if (e.polar && SIM.v[e.a] - SIM.v[e.b] < -0.7) say(p, `${ref} is in backwards`, true);
+    if (e.motor && Math.abs(SIM.v[e.a] - SIM.v[e.b]) > 3.85) say(p, `${ref} gets ${Math.abs(SIM.v[e.a] - SIM.v[e.b]).toFixed(1)} V. It’s a 3 V motor, good up to 3.8 V: put a resistor in series`);
     if (e.fuse && (p.blown || e.s.open || SIM.state.get(p.id + 'fuse')?.open)) say(p, p.blown ? `${ref} has blown` : `${ref} has tripped. It lets go again once the cause is gone`);
     if (e.t === 'load' && e.main) { const u = SIM.v[e.a] - SIM.v[e.b], most = /NE555/i.test(p.value) ? 16 : /74HC595|74AHCT/i.test(p.value) ? 6 : 5.7; if (u > most) say(p, `${ref} gets ${u.toFixed(1)} V, too much for it`, true); else if (u < -0.6) say(p, `${ref} has its power backwards`, true); } }
   if (SIM.stuck > 3) say(null, 'This circuit is too much for the simulation'); return out;
@@ -5299,7 +5333,7 @@ function above(b, y) { // the outline of one block, as far as it's higher than y
 const deviceBlocks = () => { drawPi(); return DEVICES[PI.model].blocks; };
 function lidHoles(y) { // the outlines of everything in the box that's higher than y: { who, pts }, where they are on the bench
   const out = [], top = boardRest(), pi = piRest(); y -= 0.3; if (boardIn() && top + BOARD.t + standoff() > y) {
-    const at = top + BOARD.t; for (const p of parts) if (p.onBoard && !p.under && at + p.spec.h + 0.5 > y) for (const b of primsOf(p)) { const pts = above(b, y - at); if (pts) out.push({ who: p.spec.ref, pts: pts.map(([x, z]) => { const [a, c] = loc(p, x, z); return [p.x + a, p.z + c]; }) }); }
+    const at = top + BOARD.t; for (const p of parts) if (p.onBoard && !p.under && at + p.spec.h + 0.5 > y) for (const b of p.spec.stick ? [STICK_ROOM] : primsOf(p)) { const pts = above(b, y - at); if (pts) out.push({ who: p.spec.ref, pts: pts.map(([x, z]) => { const [a, c] = loc(p, x, z); return [p.x + a, p.z + c]; }) }); }
     if (!hatOn()) for (const m of onHoles()) if (at + 1.9 > y) { const h = holeAt(m.hole); if (h) out.push({ who: 'a mount', pts: roundPts(h.x, h.z, 2.3) }); }
   }
   if (piIn()) for (const b of deviceBlocks()) if (pi + b.y1 > y && !(b.pin && hatOn())) out.push({ who: `the ${DEVICES[PI.model].fits === 'pi' ? 'Pi' : PI.model}`, pts: cornerPts(PI.x0 + b.x0, PI.x0 + b.x1, PI.z0 + b.z0, PI.z0 + b.z1) });
@@ -5914,7 +5948,7 @@ function openSave(str) { // puts a saved bench back; returns false, with nothing
         p = newPart({ ...spec }); addSymbol(p); addExtras(p); addRing(p); made.push(p);
       }
       const o = a[16] ?? {}, port = p.spec.port && a[16]?.over !== undefined; a.length = 16;
-      a[16] = { under: !!a[6] && (o.under === true || (!(s.v >= 3) && p.spec.kind === 'pi40')), page: sheetId(o.page), ...(o.drawer !== undefined && !a[6] ? { drawer: o.drawer } : {}), ...(o.slot === false ? { slot: false } : {}), ...(typeof o.dial === 'number' && o.dial >= 0 && o.dial <= 1 ? { dial: o.dial } : {}), ...(p.spec.encoder && Number.isInteger(o.clicks) && Math.abs(o.clicks) <= 4e5 ? { clicks: o.clicks } : {}), ...(o.dnc && typeof o.dnc === 'object' ? (d => (d.length ? { dnc: Object.fromEntries(d) } : {}))(Object.entries(o.dnc).filter(([i, v]) => /^\d+$/.test(i) && +i < p.pins.length && Array.isArray(v) && v.length === 3 && v.every(Number.isFinite) && Math.abs(v[0]) < 1000 && Math.abs(v[1]) < 1000 && [0, 1, 2, 3].includes(v[2]))) : {}), ...(Array.isArray(o.idle) && o.idle.length && o.idle.every(i => Number.isInteger(i) && i >= 0 && i < p.pins.length) ? { idle: [...new Set(o.idle)].sort((a, b) => a - b) } : {}), ...(p.spec.stick && Array.isArray(o.stick) && o.stick.length === 2 && o.stick.every(v => typeof v === 'number' && Math.abs(v) <= 1) ? { stick: o.stick } : {}), ...(o.held === true ? { held: true } : {}), ...(o.blown === true ? { blown: true } : {}), ...(p.spec.cell && (o.out === true || !s.things.psu) ? { out: true } : {}), ...(o.live && jackOf(p) && Number.isFinite(o.live.v) && o.live.v > 0 && o.live.v <= 30 ? { live: { v: o.live.v, flip: o.live.flip === true } } : {}), ...(cleanWeb(o.web) ? { web: cleanWeb(o.web) } : {}), ...(port ? { over: Math.max(0, Math.min(p.spec.reach, o.over)), cable: o.cable !== false, cut: o.cut !== false } : {}) }; sides.set(p.id, a[16].under);
+      a[16] = { under: !!a[6] && (o.under === true || (!(s.v >= 3) && p.spec.kind === 'pi40')), page: sheetId(o.page), ...(o.drawer !== undefined && !a[6] ? { drawer: o.drawer } : {}), ...(o.slot === false ? { slot: false } : {}), ...(typeof o.dial === 'number' && o.dial >= 0 && o.dial <= 1 ? { dial: o.dial } : {}), ...(p.spec.encoder && Number.isInteger(o.clicks) && Math.abs(o.clicks) <= 4e5 ? { clicks: o.clicks } : {}), ...(o.dnc && typeof o.dnc === 'object' ? (d => (d.length ? { dnc: Object.fromEntries(d) } : {}))(Object.entries(o.dnc).filter(([i, v]) => /^\d+$/.test(i) && +i < p.pins.length && Array.isArray(v) && v.length === 3 && v.every(Number.isFinite) && Math.abs(v[0]) < 1000 && Math.abs(v[1]) < 1000 && [0, 1, 2, 3].includes(v[2]))) : {}), ...(Array.isArray(o.idle) && o.idle.length && o.idle.every(i => Number.isInteger(i) && i >= 0 && i < p.pins.length) ? { idle: [...new Set(o.idle)].sort((a, b) => a - b) } : {}), ...(p.spec.stick && Array.isArray(o.stick) && o.stick.length === 2 && o.stick.every(v => typeof v === 'number' && Math.abs(v) <= 1) ? { stick: o.stick } : {}), ...(o.held === true ? { held: true } : {}), ...(o.blown === true ? { blown: true } : {}), ...(p.spec.cell && (o.out === true || !s.things.psu) ? { out: true } : {}), ...(o.live && jackOf(p) && Number.isFinite(o.live.v) && o.live.v > 0 && o.live.v <= 30 ? { live: { v: o.live.v, flip: o.live.flip === true } } : {}), ...(cleanWeb(o.web) ? { web: cleanWeb(o.web) } : {}), ...(port ? { over: Math.max(0, Math.min(p.spec.reach, o.over)), cable: o.cable !== false, cut: o.cut !== false } : {}) }; if (port && p.spec.port.cable && jackOf(p)) a[16].cable = !!a[16].live; sides.set(p.id, a[16].under); // a cable that's in brings power, and there's no power without one
       ids.set(a[0], p.id); a[0] = p.id; a[12] = String(a[12]).slice(0, 14); a[13] = String(a[13]).slice(0, 14);
     }
     if (s.flags && (!Array.isArray(s.flags) || s.flags.length > 2000)) throw Error('odd symbols');
@@ -5923,10 +5957,10 @@ function openSave(str) { // puts a saved bench back; returns false, with nothing
     for (const l of s.links) {
       for (const k of ['a', 'b']) { l[k][0] = ids.get(l[k][0]); if (!byId.get(l[k][0])?.pins[l[k][1]]) throw Error('unknown pin'); }
       if (l.routed && (byId.get(l.a[0]).flag || byId.get(l.b[0]).flag)) throw Error('a trace to a symbol');
-      num(l.w, l.vias.flatMap(q => [q.x, q.z, q.d ?? 1, q.hole ?? 1]), (l.path ?? []).flatMap(q => [q.x, q.z]), (l.hand ?? []).flatMap(q => [q.x, q.z]), l.on); if (l.hand && l.hand.length < 2) l.hand = null; if (!HUES[l.tint]) l.tint = null;
+      num(l.w, l.vias.flatMap(q => [q.x, q.z, q.d ?? 1, q.hole ?? 1]), (l.path ?? []).flatMap(q => [q.x, q.z]), (l.hand ?? []).flatMap(q => [q.x, q.z]), l.on); if (l.hand && l.hand.length < 2) l.hand = null; if (!HUES[l.tint]) l.tint = null; if (l.loose !== true) delete l.loose;
       if (l.on.length !== l.vias.filter(q => q.via).length + 1 || l.on.some(n => !LAYERS[n]) || (l.routed && [[l.a, l.on[0]], [l.b, l.on.at(-1)]].some(([q, n]) => (home(byId.get(q[0]).pins[q[1]]) ?? n) !== n))) throw Error('odd layers');
     }
-    clearPicked(); for (const [k, n] of reading) readAt.set(k, n); restore(JSON.stringify(s)); if (!(s.v >= 3)) joinStrips(); for (const p of parts) drawSymbol(p); clearOvals([...parts, ...flags]); commit();
+    clearPicked(); gone.clear(); for (const [k, n] of reading) readAt.set(k, n); restore(JSON.stringify(s)); if (!(s.v >= 3)) joinStrips(); for (const p of parts) drawSymbol(p); clearOvals([...parts, ...flags]); commit();
     DISK.name = String(f.name).slice(0, 24) || 'My board'; DISK.from = null; DISK.state = history[hist]; DISK.when = Number.isFinite(f.saved) ? f.saved : Date.now(); paintDisk();
     return true;
   } catch (e) { console.warn('Could not open that save:', e.message); made.forEach(park); restore(before); return false; }
@@ -6904,12 +6938,12 @@ function showCtrl() {
   if (what === 'board') {
     tall = Math.max(boardTop(), ...parts.filter(p => p.onBoard && facing(p)).map(p => boardTop() + p.spec.h), hat ? piTall() : 0, boardIn() || (hat && piIn()) ? CASE.h : 0);
     bar = ctrlBar((r.x1 - r.x0) / s, 'b' + Math.round(glass * 100) + flipped, ['Transparency', glass, Math.round(glass * 100) + '%', '0% is solid', k => setGlass(Math.round(k * 20) / 20)], [flipped ? 'Flip back' : 'Flip board', 18.2, flipped, flipped ? 'Turn it top side up again' : 'Work on the other side', () => { flipped = !flipped; wake(); }]);
-    const rows = Object.entries(HIDEABLE).filter(([k]) => k !== 'solder' || real());
-    side = ctrlDraw('side', 30, rows.length * (R + 0.8) + 0.8, 'b' + [...hid].join() + '|' + stand + '|' + rows.length, ({ g, box, say, spot }) => rows.forEach(([k, name], i) => {
-      const y = 0.8 + i * (R + 0.8), m = y + R / 2, on = !hid.has(k); box(0.8, y, 7.4, R, on ? CTRL_ON : CTRL_OFF);
+    const rows = Object.entries(HIDEABLE).filter(([k]) => k !== 'solder' || real()), lost = goneNow().length; if (lost) rows.push(['gone', hiddenWords(lost)]);
+    side = ctrlDraw('side', 30, rows.length * (R + 0.8) + 0.8, 'b' + [...hid].join() + '|' + stand + '|' + rows.length + '|' + lost, ({ g, box, say, spot }) => rows.forEach(([k, name], i) => {
+      const y = 0.8 + i * (R + 0.8), m = y + R / 2, on = k !== 'gone' && !hid.has(k); box(0.8, y, 7.4, R, on ? CTRL_ON : CTRL_OFF);
       g.strokeStyle = '#fff'; g.lineWidth = 0.5; g.lineCap = 'round'; g.beginPath(); g.ellipse(4.5, m, 2.5, 1.5, 0, 0, 7); g.stroke(); if (on) { g.fillStyle = '#fff'; g.beginPath(); g.arc(4.5, m, 0.8, 0, 7); g.fill(); } else { g.beginPath(); g.moveTo(2.4, m + 1.9); g.lineTo(6.6, m - 1.9); g.stroke(); }
       box(8.8, y, 20.4, R, stand === k ? CTRL_BLUE : 'rgba(70,84,92,.55)'); say(name, 10.3, m + 0.1, 3, on ? '#fff' : '#9fabb1');
-      spot(0.8, y, 8.4, y + R, (on ? 'Hide: ' : 'Show: ') + name.toLowerCase(), () => showLayer(k)); spot(8.4, y, 29.2, y + R, stand === k ? 'Show everything alike again' : 'Make this layer stand out', () => standOut(k)); }));
+      if (k === 'gone') { spot(0.8, y, 29.2, y + R, 'Show them again', showAll); return; } spot(0.8, y, 8.4, y + R, (on ? 'Hide: ' : 'Show: ') + name.toLowerCase(), () => showLayer(k)); spot(8.4, y, 29.2, y + R, stand === k ? 'Show everything alike again' : 'Make this layer stand out', () => standOut(k)); }));
   } else {
     tall = LID.on ? lidOnY() + LID_T : CASE.h; const lo = lowest(), hi = highest(), own = CASE.own || CASE.ownH, names = Object.entries(CASE_COLORS);
     bar = ctrlBar((r.x1 - r.x0) / s, 'c' + [CASE.h, lo, hi, LID.on, look.units], ['Height', (CASE.h - lo) / Math.max(1, hi - lo), len(CASE.h, 0), 'How tall the box is', k => { CASE.h = Math.round(lo + (hi - lo) * k); CASE.ownH = true; arrange(); }], [LID.on ? 'Take the lid off' : 'Put the lid on', 25.2, false, 'Lid', () => { setLid(!LID.on); lidFollows(); arrange(); tidyLoose(); commit(); }]);
@@ -7075,6 +7109,7 @@ function frame() {
     const rise = base + (!isHeld ? 0 : p.onBoard && p.under ? (flipped ? -LIFT : 0) : LIFT) - g.position.y; g.position.y += rise * soft;
     p.wobble *= Math.exp(-dt * 7);
     p.angle += (p.turn * Math.PI / 2 - p.angle) * soft; if (p.twist) { if (p.spec.stick) { const [x, y] = p.stick ?? [0, 0]; p.twist.rotation.set(-y * 0.35, 0, -x * 0.35); } else p.twist.rotation.y = -(p.spec.kind === 'pot' ? ((p.dial ?? 0.5) - 0.5) * SWEEP : (p.clicks ?? 0) * 4.5) * Math.PI / 180; }
+    if (p.push || p.twist) { const g = p.push ?? p.twist, to = (p.push ? 0 : p.spec.twist.y) - (isDown(p) ? p.spec.push?.by ?? 0.6 : 0), d = to - g.position.y; if (Math.abs(d) < 0.02) g.position.y = to; else { g.position.y += d * fast; wake(); } }
     if (isHeld || p.wobble > 0.01 || Math.abs(rise) > 0.01 || Math.abs(p.x - g.position.x) + Math.abs(p.z - g.position.z) + Math.abs(p.turn * Math.PI / 2 - p.angle) > 0.002) wake();
     dressPart(p);
     const side = p.onBoard && p.under ? 1 : 0; p.roll ??= side; if (Math.abs(side - p.roll) < 0.003) p.roll = side; else { p.roll += (side - p.roll) * soft; wake(); }
@@ -7138,7 +7173,7 @@ function frame() {
   if (!shown) { shown = true; window.splash?.done(); }
 }
 
-window.bench = { ringOf: what => bigRing(RING.value, what), tags, tagBox, usualTag, turnSymbol, idlePins, clearOvals, symPin, drawSymbol, keepName, isIdle, setIdle, saysNC, newLink, connect, disconnect, POWER, circuit, crates, CRATE, STUDIO, morePictures, crateCanvas, unbox, slimLink, fullLink, packRows, unpackRows, recipeSum, kitRows, KITS, shorten, lengthenAll, alike, look, lightNow, LIGHTS, LENT, openLink, get nudgeText() { return nudgeText; }, addVia, resizeVia, seriesOf, symbols, viaOf, RING, ringNow, get ringShown() { return ringShown; }, get leadNow() { return leadNow; }, knobOf, nthValue, valueNth, writeValue, amount, rectGap, cornersOf, bigRings, tallness, openMenu, MENU, FPS, setIcons: ICONS, SOFT, softOn, PACKS, packTrays, ROPES, get woes() { return woes; }, get tabs() { return tabSpots; }, voltTag, FLOW, PUFFS, SPARKS, voltHue, shorted, flowSolve, flowGraphs, SIM, PSU, METER, LEADS, powerUp, clipOn, volt, troubles, simulates, simRun, simSync, applyLook, step, DECOR, DECOR_KINDS, jackOf, plugIn, giving, shortSpot, addDecor, dropDecor, ledLights, sparkle, renderer, flameLights, flames, connect, get rats() { return rats; }, inkOf, HUES, ratFor, withoutCorner, blocked, KITS, copyFlags, justParts, FIND, findText, readAt, addDatasheet, webOf, turnPage, get DOC() { return DOC; }, get pageSpots() { return pageSpots; }, get history() { return history; }, joints, commit, copyParts, mates, update, showPage, deleteParts, shelfSpot: m => { const q = shelf.find(q => q.model === m), V = DEVICES[m], b = new THREE.Box3().setFromObject(q.body), g = q.body.getWorldPosition(new THREE.Vector3()); return [g.x + V.w * 0.5, g.y + PI_T, g.z + V.d * 0.5]; }, drawerMid: D => D.box.getWorldPosition(new THREE.Vector3()).y - DRAWER.front / 2, LENS, LAMP, bulb, sun, eye, lamp, drawScene, DEVICES, SOCKETS, piThing, stowDevice, get cutouts() { return cutouts; }, lidHoles, makeHat, takeDevice, setLid, moveTo, settle, arrange, piIn, comesThrough, lowest, lidPlate, decal, toFit, tallest, stillThere, CTRL, ctrlFor, showLayer, standOut, get stand() { return stand; }, get glass() { return glass; }, get flipped() { return flipped; }, linkCode, linkFor, LINK, clearPicked, HUNG, METER, meter, hangUp, sheet, paperSpot, zoneOf, roomOf, boardLoops, blocks, zoomTo, pages, flags, get page() { return page; }, get tabSpots() { return tabSpots; }, get bomSpots() { return bomSpots; }, bomFile, get openEnds() { return openEnds; }, TAB, hid, flipSide, resizeStrip, spotOf, freePi, stock, DRAWERS, DRAWER, toggleDrawer, moveTray, trayY, ready, litNow, SIDE, BENCH, tableX, matAt, addBench, isOut, drawerFloor, FRONT_Z, startView, get openDrawer() { return DRAWERS.find(D => D.open); }, get gliding() { return !!glide; }, controls, get piLegs() { return piLegs(); }, facing, topSpot, face, len, boardTop, addHole,  get nudged() { return performance.now() < nudged ? nudgeText : ''; }, get clip() { return clip; }, loose, pick, get parts() { return [...stock, ...parts]; }, toScreen, camera, padRect, symPin, SHEET, get links() { return links; }, paper, look, renderer, get resting() { return resting; }, get eased() { return eased; }, BOARD, TRAYS, THINGS, clashes, problems, runs, drills, viaSize, deck, get flipped() { return flipped; }, get glass() { return glass; }, DISK, MOUNTS, RULER, TINY, SBOX, STENCILS, pasteOf, stencilFiles, stencilPrint, lineSet, get drilled() { return drilled(); }, unseenAt, CASE, LID, lidBody, holes, boardIn, level, get riseNow() { return riseNow; }, boardFiles, zip, packSave, openSave, notReady, rulesOf, FABS, history, picked, CARTON, lid, get issues() { return issues; }, labelBox, get act() { return act; }, PI, piBody, get piNow() { return piNow; }, hatOn, portsNow, cutsNow, get bumps() { return bumps; }, caseWalls, lidLip, recessOf, get solid() { return solid; }, loadSolid, printFiles, printNotes, contents, clear }; // for poking at from the browser console
+window.bench = { sameNet, gone, goneNow, showAll, wireUnder, joinWire, isDown, ringOf: what => bigRing(RING.value, what), tags, tagBox, usualTag, turnSymbol, idlePins, clearOvals, symPin, drawSymbol, keepName, isIdle, setIdle, saysNC, newLink, connect, disconnect, POWER, circuit, crates, CRATE, STUDIO, morePictures, crateCanvas, unbox, slimLink, fullLink, packRows, unpackRows, recipeSum, kitRows, KITS, shorten, lengthenAll, alike, look, lightNow, LIGHTS, LENT, openLink, get nudgeText() { return nudgeText; }, addVia, resizeVia, seriesOf, symbols, viaOf, RING, ringNow, get ringShown() { return ringShown; }, get leadNow() { return leadNow; }, knobOf, nthValue, valueNth, writeValue, amount, rectGap, cornersOf, bigRings, tallness, openMenu, MENU, FPS, setIcons: ICONS, SOFT, softOn, PACKS, packTrays, ROPES, get woes() { return woes; }, get tabs() { return tabSpots; }, voltTag, FLOW, PUFFS, SPARKS, voltHue, shorted, flowSolve, flowGraphs, SIM, PSU, METER, LEADS, powerUp, clipOn, volt, troubles, simulates, simRun, simSync, applyLook, step, DECOR, DECOR_KINDS, jackOf, plugIn, giving, shortSpot, addDecor, dropDecor, ledLights, sparkle, renderer, flameLights, flames, connect, get rats() { return rats; }, inkOf, HUES, ratFor, withoutCorner, blocked, KITS, copyFlags, justParts, FIND, findText, readAt, addDatasheet, webOf, turnPage, get DOC() { return DOC; }, get pageSpots() { return pageSpots; }, get history() { return history; }, joints, commit, copyParts, mates, update, showPage, deleteParts, shelfSpot: m => { const q = shelf.find(q => q.model === m), V = DEVICES[m], b = new THREE.Box3().setFromObject(q.body), g = q.body.getWorldPosition(new THREE.Vector3()); return [g.x + V.w * 0.5, g.y + PI_T, g.z + V.d * 0.5]; }, drawerMid: D => D.box.getWorldPosition(new THREE.Vector3()).y - DRAWER.front / 2, LENS, LAMP, bulb, sun, eye, lamp, drawScene, DEVICES, SOCKETS, piThing, stowDevice, get cutouts() { return cutouts; }, lidHoles, makeHat, takeDevice, setLid, moveTo, settle, arrange, piIn, comesThrough, lowest, lidPlate, decal, toFit, tallest, stillThere, CTRL, ctrlFor, showLayer, standOut, get stand() { return stand; }, get glass() { return glass; }, get flipped() { return flipped; }, linkCode, linkFor, LINK, clearPicked, HUNG, METER, meter, hangUp, sheet, paperSpot, zoneOf, roomOf, boardLoops, blocks, zoomTo, pages, flags, get page() { return page; }, get tabSpots() { return tabSpots; }, get bomSpots() { return bomSpots; }, bomFile, get openEnds() { return openEnds; }, TAB, hid, flipSide, resizeStrip, spotOf, freePi, stock, DRAWERS, DRAWER, toggleDrawer, moveTray, trayY, ready, litNow, SIDE, BENCH, tableX, matAt, addBench, isOut, drawerFloor, FRONT_Z, startView, get openDrawer() { return DRAWERS.find(D => D.open); }, get gliding() { return !!glide; }, controls, get piLegs() { return piLegs(); }, facing, topSpot, face, len, boardTop, addHole,  get nudged() { return performance.now() < nudged ? nudgeText : ''; }, get clip() { return clip; }, loose, pick, get parts() { return [...stock, ...parts]; }, toScreen, camera, padRect, symPin, SHEET, get links() { return links; }, paper, look, renderer, get resting() { return resting; }, get eased() { return eased; }, BOARD, TRAYS, THINGS, clashes, problems, runs, drills, viaSize, deck, get flipped() { return flipped; }, get glass() { return glass; }, DISK, MOUNTS, RULER, TINY, SBOX, STENCILS, pasteOf, stencilFiles, stencilPrint, lineSet, get drilled() { return drilled(); }, unseenAt, CASE, LID, lidBody, holes, boardIn, level, get riseNow() { return riseNow; }, boardFiles, zip, packSave, openSave, notReady, rulesOf, FABS, history, picked, CARTON, lid, get issues() { return issues; }, labelBox, get act() { return act; }, PI, piBody, get piNow() { return piNow; }, hatOn, portsNow, cutsNow, get bumps() { return bumps; }, caseWalls, lidLip, recessOf, get solid() { return solid; }, loadSolid, printFiles, printNotes, contents, clear }; // for poking at from the browser console
 </script>
 </body>
 </html>
